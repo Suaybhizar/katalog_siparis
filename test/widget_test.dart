@@ -1,0 +1,43 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/app.dart';
+
+void main() {
+  testWidgets('Katalog ekrani urunleri Turkce fiyatla listeler',
+      (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TOPTAN KATALOG'), findsOneWidget);
+    expect(find.text('Nemlendirici Yüz Kremi 50 ml'), findsOneWidget);
+    expect(find.text('₺89,90 + KDV'), findsOneWidget);
+  });
+
+  testWidgets('Arama Turkce harflere duyarsizdir', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'SAMPUAN ONARICI');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Şampuan Onarıcı 400 ml'), findsOneWidget);
+    expect(find.text('Saç Kremi 350 ml'), findsNothing);
+  });
+
+  testWidgets('Urun detayi barkodla acilir ve KDV dahil fiyati gosterir',
+      (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nemlendirici Yüz Kremi 50 ml'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ürün bilgileri'), findsOneWidget);
+    expect(find.text('8690000000011'), findsOneWidget);
+    expect(find.text('KDV dahil (%20)'), findsOneWidget);
+    expect(find.text('₺107,88'), findsOneWidget);
+    // Koli fiyati: 24 x 89,90
+    expect(find.text('₺2.157,60'), findsOneWidget);
+  });
+}

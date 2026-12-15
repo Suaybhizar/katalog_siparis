@@ -1,0 +1,117 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/orders/application/cart_controller.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
+
+/// Uygulama kabugu: Katalog, Sepet, Siparisler sekmeleri.
+///
+/// - Telefon (< 600 px): alt menu (NavigationBar).
+/// - Tablet ve web (>= 600 px): sol yan menu (NavigationRail); genis
+///   ekranda alt menu parmaga uzak ve yatay alani bosa harcar.
+///
+/// StatefulShellRoute her sekmenin gezinme gecmisini ayri tutar: sepete
+/// gidip donunce katalogdaki kaydirma konumu ve acik urun detayi kaybolmaz.
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key, required this.navigationShell});
+
+  final StatefulNavigationShell navigationShell;
+
+  void _onSelect(int index) {
+    // Acik sekmeye tekrar dokunmak o sekmenin baslangicina doner.
+    navigationShell.goBranch(
+      index,
+      initialLocation: index == navigationShell.currentIndex,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cartCases = ref.watch(cartCaseCountProvider);
+    Widget cartIcon(IconData icon) => Badge(
+          isLabelVisible: cartCases > 0,
+          label: Text('$cartCases'),
+          backgroundColor: AppColors.clay,
+          child: Icon(icon),
+        );
+
+    final destinations = [
+      (
+        icon: const Icon(Icons.grid_view_outlined),
+        selected: const Icon(Icons.grid_view_rounded),
+        label: 'Katalog',
+      ),
+      (
+        icon: cartIcon(Icons.shopping_bag_outlined),
+        selected: cartIcon(Icons.shopping_bag_rounded),
+        label: 'Sepet',
+      ),
+      (
+        icon: const Icon(Icons.receipt_long_outlined),
+        selected: const Icon(Icons.receipt_long_rounded),
+        label: 'Siparişler',
+      ),
+    ];
+
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
+    if (wide) {
+      return Scaffold(
+        body: Row(
+          children: [
+            NavigationRail(
+              backgroundColor: AppColors.surface,
+              indicatorColor: AppColors.plumSoft,
+              selectedIconTheme: const IconThemeData(color: AppColors.plum),
+              unselectedIconTheme:
+                  const IconThemeData(color: AppColors.inkMuted),
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: _onSelect,
+              labelType: NavigationRailLabelType.all,
+              groupAlignment: -0.9,
+              destinations: [
+                for (final d in destinations)
+                  NavigationRailDestination(
+                    icon: d.icon,
+                    selectedIcon: d.selected,
+                    label: Text(d.label),
+                  ),
+              ],
+            ),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: AppColors.line,
+            ),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: navigationShell,
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.line)),
+        ),
+        child: NavigationBar(
+          backgroundColor: AppColors.surface,
+          indicatorColor: AppColors.plumSoft,
+          surfaceTintColor: Colors.transparent,
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: _onSelect,
+          destinations: [
+            for (final d in destinations)
+              NavigationDestination(
+                icon: d.icon,
+                selectedIcon: d.selected,
+                label: d.label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
