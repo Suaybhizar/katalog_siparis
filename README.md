@@ -1,5 +1,7 @@
 # Katalog ve Sipariş Uygulaması
 
+[![CI](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml/badge.svg)](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml)
+
 Kozmetik toptan firması için katalog ve sipariş uygulaması. Flutter ile Android (telefon, tablet) ve web'de çalışır.
 
 ## Durum
