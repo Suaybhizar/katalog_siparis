@@ -1,0 +1,41 @@
+using KatalogSiparis.Application.Common.Interfaces;
+using KatalogSiparis.Infrastructure.Identity;
+using KatalogSiparis.Infrastructure.Persistence;
+using KatalogSiparis.Infrastructure.Persistence.Interceptors;
+using KatalogSiparis.Infrastructure.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace KatalogSiparis.Infrastructure;
+
+public static class DependencyInjection
+{
+    public const string ConnectionStringName = "Default";
+
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString(ConnectionStringName)
+            ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} tanımlı değil.");
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddScoped<ICurrentUser, SystemCurrentUser>();
+        services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
+        services.AddScoped<AuditableEntityInterceptor>();
+
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure(3));
+            options.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
+        });
+        services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
+        services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
+        services.AddScoped<DevelopmentSeeder>();
+
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
+
+        return services;
+    }
+}
