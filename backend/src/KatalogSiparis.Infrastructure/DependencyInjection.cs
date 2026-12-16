@@ -20,7 +20,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} tanımlı değil.");
 
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddScoped<ICurrentUser, SystemCurrentUser>();
+        services.AddJwtAuthentication(configuration);
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
         services.AddScoped<AuditableEntityInterceptor>();
 

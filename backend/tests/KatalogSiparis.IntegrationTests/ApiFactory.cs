@@ -28,6 +28,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     // Test başına rastgele; repoda şifre yok.
     public string AdminPassword { get; } = "Adm!" + Guid.NewGuid().ToString("N");
+    public string UserPassword { get; } = "Usr!" + Guid.NewGuid().ToString("N");
+    public string JwtKey { get; } = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -35,7 +37,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("Database:MigrateAndSeedOnStartup", "true");
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
-        builder.UseSetting("Seed:DefaultUserPassword", "Usr!" + Guid.NewGuid().ToString("N"));
+        builder.UseSetting("Seed:DefaultUserPassword", UserPassword);
+        builder.UseSetting("Jwt:Key", JwtKey);
+        // Paylaşılan sunucuda testler birbirinin giriş limitine takılmasın; limit testi ayrı sunucuda.
+        builder.UseSetting("RateLimiting:Login:PermitLimit", "10000");
+        builder.UseSetting("RateLimiting:Refresh:PermitLimit", "10000");
         builder.ConfigureServices(services => services.AddTransient<IStartupFilter, ThrowingEndpointFilter>());
     }
 

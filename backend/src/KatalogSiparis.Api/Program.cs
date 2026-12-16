@@ -1,3 +1,4 @@
+using KatalogSiparis.Api.Auth;
 using KatalogSiparis.Api.Errors;
 using KatalogSiparis.Api.Middleware;
 using KatalogSiparis.Application;
@@ -5,6 +6,7 @@ using KatalogSiparis.Infrastructure;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture).CreateBootstrapLogger();
@@ -23,9 +25,15 @@ try
     builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
     builder.Services.AddControllers();
+    builder.Services.AddAppPolicies();
+    builder.Services.AddAppRateLimits(builder.Configuration);
+
     builder.Services.AddProblemDetails(options =>
         options.CustomizeProblemDetails = ctx =>
-            ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier);
+        {
+            ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier;
+            ProblemTitles.Translate(ctx.ProblemDetails);
+        });
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
     builder.Services.AddEndpointsApiExplorer();
@@ -37,6 +45,19 @@ try
         {
             options.IncludeXmlComments(xml);
         }
+
+        // Swagger'da "Authorize" düğmesi: giriş yanıtındaki accessToken yapıştırılır.
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "POST /api/v1/auth/login yanıtındaki accessToken.",
+        });
+        options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+        });
     });
 
     const string corsPolicy = "Client";
@@ -75,9 +96,14 @@ try
 
     app.UseHttpsRedirection();
     app.UseCors(corsPolicy);
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.UseRateLimiter();
 
-    app.MapHealthChecks("/health");
-    app.MapControllers();
+    app.MapHealthChecks("/health").AllowAnonymous();
+    // Tüm controller'lar varsayılan olarak kimlik ister; anonim uçlar [AllowAnonymous] ile açılır.
+    // (Fallback policy yerine: o, eşleşmeyen adreslere de uygulanıp 404'leri 401'e çevirirdi.)
+    app.MapControllers().RequireAuthorization();
 
     if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
     {

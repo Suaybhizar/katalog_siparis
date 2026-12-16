@@ -14,6 +14,8 @@ public class SwaggerTests(ApiFactory factory)
         var response = await client.GetAsync("/swagger/v1/swagger.json");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var json = await response.Content.ReadAsStringAsync();
+        json.Should().Contain("\"bearer\"", "Swagger'da Authorize düğmesi için Bearer şeması tanımlı olmalı");
     }
 
     [Fact]
