@@ -13,7 +13,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Faz 2 öncesi düzeltmeler: seed yalnızca Development'ta, eksik seed kullanıcıları, silinen ürün/müşterinin aynı anahtarla geri getirilmesi (çakışmada 409)
 - [x] **Faz 2 — Kimlik doğrulama:** JWT (15 dk) + rotasyonlu refresh token, hesap kilitleme, rate limiting, 4 rol ve politikalar, admin için kullanıcı API'si; Flutter giriş ekranı, güvenli token saklama, otomatik yenileme, rol bazlı yönlendirme
   - [x] Faz 3 öncesi düzeltmeler: release derlemede sahte mod engellendi (demo şifresi pakete girmiyor, CI'da denetleniyor), refresh token tekrarında 30 sn tolerans (çoklu sekme), politika rol testleri, gerçek API ile uçtan uca giriş denemesi
-- [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller *(kod ve testler tamam; Chrome'da elle deneme bekleniyor)*
+- [x] **Faz 3 — Katalog (API):** sayfalama, Türkçe arama, marka/kategori filtresi, görseller, sunucuda rol bazlı fiyat
   - [x] API: sayfalı ürün listesi, Türkçe harf duyarsız arama, marka ve alt kategorili filtre, sunucuda müşteriye göre fiyat ve nesne bazlı yetki, görseller
   - [x] İstemci: sonsuz kaydırma, 300 ms gecikmeli sunucu araması, API'den kategori ve marka, sepet ürün özetini tutar
 - [ ] **Faz 4 — Müşteriler ve fiyatlandırma**

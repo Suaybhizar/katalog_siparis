@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 3 (bitti tanımı: Chrome elle denemesi bekleniyor)
+**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 4 (başlanmadı)
 
 ## Faz durumu
 
@@ -12,7 +12,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 0 | Hazırlık, durum raporu, belgeler | ✅ Tamamlandı (2026-12-16) |
 | 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
-| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | 🟡 Kod ve testler tamam; Chrome'da elle deneme bekleniyor |
+| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
 | 4 | Müşteriler ve fiyatlandırma | 🟡 Fiyat önceliği sunucuda (Faz 3, D-032); müşteri CRUD ve fiyat listesi yönetimi yok |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet (ürün özeti, sunucu fiyatı) hazır; sipariş gönderme sahte veriyle |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
@@ -237,10 +237,10 @@ Notlar:
 ### Bitti tanımı
 | Madde | Sonuç |
 |---|---|
-| Chrome'da gerçek API ile katalog açılıyor; arama, filtre, sayfalama çalışıyor | ⏳ Kullanıcı denemesi bekleniyor (API düzeyinde ✅, aşağıda) |
-| Telefon / tablet / web yerleşimi doğru | ✅ Widget testleri: 390, 800, 1280, 1440 px · Chrome'da elle deneme bekleniyor |
+| Chrome'da gerçek API ile katalog açılıyor; arama, filtre, sayfalama çalışıyor | ✅ Kullanıcı Chrome'da denedi (admin, satış temsilcisi, bayi); API düzeyi aşağıda |
+| Telefon / tablet / web yerleşimi doğru | ✅ Widget testleri: 390, 800, 1280, 1440 px · Chrome'da 390 / 800 px ve geniş ekran ✅ (kullanıcı) |
 | `dotnet build` / `dotnet test` | 0 uyarı, 0 hata (Debug + Release) / 256 test (115 birim + 141 entegrasyon); önceki 153 |
-| `flutter analyze` / `flutter test` | Temiz / 111 test; önceki 88 |
+| `flutter analyze` / `flutter test` | Temiz / 115 test; önceki 88 |
 | `flutter build web --release --dart-define=USE_FAKE_API=false` + `check_release_bundle` | Başarılı / temiz |
 | `has-pending-model-changes` / `list package --vulnerable` | Değişiklik yok / temiz |
 | Kararlar | D-030 para JSON'u, D-031 görseller, D-032 sunucuda fiyat, D-033 sepet ürün özeti, D-034 arama ve sıralama harmanlaması |
@@ -321,8 +321,7 @@ Notlar:
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
 
 ## Sıradaki adım
-1. Faz 3 bitti tanımının son maddesi: Chrome'da gerçek API ile elle deneme (giriş → katalog → arama, kategori, marka → sonsuz kaydırma → müşteri seçimi ve fiyat → ürün detayı → 390/800/1440 px). Sonucu yukarıdaki tabloya yaz.
-2. **Faz 4 — Müşteriler ve fiyatlandırma:**
+1. **Faz 4 — Müşteriler ve fiyatlandırma:**
    - `GET /customers`: rol bazlı. Bayi yalnızca kendini, temsilci yalnızca atanmış müşterileri görür.
    - Müşteri CRUD (Admin, Personel görüntüler).
    - Fiyat listeleri ve müşteriye özel fiyat yönetimi.
