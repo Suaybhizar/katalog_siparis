@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/price_format.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_view.dart';
 import '../../customers/application/customer_providers.dart';
-import '../../customers/domain/customer_pricing.dart';
+import '../../catalog/domain/price_source.dart';
 import '../../customers/presentation/widgets/selected_customer_button.dart';
 import '../application/cart_controller.dart';
 import '../application/order_providers.dart';
@@ -36,8 +37,11 @@ class CartScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => StatusView(
           icon: Icons.cloud_off_rounded,
-          title: 'Sepet yüklenemedi',
-          message: '$error',
+          title: 'Fiyatlar güncellenemedi',
+          message: 'Seçili müşterinin fiyatları alınamadı; sipariş eski '
+              'fiyatla gönderilmesin diye beklemede.\n${apiErrorMessage(error)}',
+          actionLabel: 'Tekrar dene',
+          onAction: () => ref.read(cartProvider.notifier).refreshPrices(),
         ),
         data: (list) {
           if (list.isEmpty) return const _EmptyCart();

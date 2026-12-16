@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/app.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
+import 'package:katalog_siparis/features/catalog/presentation/widgets/catalog_search_field.dart';
 
 import 'helpers/auth_overrides.dart';
 
@@ -25,6 +26,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'SAMPUAN ONARICI');
+    // Arama 300 ms yazma durunca sunucuya gider.
+    await tester.pump(CatalogSearchField.debounce);
     await tester.pumpAndSettle();
 
     expect(find.text('Şampuan Onarıcı 400 ml'), findsOneWidget);
@@ -38,6 +41,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'nemlendirici');
+    await tester.pump(CatalogSearchField.debounce);
+    await tester.pumpAndSettle();
+    // 800x600 test ekraninda kart katin altinda kalabilir.
+    await tester.ensureVisible(find.text('Nemlendirici Yüz Kremi 50 ml'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nemlendirici Yüz Kremi 50 ml'));
     await tester.pumpAndSettle();

@@ -1,49 +1,145 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../catalog/application/catalog_providers.dart';
+import '../../catalog/domain/price_source.dart';
 import '../../catalog/domain/product.dart';
-import '../../customers/application/customer_providers.dart';
-import '../../customers/domain/customer_pricing.dart';
 import '../domain/order_line.dart';
 
-/// Sepet yalnizca barkod -> koli sayisi tutar. Fiyat burada saklanmaz:
-/// secili musteriye gore cartLinesProvider'da hesaplanir, boylece musteri
-/// degisince sepetteki fiyatlar kendiliginden guncellenir.
-class CartController extends Notifier<Map<String, int>> {
+/// Sepet satiri: eklendigi andaki urun ozeti (ad, KDV, koli ici, fiyat) ve
+/// koli sayisi. Katalog sayfali oldugu icin urun bilgisi sepette tutulur;
+/// listede o an yuklu olmayan urun sepetten dusmez.
+class CartItem {
+  const CartItem({required this.product, required this.cases});
+
+  final Product product;
+  final int cases;
+
+  CartItem copyWith({Product? product, int? cases}) =>
+      CartItem(product: product ?? this.product, cases: cases ?? this.cases);
+}
+
+class CartState {
+  const CartState({this.items = const {}, this.prices = const AsyncData(null)});
+
+  /// Barkod -> satir. Ekleme sirasi korunur (Dart Map'i sirali).
+  final Map<String, CartItem> items;
+
+  /// Musteri degisince fiyatlarin sunucudan yenilenmesi: yukleniyor,
+  /// tamam veya hata. Fiyatlar guncel degilken siparis gonderilmez.
+  final AsyncValue<void> prices;
+
+  bool get isEmpty => items.isEmpty;
+  bool get isNotEmpty => items.isNotEmpty;
+  int casesOf(String barcode) => items[barcode]?.cases ?? 0;
+
+  CartState copyWith(
+          {Map<String, CartItem>? items, AsyncValue<void>? prices}) =>
+      CartState(
+        items: items ?? this.items,
+        prices: prices ?? this.prices,
+      );
+}
+
+/// Fiyat sunucuda cozulur (D-032). Sepet, eklenen urunun o anki (secili
+/// musteriye gore) fiyatini tutar; musteri degisince tum satirlarin fiyati
+/// tek istekte yenilenir (GET /products?barcodes=...). Siparis toplamini
+/// yine sunucu hesaplar (Faz 5); buradaki tutar onizlemedir.
+class CartController extends Notifier<CartState> {
   static const maxCases = 9999;
 
+  /// Her yenilemede artar; geciken eski yanit yeni musterinin fiyatini ezmesin.
+  int _refreshGeneration = 0;
+  Future<void> _lastRefresh = Future.value();
+
   @override
-  Map<String, int> build() => const {};
+  CartState build() {
+    ref.listen(pricingCustomerIdProvider, (previous, next) {
+      if (previous != next) _lastRefresh = refreshPrices();
+    });
+    return const CartState();
+  }
 
-  int casesOf(String barcode) => state[barcode] ?? 0;
+  /// Son fiyat yenilemesi bitince tamamlanir (testler ve gonderim oncesi).
+  Future<void> get pricesSettled => _lastRefresh;
 
-  void add(String barcode, {int cases = 1}) =>
-      setCases(barcode, casesOf(barcode) + cases);
+  void add(Product product, {int cases = 1}) {
+    final current = state.items[product.barcode];
+    _put(
+      product.barcode,
+      CartItem(product: product, cases: (current?.cases ?? 0) + cases),
+    );
+  }
 
-  void decrement(String barcode) => setCases(barcode, casesOf(barcode) - 1);
+  void decrement(String barcode) =>
+      setCases(barcode, state.casesOf(barcode) - 1);
 
-  /// 0 veya alti satiri siler. Ekleme sirasi korunur (Dart Map'i sirali).
+  /// 0 veya alti satiri siler. Sepette olmayan barkod yok sayilir.
   void setCases(String barcode, int cases) {
-    final next = Map<String, int>.of(state);
-    if (cases <= 0) {
-      next.remove(barcode);
-    } else {
-      next[barcode] = cases.clamp(1, maxCases);
-    }
-    state = Map.unmodifiable(next);
+    final current = state.items[barcode];
+    if (current == null) return;
+    _put(barcode, current.copyWith(cases: cases));
   }
 
   void remove(String barcode) => setCases(barcode, 0);
 
-  void clear() => state = const {};
+  void clear() {
+    _refreshGeneration++;
+    state = const CartState();
+  }
+
+  /// Satirlarin fiyatini secili musteriye gore sunucudan yeniler.
+  /// Yanitta olmayan urun (pasif/silinmis) eski bilgisiyle kalir; siparis
+  /// sirasinda sunucu reddeder (Faz 5).
+  Future<void> refreshPrices() async {
+    final generation = ++_refreshGeneration;
+    if (state.isEmpty) {
+      state = state.copyWith(prices: const AsyncData(null));
+      return;
+    }
+
+    state = state.copyWith(prices: const AsyncLoading());
+    try {
+      final fresh = await ref.read(productRepositoryProvider).getByBarcodes(
+            state.items.keys,
+            customerId: ref.read(pricingCustomerIdProvider),
+          );
+      if (generation != _refreshGeneration) return;
+      final byBarcode = {for (final p in fresh) p.barcode: p};
+      state = CartState(
+        items: Map.unmodifiable({
+          for (final entry in state.items.entries)
+            entry.key: byBarcode[entry.key] == null
+                ? entry.value
+                : entry.value.copyWith(product: byBarcode[entry.key]),
+        }),
+      );
+    } catch (error, stackTrace) {
+      if (generation != _refreshGeneration) return;
+      state = state.copyWith(prices: AsyncError(error, stackTrace));
+    }
+  }
+
+  void _put(String barcode, CartItem item) {
+    final next = Map<String, CartItem>.of(state.items);
+    if (item.cases <= 0) {
+      next.remove(barcode);
+    } else {
+      next[barcode] = item.copyWith(cases: item.cases.clamp(1, maxCases));
+    }
+    state = state.copyWith(items: Map.unmodifiable(next));
+  }
 }
 
 final cartProvider =
-    NotifierProvider<CartController, Map<String, int>>(CartController.new);
+    NotifierProvider<CartController, CartState>(CartController.new);
 
 /// Sepetteki koli sayisi, sayfa basligindaki rozet icin.
 final cartCaseCountProvider = Provider<int>((ref) {
-  return ref.watch(cartProvider).values.fold(0, (sum, c) => sum + c);
+  return ref
+      .watch(cartProvider)
+      .items
+      .values
+      .fold(0, (sum, item) => sum + item.cases);
 });
 
 /// Sepet satiri: siparis satiri + fiyatin kaynagi (ozel, liste, genel).
@@ -54,49 +150,24 @@ class CartLine {
   final PriceSource priceSource;
 }
 
-/// Urunun secili musteriye gore KDV haric birim fiyati.
-final productPriceProvider =
-    Provider.family<ResolvedPrice, Product>((ref, product) {
-  final pricing =
-      ref.watch(customerPricingProvider).valueOrNull ?? CustomerPricing.general;
-  return pricing.resolve(product.barcode, product.priceKurus);
-});
-
+/// Sepet satirlari. Fiyatlar yenilenirken yukleniyor, yenilenemezse hata;
+/// ikisinde de siparis gonderilemez (eski musterinin fiyati gitmesin).
 final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
   final cart = ref.watch(cartProvider);
-  final products = ref.watch(productsProvider);
-  final pricing = ref.watch(customerPricingProvider);
-
-  if (products.isLoading || pricing.isLoading) {
-    return const AsyncLoading();
-  }
-  if (products.hasError) {
-    return AsyncError(products.error!, products.stackTrace!);
-  }
-  if (pricing.hasError) {
-    return AsyncError(pricing.error!, pricing.stackTrace!);
-  }
-
-  final byBarcode = {for (final p in products.requireValue) p.barcode: p};
-  final resolver = pricing.requireValue;
-  final lines = <CartLine>[];
-  for (final entry in cart.entries) {
-    final product = byBarcode[entry.key];
-    if (product == null) continue; // katalogdan kaldirilmis urun
-    final price = resolver.resolve(product.barcode, product.priceKurus);
-    lines.add(CartLine(
-      priceSource: price.source,
-      line: OrderLine(
-        barcode: product.barcode,
-        productName: product.name,
-        unitsPerCase: product.unitsPerCase ?? 1,
-        caseCount: entry.value,
-        unitPriceKurus: price.unitPriceKurus,
-        vatRate: product.vatRate,
-      ),
-    ));
-  }
-  return AsyncData(lines);
+  return cart.prices.whenData((_) => [
+        for (final item in cart.items.values)
+          CartLine(
+            priceSource: item.product.priceSource,
+            line: OrderLine(
+              barcode: item.product.barcode,
+              productName: item.product.name,
+              unitsPerCase: item.product.unitsPerCase ?? 1,
+              caseCount: item.cases,
+              unitPriceKurus: item.product.priceKurus,
+              vatRate: item.product.vatRate,
+            ),
+          ),
+      ]);
 });
 
 final cartTotalsProvider = Provider<OrderTotals>((ref) {

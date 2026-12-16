@@ -6,7 +6,6 @@ import '../../../core/text/turkish_text.dart';
 import '../data/api_customer_repository.dart';
 import '../data/fake_customer_repository.dart';
 import '../domain/customer.dart';
-import '../domain/customer_pricing.dart';
 import '../domain/customer_repository.dart';
 
 final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
@@ -35,12 +34,6 @@ final filteredCustomersProvider = Provider<AsyncValue<List<Customer>>>((ref) {
   );
 });
 
-/// Siparisin verilecegi musteri. Secilmezse katalog genel fiyatlari gosterir.
+/// Siparisin verilecegi musteri. Katalog ve sepet fiyatlari buna gore
+/// sunucuda cozulur; secilmezse genel fiyat.
 final selectedCustomerProvider = StateProvider<Customer?>((ref) => null);
-
-/// Secili musterinin fiyat bilgisi; musteri degisince yeniden yuklenir.
-final customerPricingProvider = FutureProvider<CustomerPricing>((ref) {
-  final customer = ref.watch(selectedCustomerProvider);
-  if (customer == null) return CustomerPricing.general;
-  return ref.watch(customerRepositoryProvider).getPricing(customer.id);
-});

@@ -35,4 +35,10 @@ class Breakpoints {
 
   /// Icerigin cok genis ekranlarda dagilmamasi icin ust sinir.
   static const double maxContentWidth = 1440;
+
+  /// Urun detayi bu genislikten itibaren iki sutun (gorsel solda, bilgi sagda).
+  static const double detailTwoColumn = 840;
+
+  /// Urun detayi iceriginin en genis hali.
+  static const double detailMaxWidth = 1180;
 }

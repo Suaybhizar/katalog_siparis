@@ -2,9 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/text/turkish_text.dart';
+import '../../customers/application/customer_providers.dart';
 import '../data/api_product_repository.dart';
 import '../data/fake_product_repository.dart';
+import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
 import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
@@ -16,50 +17,167 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return ApiProductRepository(ref.watch(dioProvider));
 });
 
-/// GECICI (Adim 3 → Adim 4): ekranlar henuz sayfali degil; ilk 100 urun
-/// alinir, filtre ve arama istemcide kalir. Adim 4'te sayfali
-/// CatalogController ve sunucu aramasiyla degisecek.
-final productsProvider = FutureProvider<List<Product>>((ref) async {
-  final page = await ref
-      .watch(productRepositoryProvider)
-      .getProducts(const ProductQuery(pageSize: ProductQuery.maxPageSize));
-  return page.items;
+/// Fiyatlarin cozulecegi musteri: secili musteri. Bayide sunucu bunu yok
+/// sayar ve her zaman bayinin kendi musterisini kullanir.
+final pricingCustomerIdProvider = Provider<String?>((ref) {
+  return ref.watch(selectedCustomerProvider.select((c) => c?.id));
 });
 
-/// Detay ekrani icin tek urun. Ekran kapaninca bellekten atilir.
-final productByBarcodeProvider =
-    FutureProvider.autoDispose.family<Product?, String>((ref, barcode) {
-  return ref.watch(productRepositoryProvider).getByBarcode(barcode);
-});
-
+/// Aranan metin. Arama alani yazmayi 300 ms bekleyip buraya yazar
+/// (her tusta sunucuya istek gitmesin).
 final searchQueryProvider = StateProvider<String>((ref) => '');
 
-final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+final selectedCategoryProvider = StateProvider<int?>((ref) => null);
 
-final categoriesProvider = Provider<List<String>>((ref) {
-  final products = ref.watch(productsProvider).valueOrNull ?? const [];
-  final categories = products.map((p) => p.category).toSet().toList()..sort();
-  return categories;
-});
+final selectedBrandProvider = StateProvider<int?>((ref) => null);
 
-final filteredProductsProvider = Provider<AsyncValue<List<Product>>>((ref) {
-  final products = ref.watch(productsProvider);
-  final query = normalizeForSearch(ref.watch(searchQueryProvider));
-  final category = ref.watch(selectedCategoryProvider);
+final catalogSortProvider =
+    StateProvider<ProductSort>((ref) => ProductSort.name);
 
-  return products.whenData(
-    (list) => list
-        .where((p) =>
-            (category == null || p.category == category) &&
-            matchesSearch(p, query))
-        .toList(),
+extension ProductSortLabel on ProductSort {
+  String get label => switch (this) {
+        ProductSort.name => 'Ada göre (A-Z)',
+        ProductSort.priceAsc => 'Fiyat: artan',
+        ProductSort.priceDesc => 'Fiyat: azalan',
+      };
+}
+
+/// Filtrelerin hepsi temizlenir (bos sonuc ekranindaki dugme).
+void clearCatalogFilters(WidgetRef ref) {
+  ref.read(searchQueryProvider.notifier).state = '';
+  ref.read(selectedCategoryProvider.notifier).state = null;
+  ref.read(selectedBrandProvider.notifier).state = null;
+}
+
+/// Ilk sayfanin sorgusu; filtrelerden biri degisince liste bastan yuklenir.
+final catalogQueryProvider = Provider<ProductQuery>((ref) {
+  return ProductQuery(
+    search: ref.watch(searchQueryProvider).trim(),
+    categoryId: ref.watch(selectedCategoryProvider),
+    brandId: ref.watch(selectedBrandProvider),
+    sort: ref.watch(catalogSortProvider),
+    customerId: ref.watch(pricingCustomerIdProvider),
   );
 });
 
-/// [query] normalizeForSearch'ten gecmis olmali.
-bool matchesSearch(Product product, String query) {
-  if (query.isEmpty) return true;
-  return normalizeForSearch(product.name).contains(query) ||
-      normalizeForSearch(product.brand).contains(query) ||
-      product.barcode.contains(query);
+/// Yuklenmis sayfalar.
+class CatalogState {
+  const CatalogState({
+    required this.items,
+    required this.page,
+    required this.totalCount,
+    required this.hasMore,
+    this.loadingMore = false,
+    this.loadMoreError,
+  });
+
+  factory CatalogState.first(ProductPage page) => CatalogState(
+        items: page.items,
+        page: page.page,
+        totalCount: page.totalCount,
+        hasMore: page.hasMore,
+      );
+
+  final List<Product> items;
+  final int page;
+  final int totalCount;
+  final bool hasMore;
+  final bool loadingMore;
+
+  /// Sonraki sayfa yuklenemediyse; liste yerinde kalir, altta "Tekrar dene".
+  final Object? loadMoreError;
+
+  CatalogState copyWith({bool? loadingMore, Object? loadMoreError}) =>
+      CatalogState(
+        items: items,
+        page: page,
+        totalCount: totalCount,
+        hasMore: hasMore,
+        loadingMore: loadingMore ?? this.loadingMore,
+        loadMoreError: loadMoreError,
+      );
+
+  /// Sonraki sayfayi ekler. Arada veri degistiyse tekrar eden urun atlanir.
+  CatalogState append(ProductPage next) {
+    final seen = {for (final p in items) p.barcode};
+    return CatalogState(
+      items: [...items, ...next.items.where((p) => seen.add(p.barcode))],
+      page: next.page,
+      totalCount: next.totalCount,
+      hasMore: next.hasMore,
+    );
+  }
 }
+
+/// Sayfali katalog (sonsuz kaydirma). Filtre veya musteri degisince build
+/// yeniden calisir ve ilk sayfa yuklenir; eski isteklerin yaniti atilir.
+class CatalogController extends AsyncNotifier<CatalogState> {
+  /// Her build'de artar; geciken loadMore yaniti eski sorguya aitse atilir.
+  int _generation = 0;
+
+  @override
+  Future<CatalogState> build() async {
+    _generation++;
+    final query = ref.watch(catalogQueryProvider);
+    final page = await ref.watch(productRepositoryProvider).getProducts(query);
+    return CatalogState.first(page);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null ||
+        state.isLoading ||
+        !current.hasMore ||
+        current.loadingMore) {
+      return;
+    }
+
+    final generation = _generation;
+    final query =
+        ref.read(catalogQueryProvider).copyWith(page: current.page + 1);
+    state = AsyncData(current.copyWith(loadingMore: true));
+    try {
+      final next = await ref.read(productRepositoryProvider).getProducts(query);
+      if (generation != _generation) return;
+      state = AsyncData(current.append(next));
+    } catch (error) {
+      if (generation != _generation) return;
+      state = AsyncData(current.copyWith(loadMoreError: error));
+    }
+  }
+}
+
+final catalogProvider = AsyncNotifierProvider<CatalogController, CatalogState>(
+    CatalogController.new);
+
+/// Kategoriler API'den; ust kategori ardindan alt kategorileri gelecek
+/// sekilde siralanir (alt kategori girintili gosterilir).
+final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  final all = await ref.watch(productRepositoryProvider).getCategories();
+  final ordered = <Category>[];
+  void addWithChildren(int? parentId) {
+    for (final c in all.where((c) => c.parentId == parentId)) {
+      ordered.add(c);
+      addWithChildren(c.id);
+    }
+  }
+
+  addWithChildren(null);
+  // Ust kategorisi listede olmayan (bozuk veri) kategoriler de gorunsun.
+  ordered.addAll(all.where((c) => !ordered.contains(c)));
+  return ordered;
+});
+
+final brandsProvider = FutureProvider<List<Brand>>((ref) {
+  return ref.watch(productRepositoryProvider).getBrands();
+});
+
+/// Detay ekrani icin tek urun, secili musterinin fiyatiyla. Ekran kapaninca
+/// bellekten atilir.
+final productByBarcodeProvider =
+    FutureProvider.autoDispose.family<Product?, String>((ref, barcode) {
+  final customerId = ref.watch(pricingCustomerIdProvider);
+  return ref
+      .watch(productRepositoryProvider)
+      .getByBarcode(barcode, customerId: customerId);
+});

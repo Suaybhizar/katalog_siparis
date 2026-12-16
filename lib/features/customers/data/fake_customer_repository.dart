@@ -1,10 +1,8 @@
-import '../../catalog/data/fake_catalog_data.dart';
 import '../domain/customer.dart';
-import '../domain/customer_pricing.dart';
 import '../domain/customer_repository.dart';
 
-/// API hazir olana kadar ornek musterilerle calisir. Fiyatlar ornek katalogla
-/// ortak (FakeCatalogData); getPricing Adim 4'te kalkacak (fiyat sunucuda, D-032).
+/// API hazir olana kadar ornek musterilerle calisir. Musteri fiyatlari ornek
+/// katalogda (FakeCatalogData); fiyat sunucuda cozulur (D-032).
 class FakeCustomerRepository implements CustomerRepository {
   static const _customers = [
     Customer(
@@ -32,11 +30,4 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<List<Customer>> getCustomers() async => _customers;
-
-  @override
-  Future<CustomerPricing> getPricing(String customerId) async =>
-      CustomerPricing(
-        specialPrices: FakeCatalogData.specialPricesOf(customerId),
-        priceListPrices: FakeCatalogData.listPricesOf(customerId),
-      );
 }

@@ -8,7 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../catalog/domain/product.dart';
 import '../../../customers/application/customer_providers.dart';
-import '../../../customers/domain/customer_pricing.dart';
+import '../../../catalog/domain/price_source.dart';
 import '../../application/cart_controller.dart';
 import 'add_to_cart_button.dart';
 
@@ -23,9 +23,8 @@ class ProductOrderPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final customer = ref.watch(selectedCustomerProvider);
-    final price = ref.watch(productPriceProvider(product));
-    final inCart =
-        ref.watch(cartProvider.select((c) => c.containsKey(product.barcode)));
+    final inCart = ref.watch(
+        cartProvider.select((c) => c.items.containsKey(product.barcode)));
     final units = product.unitsPerCase ?? 1;
 
     return Container(
@@ -69,7 +68,7 @@ class ProductOrderPanel extends ConsumerWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: formatKurus(price.unitPriceKurus),
+                        text: formatKurus(product.priceKurus),
                         style: textTheme.headlineSmall?.copyWith(
                           fontFamily: AppTheme.sans,
                           fontWeight: FontWeight.w700,
@@ -81,7 +80,7 @@ class ProductOrderPanel extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _SourceChip(source: price.source),
+                _SourceChip(source: product.priceSource),
               ],
             ),
             if (units > 1)
@@ -89,7 +88,7 @@ class ProductOrderPanel extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: AppSpace.xs),
                 child: Text(
                   'Koli fiyatı ($units adet): '
-                  '${formatKurus(price.unitPriceKurus * units)} + KDV',
+                  '${formatKurus(product.priceKurus * units)} + KDV',
                   style:
                       textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
                 ),

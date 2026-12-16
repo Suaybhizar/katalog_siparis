@@ -26,7 +26,7 @@ class AddToCartButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cases =
-        ref.watch(cartProvider.select((cart) => cart[product.barcode] ?? 0));
+        ref.watch(cartProvider.select((cart) => cart.casesOf(product.barcode)));
     final cart = ref.read(cartProvider.notifier);
     final units = product.unitsPerCase ?? 1;
 
@@ -38,7 +38,7 @@ class AddToCartButton extends ConsumerWidget {
           backgroundColor: cases > 0 ? AppColors.plum : AppColors.plumSoft,
           foregroundColor: cases > 0 ? Colors.white : AppColors.plum,
         ),
-        onPressed: () => cart.add(product.barcode),
+        onPressed: () => cart.add(product),
         icon: Badge(
           isLabelVisible: cases > 0,
           label: Text('$cases'),
@@ -54,7 +54,7 @@ class AddToCartButton extends ConsumerWidget {
         child: FilledButton.icon(
           icon: const Icon(Icons.add_shopping_cart_rounded),
           label: Text(units > 1 ? 'Sepete ekle (1 koli)' : 'Sepete ekle'),
-          onPressed: () => cart.add(product.barcode),
+          onPressed: () => cart.add(product),
         ),
       );
     }

@@ -1,229 +1,206 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
+import 'package:katalog_siparis/features/catalog/data/fake_catalog_data.dart';
+import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
 import 'package:katalog_siparis/features/catalog/domain/catalog_filters.dart';
+import 'package:katalog_siparis/features/catalog/domain/price_source.dart';
 import 'package:katalog_siparis/features/catalog/domain/product.dart';
 import 'package:katalog_siparis/features/catalog/domain/product_query.dart';
 import 'package:katalog_siparis/features/catalog/domain/product_repository.dart';
+import 'package:katalog_siparis/features/customers/application/customer_providers.dart';
+import 'package:katalog_siparis/features/customers/domain/customer.dart';
 
-/// Testlere ozel, kucuk ve sabit bir urun listesi.
-/// FakeProductRepository'deki ornek veri degisse bile bu testler bozulmaz.
-class _TestProductRepository implements ProductRepository {
-  const _TestProductRepository(this.products);
-
-  final List<Product> products;
-
-  @override
-  Future<ProductPage> getProducts(ProductQuery query) async => ProductPage(
-        items: products,
-        page: 1,
-        pageSize: query.pageSize,
-        totalCount: products.length,
-      );
+/// Sahte repository'yi sarar: gelen sorgulari kaydeder, istenirse yaniti
+/// bekletir veya hata verir (yaris ve hata durumlari icin).
+class _RecordingRepository implements ProductRepository {
+  final _inner = FakeProductRepository();
+  final queries = <ProductQuery>[];
+  Completer<void>? gate;
+  Object? failNext;
 
   @override
-  Future<Product?> getByBarcode(String barcode, {String? customerId}) async {
-    for (final product in products) {
-      if (product.barcode == barcode) return product;
+  Future<ProductPage> getProducts(ProductQuery query) async {
+    queries.add(query);
+    final g = gate;
+    if (g != null) await g.future;
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
     }
-    return null;
+    return _inner.getProducts(query);
   }
 
   @override
+  Future<Product?> getByBarcode(String barcode, {String? customerId}) =>
+      _inner.getByBarcode(barcode, customerId: customerId);
+
+  @override
   Future<List<Product>> getByBarcodes(Iterable<String> barcodes,
-          {String? customerId}) async =>
-      products.where((p) => barcodes.contains(p.barcode)).toList();
+          {String? customerId}) =>
+      _inner.getByBarcodes(barcodes, customerId: customerId);
 
   @override
-  Future<List<Brand>> getBrands() async => const [];
+  Future<List<Brand>> getBrands() => _inner.getBrands();
 
   @override
-  Future<List<Category>> getCategories() async => const [];
-}
-
-const _products = [
-  Product(
-    barcode: '8690000000011',
-    name: 'Nemlendirici Yüz Kremi 50 ml',
-    brandId: 1,
-    brand: 'Marka A',
-    categoryId: 1,
-    category: 'Cilt Bakımı',
-    priceKurus: 8990,
-    vatRate: 20,
-  ),
-  Product(
-    barcode: '8690000000042',
-    name: 'Şampuan Onarıcı 400 ml',
-    brandId: 3,
-    brand: 'Marka C',
-    categoryId: 2,
-    category: 'Saç Bakımı',
-    priceKurus: 5490,
-    vatRate: 20,
-  ),
-  Product(
-    barcode: '8690000000059',
-    name: 'Saç Kremi 350 ml',
-    brandId: 3,
-    brand: 'Marka C',
-    categoryId: 2,
-    category: 'Saç Bakımı',
-    priceKurus: 4990,
-    vatRate: 20,
-  ),
-  Product(
-    barcode: '8690000000066',
-    name: 'Maskara Hacim Veren',
-    brandId: 4,
-    brand: 'Işıltı Kozmetik',
-    categoryId: 3,
-    category: 'Makyaj',
-    priceKurus: 11900,
-    vatRate: 20,
-  ),
-];
-
-/// Sahte repository ile bir ProviderContainer kurar ve urunlerin
-/// yuklenmesini bekler.
-Future<ProviderContainer> _createContainer() async {
-  final container = ProviderContainer(
-    overrides: [
-      productRepositoryProvider
-          .overrideWithValue(const _TestProductRepository(_products)),
-    ],
-  );
-  addTearDown(container.dispose);
-  await container.read(productsProvider.future);
-  return container;
-}
-
-List<String> _filteredBarcodes(ProviderContainer container) {
-  final products = container.read(filteredProductsProvider).requireValue;
-  return products.map((p) => p.barcode).toList();
-}
-
-void _search(ProviderContainer container, String query) {
-  container.read(searchQueryProvider.notifier).state = query;
+  Future<List<Category>> getCategories() => _inner.getCategories();
 }
 
 void main() {
-  group('filteredProductsProvider', () {
-    test('filtre yokken tum urunleri dondurur', () async {
-      final container = await _createContainer();
+  late _RecordingRepository repo;
+  late ProviderContainer container;
 
-      expect(_filteredBarcodes(container), hasLength(_products.length));
+  setUp(() {
+    repo = _RecordingRepository();
+    container = ProviderContainer(
+      overrides: [productRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    // Saglayici okunmadikca dinlenmez; testte canli tutulur.
+    container.listen(catalogProvider, (_, __) {});
+  });
+
+  Future<CatalogState> loaded() => container.read(catalogProvider.future);
+  CatalogController controller() => container.read(catalogProvider.notifier);
+
+  group('CatalogController', () {
+    test('ilk sayfa 20 urun, devami var', () async {
+      final state = await loaded();
+      expect(state.items, hasLength(20));
+      expect(state.totalCount, 30);
+      expect(state.hasMore, isTrue);
+      expect(repo.queries.single.page, 1);
     });
 
-    test('secili kategoriye gore filtreler', () async {
-      final container = await _createContainer();
-      container.read(selectedCategoryProvider.notifier).state = 'Saç Bakımı';
+    test('loadMore sonraki sayfayi ekler; son sayfadan sonra istek gitmez',
+        () async {
+      await loaded();
+      await controller().loadMore();
 
-      expect(
-        _filteredBarcodes(container),
-        ['8690000000042', '8690000000059'],
-      );
+      final state = container.read(catalogProvider).requireValue;
+      expect(state.items, hasLength(30));
+      expect(state.items.map((p) => p.barcode).toSet(), hasLength(30));
+      expect(state.hasMore, isFalse);
+
+      await controller().loadMore();
+      expect(repo.queries.map((q) => q.page), [1, 2]);
     });
 
-    test('urun adinda buyuk/kucuk harf duyarsiz arar', () async {
-      final container = await _createContainer();
-      _search(container, 'MASKARA');
-
-      expect(_filteredBarcodes(container), ['8690000000066']);
+    test('ayni anda iki loadMore tek istek gonderir', () async {
+      await loaded();
+      await Future.wait([controller().loadMore(), controller().loadMore()]);
+      expect(repo.queries.map((q) => q.page), [1, 2]);
     });
 
-    test('Turkce harfli urunu ASCII yazimla da bulur', () async {
-      final container = await _createContainer();
+    test('filtre degisince liste ilk sayfadan yeniden yuklenir', () async {
+      await loaded();
+      await controller().loadMore();
 
-      for (final query in [
-        'şampuan',
-        'sampuan',
-        'ŞAMPUAN',
-        'SAMPUAN ONARICI'
-      ]) {
-        _search(container, query);
-        expect(_filteredBarcodes(container), ['8690000000042'],
-            reason: 'arama: "$query"');
-      }
+      container.read(selectedCategoryProvider.notifier).state = 3; // Makyaj
+      final state = await loaded();
+
+      expect(repo.queries.last.page, 1);
+      expect(repo.queries.last.categoryId, 3);
+      expect(state.items.every((p) => p.categoryId == 3), isTrue);
+      expect(state.totalCount, 7);
     });
 
-    test('buyuk I harfini Turkce kurala gore kucultur', () async {
-      final container = await _createContainer();
-      // "IŞILTI" dile duyarsiz toLowerCase ile "isilti" olur, Turkcede "ışıltı".
-      _search(container, 'IŞILTI');
+    test('arama, marka ve siralama sorguya gider; arama kirpilir', () async {
+      container.read(searchQueryProvider.notifier).state = '  sampuan ';
+      container.read(selectedBrandProvider.notifier).state = 3;
+      container.read(catalogSortProvider.notifier).state =
+          ProductSort.priceDesc;
+      final state = await loaded();
 
-      expect(_filteredBarcodes(container), ['8690000000066']);
+      final query = repo.queries.last;
+      expect(query.search, 'sampuan');
+      expect(query.brandId, 3);
+      expect(query.sort, ProductSort.priceDesc);
+      expect(state.items.map((p) => p.name),
+          ['Şampuan Kepeğe Karşı 400 ml', 'Şampuan Onarıcı 400 ml']);
     });
 
-    test('markaya gore arar', () async {
-      final container = await _createContainer();
-      _search(container, 'marka c');
+    test('musteri degisince liste o musterinin fiyatiyla yeniden gelir',
+        () async {
+      container.read(searchQueryProvider.notifier).state = 'nemlendirici';
+      expect((await loaded()).items.single.priceKurus, 8990);
 
-      expect(
-        _filteredBarcodes(container),
-        ['8690000000042', '8690000000059'],
-      );
+      container.read(selectedCustomerProvider.notifier).state =
+          const Customer(id: 'C001', name: 'Test', city: 'İstanbul');
+      final product = (await loaded()).items.single;
+
+      expect(repo.queries.last.customerId, 'C001');
+      expect(product.priceKurus, 7500);
+      expect(product.priceSource, PriceSource.special);
     });
 
-    test('barkodun bir parcasiyla arar', () async {
-      final container = await _createContainer();
-      _search(container, '0066');
+    test('filtre degisirken geciken loadMore yaniti listeye eklenmez',
+        () async {
+      await loaded();
+      repo.gate = Completer<void>();
+      final pending = controller().loadMore(); // sayfa 2 bekliyor
 
-      expect(_filteredBarcodes(container), ['8690000000066']);
+      container.read(selectedCategoryProvider.notifier).state = 2;
+      final newList = container.read(catalogProvider.future);
+      repo.gate!.complete();
+      await pending;
+      final state = await newList;
+
+      expect(state.items.every((p) => p.categoryId == 2), isTrue);
+      expect(state.items, hasLength(state.totalCount));
     });
 
-    test('fazla bosluklari yok sayar', () async {
-      final container = await _createContainer();
-      _search(container, '  saç   kremi  ');
+    test('sonraki sayfa hatasi listeyi korur, tekrar denenebilir', () async {
+      await loaded();
+      repo.failNext = Exception('ağ yok');
+      await controller().loadMore();
 
-      expect(_filteredBarcodes(container), ['8690000000059']);
+      var state = container.read(catalogProvider).requireValue;
+      expect(state.items, hasLength(20));
+      expect(state.loadMoreError, isNotNull);
+      expect(state.loadingMore, isFalse);
+
+      await controller().loadMore();
+      state = container.read(catalogProvider).requireValue;
+      expect(state.items, hasLength(30));
+      expect(state.loadMoreError, isNull);
     });
 
-    test('kategori ve aramayi birlikte uygular', () async {
-      final container = await _createContainer();
-      container.read(selectedCategoryProvider.notifier).state = 'Saç Bakımı';
-      _search(container, 'krem');
-
-      // "Nemlendirici Yuz Kremi" de "krem" icerir ama kategorisi farkli.
-      expect(_filteredBarcodes(container), ['8690000000059']);
-    });
-
-    test('eslesme yoksa bos liste dondurur', () async {
-      final container = await _createContainer();
-      _search(container, 'parfüm');
-
-      expect(_filteredBarcodes(container), isEmpty);
+    test('ilk sayfa hatasi AsyncError olur', () async {
+      repo.failNext = Exception('ağ yok');
+      container.invalidate(catalogProvider);
+      await expectLater(loaded(), throwsException);
     });
   });
 
-  group('categoriesProvider', () {
-    test('kategorileri tekrarsiz ve sirali dondurur', () async {
-      final container = await _createContainer();
-
-      expect(
-        container.read(categoriesProvider),
-        ['Cilt Bakımı', 'Makyaj', 'Saç Bakımı'],
-      );
-    });
+  test('kategoriler: ust kategori ve hemen altinda alt kategorileri', () async {
+    final names = (await container.read(categoriesProvider.future))
+        .map((c) => c.name)
+        .toList();
+    expect(names, [
+      'Cilt Bakımı',
+      'Güneş Bakımı',
+      'Saç Bakımı',
+      'Makyaj',
+      'Kişisel Bakım',
+    ]);
   });
 
-  group('productByBarcodeProvider', () {
-    test('barkodla urunu getirir', () async {
-      final container = await _createContainer();
+  test('urun detayi secili musterinin fiyatiyla gelir', () async {
+    final barcode = FakeCatalogData.barcodeOf(1);
+    container.read(selectedCustomerProvider.notifier).state =
+        const Customer(id: 'C001', name: 'Test', city: 'İstanbul');
 
-      final product = await container
-          .read(productByBarcodeProvider('8690000000059').future);
+    final product =
+        await container.read(productByBarcodeProvider(barcode).future);
 
-      expect(product?.name, 'Saç Kremi 350 ml');
-    });
-
-    test('bilinmeyen barkod icin null dondurur', () async {
-      final container = await _createContainer();
-
-      final product =
-          await container.read(productByBarcodeProvider('0000').future);
-
-      expect(product, isNull);
-    });
+    expect(product?.priceKurus, 7500);
+    expect(
+        await container.read(productByBarcodeProvider('0000000000000').future),
+        isNull);
   });
 }

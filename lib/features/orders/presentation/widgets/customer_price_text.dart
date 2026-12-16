@@ -1,33 +1,31 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/formatting/price_format.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../catalog/domain/product.dart';
-import '../../../customers/domain/customer_pricing.dart';
-import '../../application/cart_controller.dart';
+import '../../../catalog/domain/price_source.dart';
 
-/// Katalog kartindaki fiyat: secili musteriye gore hesaplanir.
+/// Katalog kartindaki fiyat: sunucu secili musteriye gore cozer (D-032).
 /// Ozel veya liste fiyatiysa vurgu rengiyle yazilir; ustune gelince
-/// (veya uzun basinca) fiyatin kaynagi ve genel fiyat gorunur.
+/// (veya uzun basinca) fiyatin kaynagi ve genel fiyat gorunur. Bayiye genel
+/// fiyat gelmez; o zaman yalnizca kaynak yazar.
 /// Kart yuksekligi sabit oldugu icin tek satira sigar.
-class CustomerPriceText extends ConsumerWidget {
+class CustomerPriceText extends StatelessWidget {
   const CustomerPriceText({super.key, required this.product});
 
   final Product product;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final price = ref.watch(productPriceProvider(product));
-    final custom = price.source != PriceSource.general;
+    final custom = product.priceSource != PriceSource.general;
 
     final text = Text.rich(
       TextSpan(
         children: [
           TextSpan(
-            text: formatKurus(price.unitPriceKurus),
+            text: formatKurus(product.priceKurus),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
               fontFeatures: AppTheme.tabularFigures,
@@ -43,8 +41,11 @@ class CustomerPriceText extends ConsumerWidget {
 
     if (!custom) return text;
     return Tooltip(
-      message: '${price.source.label} · genel: '
-          '${formatKurus(product.priceKurus)}',
+      message: switch (product.basePriceKurus) {
+        final base? =>
+          '${product.priceSource.label} · genel: ${formatKurus(base)}',
+        null => product.priceSource.label,
+      },
       child: text,
     );
   }

@@ -15,7 +15,7 @@ import 'widgets/product_artwork.dart';
 
 /// Urun detay ekrani.
 ///
-/// >= 840 px: gorsel solda, bilgiler sagda (iki sutun).
+/// >= Breakpoints.detailTwoColumn (840 px): gorsel solda, bilgiler sagda.
 /// Daha dar: gorsel ustte, bilgiler altta.
 class ProductDetailScreen extends ConsumerWidget {
   const ProductDetailScreen({
@@ -76,7 +76,7 @@ class _ProductDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 840;
+        final wide = constraints.maxWidth >= Breakpoints.detailTwoColumn;
         final hPad = constraints.maxWidth < Breakpoints.medium
             ? AppSpace.lg
             : AppSpace.xxl;
@@ -112,7 +112,8 @@ class _ProductDetail extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(hPad, AppSpace.md, hPad, AppSpace.xxxl),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
+              constraints:
+                  const BoxConstraints(maxWidth: Breakpoints.detailMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
