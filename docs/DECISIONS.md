@@ -130,3 +130,32 @@
 - Müşteri denetim kaydına VKN/TCKN, telefon, e-posta ve adres yazılmaz; yalnızca dolu olup olmadıkları yazılır (KVKK).
 
 **Neden:** Soft delete'li bir ürünü aynı barkodla yeniden eklemek, benzersiz indeks yüzünden kullanıcıya anlamsız bir 500 hatası gösteriyordu. Barkod ürünün kimliği olduğu için aynı barkodlu ikinci bir satır açmak da yanlış olurdu: eski siparişler ve fiyatlar aynı ürüne bağlı kalmalı. Kontrolün tek serviste olması, API ile Excel aktarımının farklı davranmasını engeller. Kontrolü yalnızca koda bırakmak da yeterli değil: kontrol ile kaydetme arasında başka bir istek araya girebilir. İndeks bu yüzden kalıyor.
+
+## D-025 · JWT (15 dk) + rotasyonlu refresh token, tekrar kullanım tespiti
+**Tarih:** 2026-12-16
+**Karar:**
+- Access token: HMAC-SHA256 imzalı JWT, 15 dakika. İçinde kullanıcı kimliği, rol ve bayide müşteri numarası. İmza anahtarı (`Jwt:Key`, en az 32 bayt) yalnızca user-secrets / ortam değişkeninde; yoksa veya kısaysa API açılmaz.
+- Refresh token: 32 rastgele bayt, 14 gün. Veritabanında yalnızca SHA-256 hash'i tutulur (rastgele ve uzun olduğu için yavaş hash gerekmez). Her yenilemede eskisi iptal edilir, yerine yenisi verilir (rotasyon). Rotasyonla değiştirilmiş bir token tekrar gelirse çalınmış sayılır ve kullanıcının bütün oturumları kapatılır. Yenileme koşullu tek SQL güncellemesiyle yapılır; aynı token'la eşzamanlı iki istekten yalnızca biri kazanır.
+- Giriş: hatanın sebebi söylenmez ("E-posta veya şifre hatalı."); kullanıcı yokken de hash doğrulanır (yanıt süresinden e-posta tahmin edilemesin). 5 hatada 15 dk kilit; sayaç tek SQL güncellemesiyle artar. Giriş ucunda IP başına rate limiting (5/dk).
+- Tüm controller'lar varsayılan olarak kimlik ister (`MapControllers().RequireAuthorization()`); anonim uçlar `[AllowAnonymous]` ile açılır. Fallback policy denendi ama eşleşmeyen adreslere de uygulanıp 404'leri 401'e çevirdiği için bırakıldı.
+- Pasifleştirme, rol/müşteri değişikliği ve şifre sıfırlama kullanıcının refresh token'larını iptal eder. Elindeki access token en fazla 15 dakika daha geçerli kalır; bu süre kısa ömür seçiminin bilinçli bedeli.
+- Denetim alanlarına (`CreatedBy`) e-posta değil `user:{id}` yazılır. Giriş olayları AuditLogs'a kullanıcı kimliği ve IP ile yazılır; şifre, token, e-posta yazılmaz.
+- Flutter: `core/network/api_client.dart`, token'ı okumak ve yenilemek için auth özelliğinin sağlayıcısını import eder (core → feature). API istemcisinin oturumu bilmesi gerektiği için kabul edilen tek istisna. `/auth` uçları interceptor'sız ayrı bir Dio kullanır; yenileme isteği kendini tetikleyemez.
+**Neden:** Kısa ömürlü access token sunucuda oturum tutmadan ölçeklenir; çalınırsa zarar penceresi küçüktür. Rotasyon ve tekrar kullanım tespiti, uzun ömürlü refresh token'ın çalınma riskini sınırlar (OWASP önerisi). Kontrollerin tek SQL güncellemesiyle yapılması, eşzamanlı isteklerde sayaç kaybını ve çift yenilemeyi önler.
+**Not:** JwtBearer dolaylı olarak `Microsoft.Bcl.Cryptography` 10.0.2'yi getiriyordu (yüksek önemli güvenlik açığı, GHSA-jhxf-6qff-p2jg). `Directory.Packages.props`'ta dolaylı sürüm sabitleme açıldı ve 10.0.16'ya sabitlendi.
+
+## D-026 · Token her platformda flutter_secure_storage'da
+**Tarih:** 2026-12-16
+**Karar:** Oturum (token'lar + kullanıcı özeti) Android, tablet ve web'de `flutter_secure_storage` ile saklanır. Web için HttpOnly çerez akışı şimdilik yapılmadı.
+**Neden:** Android'de Keystore ile güvenli. Web'de paket tarayıcı deposunu WebCrypto ile şifreler, ama sayfada bir XSS açığı olursa saldırgan kodu token'a erişebilir. HttpOnly çerez bu riski kaldırır ama CSRF koruması ve sunucuda ikinci bir giriş akışı gerektirir; Faz 2'yi belirgin büyütürdü. Risk; kısa ömürlü access token, refresh token rotasyonu ve tekrar kullanımda bütün oturumların kapanmasıyla azaltıldı. Faz 10'daki güvenlik denetiminde web için çerez yeniden değerlendirilecek.
+
+## D-027 · Kullanıcı yönetim ekranı Faz 6'da
+**Tarih:** 2026-12-16
+**Karar:** Faz 2'de yalnızca `/api/v1/users` API'si (Admin) yazıldı: listeleme, ekleme, güncelleme, şifre sıfırlama. Flutter'daki yönetim ekranı Faz 6'da diğer yönetim ekranlarıyla birlikte yapılacak; o zamana kadar kullanıcılar Swagger'dan eklenir. Kendi kendine kayıt yok.
+**Neden:** Faz 2'nin konusu kimlik doğrulama; yönetim ekranları (ürün, fiyat, kullanıcı) aynı tablo/form bileşenlerini paylaşacağı için birlikte yapmak tekrar etmeyi önler. Admin kendini pasif yapamaz ve rolünü değiştiremez; böylece sistem yöneticisiz kalamaz.
+
+## D-028 · Bayi sipariş vermez, yalnızca görüntüler
+**Tarih:** 2026-12-16
+**Karar:** Bayi katalogu, kendi fiyatlarını ve kendi siparişlerini görür; sipariş vermez. Siparişi Admin, Personel veya Satış Temsilcisi girer (`CanPlaceOrders` politikası). Flutter'da bayiye Sepet sekmesi, müşteri seçimi ve "sepete ekle" gösterilmez; müşterisi kendi kaydına sabitlenir. (CLAUDE.md §10'daki açık soru, kullanıcı kararı.)
+**Neden:** Kullanıcı kararı. Arayüzdeki gizleme yalnızca görünüm içindir; Faz 5'te sipariş uçları `CanPlaceOrders` politikasıyla, bayinin yalnızca kendi kayıtlarını görmesi ise sorgu içinde (nesne bazlı yetki) sunucuda uygulanacak.
+**Not:** "Personel de sipariş girer" kısmı, seçeneğin açıklamasından çıkarıldı. Yanlışsa `Policies.CanPlaceOrders`'tan `Staff` çıkarılır.

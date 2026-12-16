@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 1 tamamlandı, Faz 2 öncesi düzeltmeler yapıldı → sıradaki **Faz 2**
+**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 2 tamamlandı → sıradaki **Faz 3**
 
 ## Faz durumu
 
@@ -11,8 +11,8 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 |---|---|---|
 | 0 | Hazırlık, durum raporu, belgeler | ✅ Tamamlandı (2026-12-16) |
 | 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
-| 2 | Kimlik doğrulama, JWT + refresh token, roller | ⏳ Sıradaki |
-| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | 🟡 Flutter tarafı fake veriyle hazır |
+| 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
+| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ⏳ Sıradaki · 🟡 Flutter tarafı fake veriyle hazır |
 | 4 | Müşteriler ve fiyatlandırma | 🟡 Flutter tarafında fiyat önceliği var (`CustomerPricing.resolve`) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet + sipariş gönderme fake veriyle hazır |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
@@ -135,13 +135,61 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 - Müşteri denetim kaydına kişisel veri (VKN/TCKN, telefon, e-posta, adres) yazılmıyor.
 - `IAppDbContext`'e `Entry<T>` eklendi: kaydetme başarısız olursa izlenen kayıt bırakılır, aynı DbContext'le devam edilebilir (Excel aktarımı için).
 
+## Faz 2 — Kimlik doğrulama ve roller (2026-12-16)
+
+### Bitti tanımı
+| Madde | Sonuç |
+|---|---|
+| Rol bazlı yetki testleri geçiyor | ✅ `/users`: token yok → 401; Personel, Satış Temsilcisi, Bayi → 5 uçta 403; Admin → 200/201 |
+| Token yenileme çalışıyor | ✅ Sunucu: rotasyon, tekrar kullanımda tüm oturumların kapanması, eşzamanlı yenilemede tek kazanan, 15 dk sonra access token reddi. Flutter: 401'de tek yenileme + tekrar deneme |
+| `dotnet build` / `dotnet test` | 0 uyarı, 0 hata (Debug + Release) / 133 test (70 birim + 63 entegrasyon); önceki 64 |
+| `flutter analyze` / `flutter test` | Temiz / 77 test; önceki 46 |
+| `flutter build web` | Başarılı |
+| `dotnet list package --vulnerable` | Temiz (`Microsoft.Bcl.Cryptography` 10.0.16'ya sabitlendi, D-025) |
+| Gerçek API ile elle uçtan uca deneme | ⚠️ Yapılmadı: `Jwt:Key` ve seed şifreleri user-secrets'a girilince yapılacak (komutlar README'de) |
+
+### Yapılanlar
+**Backend**
+1. JWT altyapısı: `JwtTokenService`, `HttpCurrentUser` (denetim alanlarına `user:{id}`), `AdminOnly` / `StaffOrAdmin` / `CanPlaceOrders` politikaları, tüm controller'larda varsayılan `RequireAuthorization()`, giriş/yenileme rate limiting, Swagger Bearer, Türkçe 400/401/403/404/429 başlıkları. `Jwt:Key` yoksa veya kısaysa API açılmaz.
+2. `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/me` (`AuthService`): sebep söylemeyen hata, kullanıcı yokken de hash doğrulama, 5 hatada 15 dk kilit (atomik sayaç), refresh rotasyonu ve tekrar kullanım tespiti, AuditLogs (giriş, başarısız giriş, kilitlenme, token tekrar kullanımı).
+3. `/users` (yalnızca Admin, `UserService`): sayfalı liste (en fazla 100), ekleme, güncelleme (`RowVersion` → 409), şifre sıfırlama. Bayi müşteriye bağlı olmalı, diğer roller bağlanamaz. Pasifleştirme/rol/müşteri değişikliği ve şifre sıfırlama oturumları kapatır. Admin kendini pasif yapamaz, rolünü değiştiremez. Enum'lar JSON'da metin.
+4. Migration gerekmedi (Users ve RefreshTokens alanları yeterliydi).
+
+**Flutter**
+5. `features/auth` (domain / data / application / presentation), `core/storage/token_storage.dart` (`flutter_secure_storage` 11.2.0), giriş ekranı (telefon/geniş, çift tıklama kilidi, örnek veri modunda demo roller).
+6. `AuthInterceptor`: Bearer, 401'de tek seferlik yenileme, eşzamanlı 401'lerde tek yenileme. Testle bulunan kilitlenme (tekrar deneme aynı Dio'dan gidip yine 401 alınca kuyruk kendini bekliyordu) ayrı Dio ile düzeltildi.
+7. Router koruması (`auth_redirect.dart`), bayide Sepet / müşteri seçimi / sepete ekle yok ve müşterisi sabit, hesap menüsü ve çıkış, kullanıcı değişince sepet ve müşteri temizlenir.
+
+### §8 güvenlik maddeleri (bu fazla ilgili olanlar)
+- [x] Şifreler `PasswordHasher` ile hash'leniyor; gerekirse girişte yeni parametrelerle yeniden hash'leniyor.
+- [x] Başarısız girişte geçici kilit; mesaj "E-posta veya şifre hatalı."
+- [x] Access token 15 dk; refresh token rotasyonlu ve veritabanında hash'li.
+- [x] Her controller'da kimlik zorunlu + rol politikası. Nesne bazlı yetki (bayi yalnızca kendi kaydı): bu fazda bayiye açık veri ucu yok; Faz 3–5'te sorgu içinde uygulanacak.
+- [x] Flutter'daki rol kontrolü yalnızca arayüz için; asıl kontrol sunucuda.
+- [x] DTO'lar yalnızca izinli alanları kabul ediyor (kilit, sayaç, hash dışarıdan gelmez); FluentValidation.
+- [x] Sayfalama üst sınırı (`pageSize` en fazla 100).
+- [x] Rate limiting: giriş 5/dk, yenileme 30/dk (IP başına).
+- [x] Gizli anahtar repoda yok (`Jwt:Key` user-secrets; testler rastgele anahtar üretiyor).
+- [x] Loglarda ve AuditLogs'ta şifre, token, e-posta yok.
+- [x] Token `flutter_secure_storage`'da (web riski D-026'da).
+- [x] Uygulamaya gömülü gizli anahtar yok (demo şifresi yalnızca sahte veri modunda).
+
+### Bilinen eksikler / notlar
+- Pasif yapılan kullanıcının elindeki access token en fazla 15 dk daha geçerli (D-025).
+- Sunucu ters vekil (proxy) arkasına konursa rate limiting için gerçek IP'yi okuyan `ForwardedHeaders` ayarı gerekir (Faz 10).
+- Geçersiz enum değeri (`"role": "Kral"`) MVC'nin İngilizce JSON hata mesajıyla 400 döner; Faz 6'da yönetim ekranı yapılırken Türkçeleştirilebilir.
+- `Users.FullName` sütununda uzunluk sınırı yok (doğrulamada 200); bir sonraki migration'da `HasMaxLength(200)` eklenebilir.
+- Kullanıcı yönetim ekranı Faz 6'da (D-027); şimdilik Swagger.
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
 - İskonto satır bazında mı, sipariş bazında mı? (Faz 4)
-- Bayiler kendileri mi sipariş verecek? (Faz 2)
 - Sipariş bildirimi e-posta/WhatsApp ile olacak mı? (Faz 5)
 - Mevcut ürün listesinin Excel sütunları? (Faz 6)
 
+Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
+
 ## Sıradaki adım
-**Faz 2:** Kimlik doğrulama: giriş, JWT (15 dk) + rotasyonlu refresh token, roller ve politikalar, hesap kilitleme, giriş endpoint'inde rate limiting; Flutter giriş ekranı, `flutter_secure_storage`, Dio interceptor, go_router koruması. Başlamadan önce sorulacak: bayiler kendileri mi sipariş verecek?
+1. Gerçek API ile elle uçtan uca giriş denemesi (user-secrets'a `Jwt:Key` ve seed şifreleri girildikten sonra).
+2. **Faz 3:** Katalog API'si: ürün listesi (sayfalama, arama, marka/kategori filtresi), ürün detayı, görseller (thumbnail); bayi için fiyatlar sorguda kendi müşterisine göre. Flutter katalog API'den gelecek, para alanları string/decimal olarak alınacak.

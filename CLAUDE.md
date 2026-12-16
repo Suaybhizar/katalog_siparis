@@ -38,14 +38,14 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 lib/
   core/
     config/env.dart             # USE_FAKE_API, API_BASE_URL (--dart-define)
-    network/api_client.dart     # Dio; Faz 2'de interceptor: token, hata, yeniden deneme
-    router/app_router.dart      # go_router, role göre yönlendirme koruması (Faz 2)
+    network/api_client.dart     # Dio + AuthInterceptor (token, 401'de yenileme); api_error.dart (ProblemDetails → mesaj)
+    router/app_router.dart      # go_router, role göre yönlendirme koruması (auth_redirect.dart)
     router/app_shell.dart       # sekme kabuğu (NavigationBar / NavigationRail)
     theme/                      # app_colors, app_tokens, app_theme
     formatting/                 # para/KDV formatı, tarih (Europe/Istanbul)
     text/                       # Türkçe küçük harf, arama normalleştirme
     widgets/                    # ortak bileşenler
-    storage/                    # flutter_secure_storage (token) — Faz 2'de eklenecek
+    storage/                    # flutter_secure_storage (token)
   features/<özellik>/
     domain/        # saf Dart modelleri + Repository arayüzü
     data/          # DTO (fromJson/toJson) + Fake...Repository + Api...Repository
@@ -228,7 +228,7 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi?
 - Minimum sipariş tutarı veya koli bazlı satış zorunluluğu var mı?
 - İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?
-- Bayiler kendileri mi sipariş verecek, yoksa sadece satış temsilcisi mi?
+- ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı (2026-12-16):** hayır, bayi yalnızca görüntüler; siparişi Admin, Personel veya Satış Temsilcisi girer (D-028).
 - Siparişler e-posta/WhatsApp ile bildirilecek mi?
 - Ürün listesi şu an hangi formatta (Excel sütunları)?
 

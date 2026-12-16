@@ -11,7 +11,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [x] **Faz 0 — Hazırlık:** durum raporu, `PROGRESS` ve `DECISIONS` belgeleri, `.gitignore`
 - [x] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger, ProblemDetails, CI
   - [x] Faz 2 öncesi düzeltmeler: seed yalnızca Development'ta, eksik seed kullanıcıları, silinen ürün/müşterinin aynı anahtarla geri getirilmesi (çakışmada 409)
-- [ ] **Faz 2 — Kimlik doğrulama:** JWT + refresh token, roller (Admin, Personel, Satış Temsilcisi, Bayi), giriş ekranı
+- [x] **Faz 2 — Kimlik doğrulama:** JWT (15 dk) + rotasyonlu refresh token, hesap kilitleme, rate limiting, 4 rol ve politikalar, admin için kullanıcı API'si; Flutter giriş ekranı, güvenli token saklama, otomatik yenileme, rol bazlı yönlendirme
 - [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller
   - [x] İstemci: arama (ad, marka, barkod), kategori filtresi, Türkçe alfabe sıralaması, 2–5 sütunlu ızgara, ürün detayı
 - [ ] **Faz 4 — Müşteriler ve fiyatlandırma**
@@ -40,9 +40,9 @@ Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (doma
 backend/
   src/
     KatalogSiparis.Domain/          Entity'ler, enum'lar, EAN-13; hiçbir pakete bağımlı değil
-    KatalogSiparis.Application/     Arayüzler, doğrulama, ürün/müşteri kayıt servisleri (geri getirme, 409)
-    KatalogSiparis.Infrastructure/  AppDbContext, yapılandırmalar, migration'lar, denetim, seed
-    KatalogSiparis.Api/             Program.cs, middleware, ProblemDetails, Swagger, /health
+    KatalogSiparis.Application/     Arayüzler, doğrulama, giriş/yenileme (AuthService), kullanıcı yönetimi, ürün/müşteri kayıt servisleri
+    KatalogSiparis.Infrastructure/  AppDbContext, yapılandırmalar, migration'lar, denetim, seed, JWT
+    KatalogSiparis.Api/             Program.cs, controller'lar (auth, users), yetki politikaları, rate limiting, ProblemDetails, Swagger
   tests/
     KatalogSiparis.UnitTests/         EAN-13, seed verisi, denetim/soft delete (veritabanısız)
     KatalogSiparis.IntegrationTests/  WebApplicationFactory + ayrı LocalDB test veritabanı
@@ -56,6 +56,9 @@ dotnet tool restore
 dotnet build
 dotnet test
 
+# JWT imza anahtarı (en az 32 karakter, rastgele; yoksa API açılmaz)
+dotnet user-secrets set "Jwt:Key" "<uzun-rastgele-deger>" --project src/KatalogSiparis.Api
+
 # Seed kullanıcıları için şifreler (yalnızca geliştirme; repoya yazılmaz)
 dotnet user-secrets set "Seed:AdminPassword" "<şifre>" --project src/KatalogSiparis.Api
 dotnet user-secrets set "Seed:DefaultUserPassword" "<şifre>" --project src/KatalogSiparis.Api
@@ -64,6 +67,8 @@ dotnet run --project src/KatalogSiparis.Api --launch-profile https
 ```
 
 Geliştirmede uygulama açılırken migration'ları uygular ve boş veritabanını örnek veriyle doldurur. Adresler: `https://localhost:7001/swagger`, `https://localhost:7001/health`. Seed kullanıcıları: `admin@`, `personel@`, `satis@`, `bayi@katalog.local`.
+
+Swagger'da `POST /api/v1/auth/login` ile giriş yapıp yanıttaki `accessToken`'ı "Authorize" düğmesine yapıştırın. Yeni kullanıcılar şimdilik `POST /api/v1/users` (yalnızca Admin) ile eklenir; yönetim ekranı Faz 6'da.
 
 Yeni migration: `dotnet ef migrations add <Ad> -p src/KatalogSiparis.Infrastructure -s src/KatalogSiparis.Api -o Persistence/Migrations`
 
@@ -81,7 +86,7 @@ Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırma
 ## Çalıştırma
 
 ```
-flutter run -d chrome                                   # örnek veri
+flutter run -d chrome                                   # örnek veri (giriş ekranında demo roller, şifre demo1234)
 flutter run -d chrome --dart-define=USE_FAKE_API=false  # API: https://localhost:7001/api/v1
 flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://api.sirketadi.com/api/v1
 ```
@@ -108,6 +113,10 @@ test/
   features/orders/order_line_test.dart           Koli × adet, satır KDV'si, yuvarlama
   features/orders/cart_controller_test.dart      Sepet işlemleri, müşteri değişince fiyat, sipariş gönderme
   features/orders/order_flow_test.dart           Uçtan uca: müşteri seç → sepete ekle → gönder (telefon ve geniş ekran)
+  core/auth_interceptor_test.dart                Bearer başlığı, 401'de tek yenileme, sonsuz döngü yok
+  features/auth/auth_redirect_test.dart          Router koruması: girişsiz → /login, bayi sepete giremez, dış yönlendirme yok
+  features/auth/auth_controller_test.dart        Oturum yükleme/saklama, giriş/çıkış, eşzamanlı yenileme
+  features/auth/login_flow_test.dart             Giriş ekranı, hata mesajı, buton kilidi, bayi arayüzü, çıkış
 ```
 
 Birim testleri `productRepositoryProvider`'ı `overrideWithValue` ile küçük, sabit bir listeye bağlar; örnek veri değişse de testler bozulmaz.
