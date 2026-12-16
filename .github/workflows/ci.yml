@@ -39,6 +39,13 @@ jobs:
       - name: Testler
         run: flutter test
 
+      # Release pakette sahte mod kapali ve demo sifresi/hesaplari yok.
+      - name: Release web derlemesi
+        run: flutter build web --release --dart-define=USE_FAKE_API=false
+
+      - name: Release paketinde demo bilgisi yok
+        run: dart run tool/check_release_bundle.dart build/web
+
   backend:
     name: Backend build ve test
     runs-on: ubuntu-latest

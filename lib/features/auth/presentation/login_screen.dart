@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,7 +17,8 @@ import '../domain/auth_repository.dart';
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key, this.showDemoUsers = Env.useFakeApi});
 
-  /// Ornek veri modunda demo kullanicilar listelenir.
+  /// Ornek veri modunda demo kullanicilar listelenir. Release'te hicbir
+  /// zaman gosterilmez (sabit kosul, derleyici bolumu atar).
   final bool showDemoUsers;
 
   @override
@@ -198,7 +200,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     : const Text('Giriş yap'),
               ),
             ),
-            if (widget.showDemoUsers) ...[
+            if (!kReleaseMode && widget.showDemoUsers) ...[
               const SizedBox(height: AppSpace.xl),
               Text(
                 'Örnek veri modu: bir rol seçin (şifre ${FakeAuthRepository.demoPassword})',

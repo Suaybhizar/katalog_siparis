@@ -1,16 +1,24 @@
+import 'package:flutter/foundation.dart';
+
 import '../domain/auth_repository.dart';
 import '../domain/auth_session.dart';
 import '../domain/user_role.dart';
 
 /// Ornek veriyle calisirken (USE_FAKE_API=true) demo girisi.
 /// Gercek bir sistemin sifresi degildir; yalnizca sahte modda gecerlidir.
+///
+/// Demo sifresi ve hesaplari `kReleaseMode` sabitine bagli: release derlemede
+/// derleyici bu metinleri pakete koymaz (tool/check_release_bundle.dart ile
+/// denetlenir). Release'te sahte mod zaten acilmaz (ensureSafeConfig).
 class FakeAuthRepository implements AuthRepository {
   FakeAuthRepository({DateTime Function()? clock})
       : _clock = clock ?? DateTime.now;
 
-  static const demoPassword = 'demo1234';
+  static const demoPassword = kReleaseMode ? '' : 'demo1234';
 
-  static const demoUsers = [
+  static const demoUsers = kReleaseMode ? <AppUser>[] : _debugDemoUsers;
+
+  static const _debugDemoUsers = [
     AppUser(
         id: 1,
         email: 'admin@katalog.local',
@@ -42,7 +50,7 @@ class FakeAuthRepository implements AuthRepository {
       {required String email, required String password}) async {
     final normalized = email.trim().toLowerCase();
     final user = demoUsers.where((u) => u.email == normalized).firstOrNull;
-    if (user == null || password != demoPassword) {
+    if (user == null || demoPassword.isEmpty || password != demoPassword) {
       throw const AuthException('E-posta veya şifre hatalı.');
     }
     return _session(user);

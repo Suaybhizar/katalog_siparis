@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/config/env.dart';
 
 void main() {
+  ensureSafeConfig(releaseMode: kReleaseMode, useFakeApi: Env.useFakeApi);
   _registerFontLicenses();
   runApp(const ProviderScope(child: App()));
 }
