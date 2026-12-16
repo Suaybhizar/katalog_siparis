@@ -88,3 +88,33 @@
 **Tarih:** 2026-12-16
 **Karar:** `core/config`, `core/formatting`, `core/text`, `core/widgets` olduğu gibi kalır; CLAUDE.md'deki `core/utils` yerine bunlar kullanılır. `core/storage` Faz 2'de token saklama için eklenecek.
 **Neden:** Adlar içeriği daha net anlatıyor; taşımak davranış değiştirmeden çok sayıda import ve test değişikliği getirirdi.
+
+## D-018 · MediatR yerine Mediator, FluentAssertions yerine AwesomeAssertions
+**Tarih:** 2026-12-16
+**Karar:** CQRS için `Mediator` (martinothamar, MIT, kaynak üreteçli); testlerde `AwesomeAssertions` (Apache 2.0). CLAUDE.md'deki MediatR ve FluentAssertions'ın yerini alır.
+**Neden:** MediatR 13+ ticari lisans anahtarı istiyor, FluentAssertions 8+ ticari kullanımda ücretli. Proje bir şirketin ticari ürünü olacağı için maliyet kuralına (§1) takılıyorlar. Eski ücretsiz sürümler (MediatR 12, FA 7) güncelleme almıyor. Seçilen iki paket aynı yazım şeklini koruyor, bakımı sürüyor; Mediator ayrıca çalışma anında yansıma (reflection) yerine derleme anında kod ürettiği için daha hızlı.
+
+## D-019 · Seed verisi `HasData` ile değil, açılışta çalışan seeder ile
+**Tarih:** 2026-12-16
+**Karar:** `DevelopmentSeeder` yalnızca `Database:MigrateAndSeedOnStartup=true` iken (geliştirme ve test) çalışır; veritabanı boşsa doldurur, doluysa bir şey yapmaz. Örnek veri ayrı ve saf bir sınıfta (`SeedData`), birim testle doğrulanır.
+**Neden:** `HasData` verisi migration dosyalarına gömülür; kullanıcı şifre hash'leri ve geliştirme verisi üretim migration'larına girerdi. Seed şifreleri user-secrets'tan okunur, yoksa kullanıcılar oluşturulmaz.
+
+## D-020 · Enum'lar veritabanında metin olarak saklanır
+**Tarih:** 2026-12-16
+**Karar:** `Role`, `Status`, `Type` gibi enum sütunları `nvarchar` (`"Submitted"`), sayı değil.
+**Neden:** SQL ile rapor alan ya da veritabanına bakan biri değerleri doğrudan okuyabilir; enum'a araya yeni değer eklemek eski kayıtların anlamını kaydırmaz. Boyut farkı bu ölçekte önemsiz.
+
+## D-021 · Merkezi paket yönetimi ve uyarı = hata
+**Tarih:** 2026-12-16
+**Karar:** Tüm NuGet sürümleri `Directory.Packages.props` içinde; ortak ayarlar (`net10.0`, nullable, analiz düzeyi, `TreatWarningsAsErrors`) `Directory.Build.props` içinde. EF'nin ürettiği migration kodu analizden muaf (`Migrations/.editorconfig`).
+**Neden:** Altı projede aynı paketin farklı sürümleri olamaz; sürüm yükseltmek tek satır. Uyarıların hata sayılması, küçük sorunların birikmesini baştan engeller.
+
+## D-022 · Soft delete global sorgu filtresiyle; bağlı kayıtlar da filtrelenir
+**Tarih:** 2026-12-16
+**Karar:** `ISoftDeletable` olan tablolarda (Product, Customer, Order) silme, `AuditableEntityInterceptor` tarafından `IsDeleted=true` güncellemesine çevrilir ve global sorgu filtresi bu kayıtları gizler. Siparişin satırları ve durum geçmişi, ürünün liste fiyatları, müşterinin özel fiyatları da aynı filtreyle gizlenir. Sipariş satırları ürün silinince gizlenmez (bilgiler satıra kopyalanmıştır). Tüm yabancı anahtarlarda zincirleme silme kapalı (`Restrict`).
+**Neden:** Silinen kaydın geçmişi (eski siparişler, denetim) bozulmaz; bağlı kayıtlarda filtre olmazsa EF, üst kaydı `null` dönen tutarsız sonuçlar üretebilir.
+
+## D-023 · Seed barkodları geçerli EAN-13
+**Tarih:** 2026-12-16
+**Karar:** Seed ürünlerinin barkodu `8690000000NN` + doğru kontrol hanesi (ör. `8690000000012`). Doğrulama `Domain/Common/Ean13` içinde.
+**Neden:** Flutter örnek verisindeki barkodların (`8690000000011` vb.) kontrol hanesi geçersiz; bunu birim test yakaladı. Gerçek ürün barkodları geçerli EAN-13 olacağı ve Faz 6'da Excel aktarımı barkodu doğrulayacağı için seed de geçerli olmalı. Flutter örnek verisi Faz 3'te API'ye geçilince kullanılmayacak.

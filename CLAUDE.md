@@ -73,7 +73,8 @@ backend/
     KatalogSiparis.IntegrationTests/  # WebApplicationFactory + ayrı LocalDB test veritabanı
 ```
 
-- Kütüphaneler: EF Core (SqlServer), MediatR, FluentValidation, Serilog, Swashbuckle, ClosedXML (Excel), xUnit, FluentAssertions.
+- Kütüphaneler: EF Core (SqlServer), Mediator (martinothamar, MIT; MediatR yerine), FluentValidation, Serilog, Swashbuckle, ClosedXML (Excel), xUnit, AwesomeAssertions (FluentAssertions yerine). Gerekçe: `docs/DECISIONS.md` D-018.
+- Paket sürümleri yalnızca `backend/Directory.Packages.props` içinde (merkezi paket yönetimi).
 - API sürümü: `/api/v1/...`. Hatalar **ProblemDetails** formatında. Listelerde sayfalama: `?page=1&pageSize=20`.
 - Ayarlar `appsettings.json`'da, **gizli değerler** `dotnet user-secrets` veya ortam değişkenlerinde.
 

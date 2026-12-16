@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml/badge.svg)](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml)
 
-Kozmetik toptan firması için katalog ve sipariş sistemi. Flutter istemcisi Android (telefon, tablet) ve web'de çalışır; sunucu ASP.NET Core 10 Web API + SQL Server olacak. Yönetim ekranları aynı uygulamanın içinde, yönetici rolüyle açılır.
+Kozmetik toptan firması için katalog ve sipariş sistemi. Flutter istemcisi Android (telefon, tablet) ve web'de çalışır; sunucu ASP.NET Core 10 Web API + SQL Server. Yönetim ekranları aynı uygulamanın içinde, yönetici rolüyle açılır.
 
 ## Durum
 
 Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 
 - [x] **Faz 0 — Hazırlık:** durum raporu, `PROGRESS` ve `DECISIONS` belgeleri, `.gitignore`
-- [ ] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger
+- [x] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger, ProblemDetails, CI
 - [ ] **Faz 2 — Kimlik doğrulama:** JWT + refresh token, roller (Admin, Personel, Satış Temsilcisi, Bayi), giriş ekranı
 - [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller
   - [x] İstemci: arama (ad, marka, barkod), kategori filtresi, Türkçe alfabe sıralaması, 2–5 sütunlu ızgara, ürün detayı
@@ -31,9 +31,40 @@ Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (doma
 - [docs/DECISIONS.md](docs/DECISIONS.md) — teknik kararlar ve gerekçeleri
 - [CLAUDE.md](CLAUDE.md) — mimari, iş kuralları, güvenlik kontrol listesi, yol haritası
 
-## Backend (Faz 1'de eklenecek)
+## Backend
 
-`backend/` klasöründe ASP.NET Core 10 Web API, Onion / Clean Architecture (Domain, Application, Infrastructure, Api), EF Core + SQL Server LocalDB, xUnit testleri. Kurulum ve çalıştırma adımları Faz 1'de buraya eklenecek.
+`backend/` klasöründe ASP.NET Core 10 Web API, Onion / Clean Architecture, EF Core + SQL Server.
+
+```
+backend/
+  src/
+    KatalogSiparis.Domain/          Entity'ler, enum'lar, EAN-13; hiçbir pakete bağımlı değil
+    KatalogSiparis.Application/     Arayüzler (IAppDbContext, ICurrentUser, IPasswordHasher), doğrulama
+    KatalogSiparis.Infrastructure/  AppDbContext, yapılandırmalar, migration'lar, denetim, seed
+    KatalogSiparis.Api/             Program.cs, middleware, ProblemDetails, Swagger, /health
+  tests/
+    KatalogSiparis.UnitTests/         EAN-13, seed verisi, denetim/soft delete (veritabanısız)
+    KatalogSiparis.IntegrationTests/  WebApplicationFactory + ayrı LocalDB test veritabanı
+```
+
+**Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server LocalDB. Docker gerekmez.
+
+```
+cd backend
+dotnet tool restore
+dotnet build
+dotnet test
+
+# Seed kullanıcıları için şifreler (yalnızca geliştirme; repoya yazılmaz)
+dotnet user-secrets set "Seed:AdminPassword" "<şifre>" --project src/KatalogSiparis.Api
+dotnet user-secrets set "Seed:DefaultUserPassword" "<şifre>" --project src/KatalogSiparis.Api
+
+dotnet run --project src/KatalogSiparis.Api --launch-profile https
+```
+
+Geliştirmede uygulama açılırken migration'ları uygular ve boş veritabanını örnek veriyle doldurur. Adresler: `https://localhost:7001/swagger`, `https://localhost:7001/health`. Seed kullanıcıları: `admin@`, `personel@`, `satis@`, `bayi@katalog.local`.
+
+Yeni migration: `dotnet ef migrations add <Ad> -p src/KatalogSiparis.Infrastructure -s src/KatalogSiparis.Api -o Persistence/Migrations`
 
 ## İlk kurulum
 
@@ -50,7 +81,7 @@ Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırma
 
 ```
 flutter run -d chrome                                   # örnek veri
-flutter run -d chrome --dart-define=USE_FAKE_API=false  # API: http://localhost:5000/api/v1
+flutter run -d chrome --dart-define=USE_FAKE_API=false  # API: https://localhost:7001/api/v1
 flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://api.sirketadi.com/api/v1
 ```
 
@@ -61,7 +92,7 @@ flutter analyze
 flutter test
 ```
 
-`main` dalına her push ve pull request'te GitHub Actions aynı iki adımı çalıştırır (`.github/workflows/ci.yml`). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
+`main` dalına her push ve pull request'te GitHub Actions iki iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
 
 ```
 test/

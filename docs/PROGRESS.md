@@ -3,15 +3,15 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 0 tamamlandı → sıradaki **Faz 1**
+**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 1 tamamlandı → sıradaki **Faz 2**
 
 ## Faz durumu
 
 | Faz | İçerik | Durum |
 |---|---|---|
 | 0 | Hazırlık, durum raporu, belgeler | ✅ Tamamlandı (2026-12-16) |
-| 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ⏳ Sıradaki |
-| 2 | Kimlik doğrulama, JWT + refresh token, roller | — |
+| 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
+| 2 | Kimlik doğrulama, JWT + refresh token, roller | ⏳ Sıradaki |
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | 🟡 Flutter tarafı fake veriyle hazır |
 | 4 | Müşteriler ve fiyatlandırma | 🟡 Flutter tarafında fiyat önceliği var (`CustomerPricing.resolve`) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet + sipariş gönderme fake veriyle hazır |
@@ -53,7 +53,7 @@ Ayrıntı: [CALISMA_RAPORU_2026-12-15.md](CALISMA_RAPORU_2026-12-15.md)
 | .NET sürümü | 10/11 kurulu | 8 yazıyordu | **Karar:** .NET 10 LTS, CLAUDE.md güncellendi |
 | `core/` klasörleri | `config/`, `formatting/`, `text/`, `widgets/` | `utils/`, `storage/` | **Karar:** mevcut adlar kalır, CLAUDE.md güncellendi |
 | `api_client.dart` | Yalnızca Dio, interceptor yok | Token, hata, yeniden deneme | Faz 2 |
-| `API_BASE_URL` varsayılanı | `http://localhost:5000/api/v1` | `https://localhost:7001/api/v1` | Faz 1 (backend portu belli olunca) |
+| `API_BASE_URL` varsayılanı | ✅ `https://localhost:7001/api/v1` | — | Faz 1'de yapıldı |
 | API'den para | JSON sayı → `(num*100).round()` | String/decimal olarak al | Faz 3 (DTO string kabul etmeli) |
 | Sipariş numarası | `S-00001` (fake) | `SP-2026-000123` | Faz 5 |
 | Durum geçişleri | Yalnızca enum, kural yok | Geçiş kuralları sunucuda | Faz 5 |
@@ -71,6 +71,42 @@ Ayrıntı: [CALISMA_RAPORU_2026-12-15.md](CALISMA_RAPORU_2026-12-15.md)
 
 Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kullanıcı onayıyla değerlendirilecek.
 
+## Faz 1 — Backend iskeleti (2026-12-16)
+
+### Bitti tanımı
+| Madde | Sonuç |
+|---|---|
+| `dotnet build` | 0 uyarı, 0 hata (Debug ve Release; uyarılar hata sayılıyor) |
+| `dotnet test` | 36 test geçti (24 birim + 12 entegrasyon) |
+| Veritabanı oluşuyor | LocalDB `KatalogSiparis`: `InitialCreate` migration'ı + seed (3 marka, 5 kategori, 30 ürün, 2 fiyat listesi, 5 müşteri) |
+| Swagger açılıyor | `https://localhost:7001/swagger` → 200; üretim ortamında 404 (testli) |
+| `/health` | `Healthy` (veritabanı kontrolü dahil) |
+| `flutter analyze` / `flutter test` | Temiz / 46 test |
+| `dotnet list package --vulnerable` | Temiz |
+
+### Yapılanlar
+- `backend/`: Domain, Application, Infrastructure, Api + UnitTests, IntegrationTests; `net10.0`, merkezi paket yönetimi (D-021).
+- Domain: CLAUDE.md §5'teki 14 tablo, ortak denetim alanları, `RowVersion` (ana tablolar), `ISoftDeletable` (ürün, müşteri, sipariş), EAN-13 doğrulama.
+- EF Core: para `decimal(18,2)`, KDV `decimal(5,2)`, enum'lar metin (D-020), unique ve filtreli indeksler, check kısıtları, soft delete filtresi (D-022), UTC denetim alanları (`AuditableEntityInterceptor`, `TimeProvider`).
+- Seed: yalnızca geliştirme/test, şifreler user-secrets'tan (D-019); her rolden bir kullanıcı.
+- API: Serilog (konsol + `logs/`), correlation id, global hata yakalayıcı → ProblemDetails (stack trace yok), `UseStatusCodePages`, güvenlik başlıkları, CORS (geliştirmede yalnızca localhost), HSTS (üretim), Swagger yalnızca geliştirmede, `/api/v1` taban controller.
+- CI: `backend` işi (SQL Server servis konteyneri, Release build, test, güvenlik açığı taraması).
+- Lisans nedeniyle MediatR → Mediator, FluentAssertions → AwesomeAssertions (D-018).
+
+### §8 güvenlik maddeleri (bu fazla ilgili olanlar)
+- [x] Gizli değer repoda yok (bağlantı dizesi Windows kimlik doğrulaması; seed şifreleri user-secrets). CI'daki SQL şifresi yalnızca geçici test konteynerine ait.
+- [x] Ham SQL yok (yalnızca check kısıtlarında sabit ifade).
+- [x] Swagger sadece geliştirmede; üretimde hata detayı/stack trace dönmüyor (testli).
+- [x] Güvenlik başlıkları (X-Content-Type-Options, X-Frame-Options, CSP, Referrer-Policy), HSTS.
+- [x] CORS sadece izinli adresler (`Cors:AllowedOrigins`).
+- [x] Loglarda şifre yok; correlation id başlığı log enjeksiyonuna karşı doğrulanıyor.
+- [x] Şifreler ASP.NET Core `PasswordHasher` ile hash'leniyor (seed).
+- [ ] Rate limiting, `[Authorize]`, token: Faz 2.
+
+### Bilinen eksikler / notlar
+- `Categories(ParentId, Name)` unique indeksi SQL Server'da yalnızca alt kategorileri kapsıyor (EF, nullable sütun için `ParentId IS NOT NULL` filtresi ekliyor). Üst kategori adlarının tekrarı Faz 6'daki doğrulamada engellenecek.
+- Geliştirme sertifikası güvenilir değilse: `dotnet dev-certs https --trust` (bir kez, kullanıcı onayıyla).
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
@@ -80,4 +116,4 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 - Mevcut ürün listesinin Excel sütunları? (Faz 6)
 
 ## Sıradaki adım
-**Faz 1:** `backend/` altında .NET 10 çözümü (Domain, Application, Infrastructure, Api + iki test projesi), DbContext ve tablolar, ilk migration, seed, `/health`, Swagger. Başlamadan önce ayrıntılı plan onaylatılacak.
+**Faz 2:** Kimlik doğrulama: giriş, JWT (15 dk) + rotasyonlu refresh token, roller ve politikalar, hesap kilitleme, giriş endpoint'inde rate limiting; Flutter giriş ekranı, `flutter_secure_storage`, Dio interceptor, go_router koruması. Başlamadan önce sorulacak: bayiler kendileri mi sipariş verecek?
