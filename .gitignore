@@ -32,3 +32,14 @@ Thumbs.db
 
 # Gecici yedek klasorleri
 _silinenler_*/
+
+# .NET backend
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+*.mdf
+*.ldf
+appsettings.*.local.json
