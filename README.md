@@ -10,6 +10,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 
 - [x] **Faz 0 — Hazırlık:** durum raporu, `PROGRESS` ve `DECISIONS` belgeleri, `.gitignore`
 - [x] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger, ProblemDetails, CI
+  - [x] Faz 2 öncesi düzeltmeler: seed yalnızca Development'ta, eksik seed kullanıcıları, silinen ürün/müşterinin aynı anahtarla geri getirilmesi (çakışmada 409)
 - [ ] **Faz 2 — Kimlik doğrulama:** JWT + refresh token, roller (Admin, Personel, Satış Temsilcisi, Bayi), giriş ekranı
 - [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller
   - [x] İstemci: arama (ad, marka, barkod), kategori filtresi, Türkçe alfabe sıralaması, 2–5 sütunlu ızgara, ürün detayı
@@ -39,7 +40,7 @@ Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (doma
 backend/
   src/
     KatalogSiparis.Domain/          Entity'ler, enum'lar, EAN-13; hiçbir pakete bağımlı değil
-    KatalogSiparis.Application/     Arayüzler (IAppDbContext, ICurrentUser, IPasswordHasher), doğrulama
+    KatalogSiparis.Application/     Arayüzler, doğrulama, ürün/müşteri kayıt servisleri (geri getirme, 409)
     KatalogSiparis.Infrastructure/  AppDbContext, yapılandırmalar, migration'lar, denetim, seed
     KatalogSiparis.Api/             Program.cs, middleware, ProblemDetails, Swagger, /health
   tests/

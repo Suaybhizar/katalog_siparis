@@ -98,6 +98,7 @@
 **Tarih:** 2026-12-16
 **Karar:** `DevelopmentSeeder` yalnızca `Database:MigrateAndSeedOnStartup=true` iken (geliştirme ve test) çalışır; veritabanı boşsa doldurur, doluysa bir şey yapmaz. Örnek veri ayrı ve saf bir sınıfta (`SeedData`), birim testle doğrulanır.
 **Neden:** `HasData` verisi migration dosyalarına gömülür; kullanıcı şifre hash'leri ve geliştirme verisi üretim migration'larına girerdi. Seed şifreleri user-secrets'tan okunur, yoksa kullanıcılar oluşturulmaz.
+**Güncelleme (2026-12-16):** Seed yalnızca `Development` ortamında çağrılır; başka ortamda bayrak açık olsa da yalnızca migration çalışır (testli). Seed iki bağımsız parçadır: katalog yalnızca veritabanı boşsa yüklenir, seed kullanıcıları ise eksikse her açılışta eklenir. Böylece şifreler user-secrets'a sonradan girildiğinde kullanıcılar oluşur.
 
 ## D-020 · Enum'lar veritabanında metin olarak saklanır
 **Tarih:** 2026-12-16
@@ -118,3 +119,14 @@
 **Tarih:** 2026-12-16
 **Karar:** Seed ürünlerinin barkodu `8690000000NN` + doğru kontrol hanesi (ör. `8690000000012`). Doğrulama `Domain/Common/Ean13` içinde.
 **Neden:** Flutter örnek verisindeki barkodların (`8690000000011` vb.) kontrol hanesi geçersiz; bunu birim test yakaladı. Gerçek ürün barkodları geçerli EAN-13 olacağı ve Faz 6'da Excel aktarımı barkodu doğrulayacağı için seed de geçerli olmalı. Flutter örnek verisi Faz 3'te API'ye geçilince kullanılmayacak.
+
+## D-024 · Silinmiş kayıt aynı benzersiz anahtarla eklenince geri getirilir
+**Tarih:** 2026-12-16
+**Karar:** Ürün (barkod) ve müşteri (müşteri kodu) eklemesi tek bir yerden yapılır: Application katmanındaki `ProductRegistrationService` ve `CustomerRegistrationService`. Faz 6'daki Excel aktarımı da aynı servisleri kullanacak.
+- Aynı anahtarla **silinmiş** kayıt varsa yeni kayıt açılmaz. Eski kayıt geri getirilir (`IsDeleted=false`, `DeletedAt=null`), gönderilen bilgilerle güncellenir ve işlem AuditLogs'a `"Geri getirildi"` olarak yazılır.
+- Aynı anahtarla **aktif** kayıt varsa 409 Conflict + ProblemDetails döner, Türkçe mesajla ("Bu barkodla kayıtlı bir ürün zaten var.").
+- Benzersiz indeksler kalır; asıl kontrol kodda, indeks son güvenlik ağıdır. Eşzamanlı iki istekte SQL Server'ın indeks hatası (2601/2627) `AppDbContext`'te `UniqueConstraintException`'a, serviste 409'a çevrilir. Aynı silinmiş kaydı iki istek birden geri getirirse `RowVersion` çakışması da 409 olur.
+- Ürünle veya müşteriyle birlikte gizlenen liste fiyatları ve müşteriye özel fiyatlar silinmemişti; geri getirmede olduğu gibi geri gelir. Kaç fiyatın geri geldiği denetim kaydına yazılır. Gerekirse yönetim ekranından düzeltilir (Faz 4/6).
+- Müşteri denetim kaydına VKN/TCKN, telefon, e-posta ve adres yazılmaz; yalnızca dolu olup olmadıkları yazılır (KVKK).
+
+**Neden:** Soft delete'li bir ürünü aynı barkodla yeniden eklemek, benzersiz indeks yüzünden kullanıcıya anlamsız bir 500 hatası gösteriyordu. Barkod ürünün kimliği olduğu için aynı barkodlu ikinci bir satır açmak da yanlış olurdu: eski siparişler ve fiyatlar aynı ürüne bağlı kalmalı. Kontrolün tek serviste olması, API ile Excel aktarımının farklı davranmasını engeller. Kontrolü yalnızca koda bırakmak da yeterli değil: kontrol ile kaydetme arasında başka bir istek araya girebilir. İndeks bu yüzden kalıyor.

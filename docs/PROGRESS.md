@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 1 tamamlandı → sıradaki **Faz 2**
+**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 1 tamamlandı, Faz 2 öncesi düzeltmeler yapıldı → sıradaki **Faz 2**
 
 ## Faz durumu
 
@@ -106,6 +106,34 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 ### Bilinen eksikler / notlar
 - `Categories(ParentId, Name)` unique indeksi SQL Server'da yalnızca alt kategorileri kapsıyor (EF, nullable sütun için `ParentId IS NOT NULL` filtresi ekliyor). Üst kategori adlarının tekrarı Faz 6'daki doğrulamada engellenecek.
 - Geliştirme sertifikası güvenilir değilse: `dotnet dev-certs https --trust` (bir kez, kullanıcı onayıyla).
+
+## Faz 2 öncesi düzeltmeler (2026-12-16)
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| `dotnet build` | 0 uyarı, 0 hata |
+| `dotnet test` | 64 test geçti (42 birim + 22 entegrasyon); önceki 36 |
+| `flutter analyze` / `flutter test` | Temiz / 46 test |
+| Migration | Yeni migration yok; benzersiz indeksler olduğu gibi |
+
+### Yapılanlar
+1. **Seed yalnızca Development'ta:** `Database:MigrateAndSeedOnStartup` açıkken migration her ortamda çalışır, seed yalnızca `Development`'ta. Test: üretim ortamı, bayrak açık, seed şifreleri tanımlı → migration uygulanmış, tablolar boş (`SeedingTests`, ayrı veritabanı). Test, düzeltmeden önce kırmızıydı.
+2. **Eksik seed kullanıcıları:** seeder katalog ve kullanıcılar olarak ikiye ayrıldı. Ürün verisi olsa da şifreler tanımlıysa eksik kullanıcılar eklenir, var olanlara dokunulmaz, tekrar açılışta çoğalmaz. Test: önce şifresiz açılış (30 ürün, 0 kullanıcı), sonra şifreli açılış (4 rol, bayi C001'e bağlı, temsilciye 3 müşteri atanmış). Test, düzeltmeden önce kırmızıydı.
+3. **Silinmiş kaydı geri getirme, çakışmada 409 (D-024):**
+   - `ProductRegistrationService` ve `CustomerRegistrationService` (Application). Faz 6 Excel aktarımı da bunları kullanacak.
+   - `ProductInput` / `CustomerInput` + FluentValidation, Türkçe mesajlar.
+   - Silinmiş kayıt aynı barkod/kodla eklenince geri gelir, yeni bilgilerle güncellenir, AuditLogs'a "Geri getirildi" yazılır.
+   - Aktif kayıt varsa 409 ProblemDetails: "Bu barkodla kayıtlı bir ürün zaten var." / "Bu müşteri koduyla kayıtlı bir müşteri zaten var."
+   - `AppDbContext`: SQL Server indeks hatası (2601/2627) → `UniqueConstraintException` → 409. `RowVersion` çakışması → 409.
+   - `GlobalExceptionHandler`: `ValidationException` → 400 (alan bazında), çakışma → 409, gerisi 500 (değişmedi).
+   - Testler yalnızca testte açılan `/__test/products` ve `/__test/customers` uçlarıyla gerçek API hattından geçer. Gerçek endpoint'ler `[Authorize(Admin)]` ile Faz 2'den sonra eklenecek.
+   - Testler: ürün ve müşteri için geri getirme + 409, 5 paralel istekte tek kayıt, 400 doğrulama, olmayan marka, doğrulayıcı sınır testleri.
+
+### Notlar
+- Geri getirilen ürün/müşterinin eski liste fiyatları ve müşteriye özel fiyatları da geri gelir (kullanıcı kararı); sayıları denetim kaydında. Faz 4/6 yönetim ekranından düzeltilir.
+- Müşteri denetim kaydına kişisel veri (VKN/TCKN, telefon, e-posta, adres) yazılmıyor.
+- `IAppDbContext`'e `Entry<T>` eklendi: kaydetme başarısız olursa izlenen kayıt bırakılır, aynı DbContext'le devam edilebilir (Excel aktarımı için).
 
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
