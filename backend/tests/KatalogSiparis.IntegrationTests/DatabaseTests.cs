@@ -47,7 +47,7 @@ public sealed class DatabaseTests(ApiFactory factory) : IDisposable
         var admin = users.Single(u => u.Role == UserRole.Admin);
         admin.PasswordHash.Should().NotContain(factory.AdminPassword);
         _scope.ServiceProvider.GetRequiredService<IPasswordHasher>()
-            .Verify(admin.PasswordHash, factory.AdminPassword).Should().BeTrue();
+            .Verify(admin.PasswordHash, factory.AdminPassword).Should().Be(PasswordVerification.Success);
     }
 
     [Fact]

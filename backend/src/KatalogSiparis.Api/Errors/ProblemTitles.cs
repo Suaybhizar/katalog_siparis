@@ -10,6 +10,7 @@ internal static class ProblemTitles
 {
     private static readonly Dictionary<int, (string Default, string Turkish)> Titles = new()
     {
+        [StatusCodes.Status400BadRequest] = ("One or more validation errors occurred.", "Gönderilen bilgiler geçersiz."),
         [StatusCodes.Status401Unauthorized] = ("Unauthorized", "Oturum açmanız gerekiyor."),
         [StatusCodes.Status403Forbidden] = ("Forbidden", "Bu işlem için yetkiniz yok."),
         [StatusCodes.Status404NotFound] = ("Not Found", "Kayıt bulunamadı."),

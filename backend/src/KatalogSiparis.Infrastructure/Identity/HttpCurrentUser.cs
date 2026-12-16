@@ -27,5 +27,7 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
         }
     }
 
+    public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+
     public string Name => UserId is { } id ? string.Create(CultureInfo.InvariantCulture, $"user:{id}") : SystemName;
 }

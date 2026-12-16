@@ -88,5 +88,6 @@ public sealed class AuditableEntityInterceptorTests : IDisposable
     {
         public int? UserId => 1;
         public string Name => "test-user";
+        public string? IpAddress => null;
     }
 }

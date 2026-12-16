@@ -7,4 +7,7 @@ public interface ICurrentUser
 
     /// <summary>Denetim alanlarına (CreatedBy/UpdatedBy) yazılan ad: "user:12" veya "system". E-posta yazılmaz.</summary>
     string Name { get; }
+
+    /// <summary>İstemci IP'si (denetim kaydı için). İstek dışında null.</summary>
+    string? IpAddress { get; }
 }

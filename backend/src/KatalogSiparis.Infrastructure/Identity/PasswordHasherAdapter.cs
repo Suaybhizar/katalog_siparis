@@ -14,6 +14,11 @@ public sealed class PasswordHasherAdapter : IPasswordHasher
 
     public string Hash(string password) => _inner.HashPassword(Placeholder, password);
 
-    public bool Verify(string hash, string password) =>
-        _inner.VerifyHashedPassword(Placeholder, hash, password) != PasswordVerificationResult.Failed;
+    public PasswordVerification Verify(string hash, string password) =>
+        _inner.VerifyHashedPassword(Placeholder, hash, password) switch
+        {
+            PasswordVerificationResult.Success => PasswordVerification.Success,
+            PasswordVerificationResult.SuccessRehashNeeded => PasswordVerification.SuccessRehashNeeded,
+            _ => PasswordVerification.Failed,
+        };
 }

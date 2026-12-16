@@ -73,8 +73,8 @@ public sealed class SeedingTests(ApiFactory factory)
                 (await db.Customers.CountAsync(c => c.SalesRepUserId == salesRep.Id)).Should().Be(3);
 
                 var hasher = factory.Services.GetRequiredService<IPasswordHasher>();
-                hasher.Verify(users.Single(u => u.Role == UserRole.Admin).PasswordHash, adminPassword).Should().BeTrue();
-                hasher.Verify(users.Single(u => u.Role == UserRole.Staff).PasswordHash, userPassword).Should().BeTrue();
+                hasher.Verify(users.Single(u => u.Role == UserRole.Admin).PasswordHash, adminPassword).Should().Be(PasswordVerification.Success);
+                hasher.Verify(users.Single(u => u.Role == UserRole.Staff).PasswordHash, userPassword).Should().Be(PasswordVerification.Success);
 
                 (await db.Products.CountAsync()).Should().Be(30);
             }

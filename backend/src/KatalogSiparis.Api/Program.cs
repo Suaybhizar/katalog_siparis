@@ -2,6 +2,7 @@ using KatalogSiparis.Api.Auth;
 using KatalogSiparis.Api.Errors;
 using KatalogSiparis.Api.Middleware;
 using KatalogSiparis.Application;
+using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Infrastructure;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
@@ -22,9 +23,14 @@ try
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddSingleton(new LockoutPolicy(
+        builder.Configuration.GetValue("Auth:Lockout:MaxFailedAttempts", LockoutPolicy.Default.MaxFailedAttempts),
+        TimeSpan.FromMinutes(builder.Configuration.GetValue("Auth:Lockout:Minutes", LockoutPolicy.Default.Duration.TotalMinutes))));
     builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
-    builder.Services.AddControllers();
+    // Zorunlu alan kontrolü MVC'nin İngilizce mesajlarıyla değil, FluentValidation'ın Türkçe mesajlarıyla yapılır.
+    builder.Services.AddControllers(options =>
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
     builder.Services.AddAppPolicies();
     builder.Services.AddAppRateLimits(builder.Configuration);
 

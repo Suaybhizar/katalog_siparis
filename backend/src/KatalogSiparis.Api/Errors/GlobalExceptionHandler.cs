@@ -7,7 +7,8 @@ namespace KatalogSiparis.Api.Errors;
 
 /// <summary>
 /// Hataları ProblemDetails'e çevirir:
-/// doğrulama → 400 (alan bazında), çakışma ve benzersiz indeks ihlali → 409, diğer her şey → 500.
+/// doğrulama → 400 (alan bazında), kimlik doğrulanamadı → 401, bulunamadı → 404,
+/// çakışma ve benzersiz indeks ihlali → 409, diğer her şey → 500.
 /// Beklenmeyen hatanın mesajı ve stack trace istemciye hiçbir ortamda gönderilmez; ayrıntı logdadır.
 /// </summary>
 public sealed class GlobalExceptionHandler(
@@ -31,6 +32,16 @@ public sealed class GlobalExceptionHandler(
                     Status = StatusCodes.Status400BadRequest,
                     Title = "Gönderilen bilgiler geçersiz.",
                 };
+                break;
+
+            case AuthenticationFailedException failed:
+                // E-posta loglanmaz (kişisel veri); kullanıcı kimliği varsa denetim kaydındadır.
+                logger.LogWarning("Kimlik doğrulanamadı: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails { Status = StatusCodes.Status401Unauthorized, Title = failed.Message };
+                break;
+
+            case NotFoundException notFound:
+                problem = new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = notFound.Message };
                 break;
 
             case ConflictException conflict:

@@ -1,4 +1,5 @@
 using FluentValidation;
+using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Products;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,8 @@ public static class DependencyInjection
         // Benzersiz anahtar + geri getirme kuralı yalnızca burada (D-024); API ve Excel aktarımı aynı servisi kullanır.
         services.AddScoped<ProductRegistrationService>();
         services.AddScoped<CustomerRegistrationService>();
+
+        services.AddScoped<AuthService>();
         return services;
     }
 }
