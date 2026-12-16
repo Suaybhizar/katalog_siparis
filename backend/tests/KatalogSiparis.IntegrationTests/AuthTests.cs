@@ -10,6 +10,7 @@ using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -174,9 +175,11 @@ public sealed class AuthTests(ApiFactory factory)
     [Fact]
     public async Task Refresh_rotates_the_token_and_reuse_of_old_token_revokes_the_whole_session()
     {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = WithClock(time);
         var password = TestAuth.NewPassword();
         var user = await factory.CreateUserAsync(password);
-        using var client = factory.CreateClient();
+        using var client = host.CreateClient();
         var first = await client.LoginAsync(user.Email, password);
 
         var refreshed = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(first.RefreshToken));
@@ -185,13 +188,72 @@ public sealed class AuthTests(ApiFactory factory)
         second.RefreshToken.Should().NotBe(first.RefreshToken);
         second.AccessToken.Should().NotBe(first.AccessToken);
 
-        // Eski token tekrar: çalınmış sayılır.
+        // Eski token tolerans süresinden sonra tekrar: çalınmış sayılır (D-029).
+        time.Advance(AuthService.RefreshReuseGracePeriod + TimeSpan.FromSeconds(1));
         var reuse = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(first.RefreshToken));
         reuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await reuse.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().Be(AuthService.SessionExpiredMessage);
 
         var afterReuse = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(second.RefreshToken));
         afterReuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized, "yeni token da iptal edilmiş olmalı");
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RefreshTokens.AnyAsync(t => t.UserId == user.Id && t.RevokedAt == null)).Should().BeFalse();
+        (await db.AuditLogs.AnyAsync(a => a.Action == AuthService.TokenReuseAction && a.EntityId == Id(user))).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(10)]
+    [InlineData(30)] // sınır: tam 30 sn hâlâ tolerans içinde
+    public async Task Reuse_within_grace_period_returns_401_but_keeps_the_session(int secondsLater)
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = WithClock(time);
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = host.CreateClient();
+        var first = await client.LoginAsync(user.Email, password);
+        var second = await RefreshAsync(client, first.RefreshToken);
+
+        // Başka sekme aynı eski token'la yeniliyor.
+        time.Advance(TimeSpan.FromSeconds(secondsLater));
+        var reuse = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(first.RefreshToken));
+        reuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await reuse.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().Be(AuthService.SessionExpiredMessage);
+
+        // Oturum açık kalır: yeni token yenilenebilir.
+        var third = await RefreshAsync(client, second.RefreshToken);
+        third.RefreshToken.Should().NotBe(second.RefreshToken);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.RefreshTokens.CountAsync(t => t.UserId == user.Id && t.RevokedAt == null)).Should().Be(1);
+        (await db.AuditLogs.AnyAsync(a => a.Action == AuthService.TokenReuseAction && a.EntityId == Id(user)))
+            .Should().BeFalse("tolerans içindeki tekrar çalınma sayılmaz");
+    }
+
+    [Fact]
+    public async Task Reuse_after_grace_period_revokes_all_sessions_including_other_devices()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = WithClock(time);
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = host.CreateClient();
+        var phone = await client.LoginAsync(user.Email, password);
+        var web = await client.LoginAsync(user.Email, password);
+        var webNext = await RefreshAsync(client, web.RefreshToken);
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        (await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(web.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        (await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(webNext.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(phone.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized, "diğer cihazın oturumu da kapanmalı");
 
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -212,6 +274,11 @@ public sealed class AuthTests(ApiFactory factory)
 
         responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).Should().Be(4);
+
+        // Kaybedenler oturumu kapatmamalı: kazananın token'ı çalışır (D-029).
+        var winner = (await responses.Single(r => r.StatusCode == HttpStatusCode.OK).Content.ReadFromJsonAsync<AuthResult>())!;
+        (await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(winner.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -336,6 +403,20 @@ public sealed class AuthTests(ApiFactory factory)
         limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
         limited.Headers.RetryAfter.Should().NotBeNull();
         (await limited.Content.ReadFromJsonAsync<ProblemDetails>())!.Title.Should().StartWith("Çok fazla deneme");
+    }
+
+    private WebApplicationFactory<Program> WithClock(FakeTimeProvider time) =>
+        factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Database:MigrateAndSeedOnStartup", "false");
+            b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(time));
+        });
+
+    private static async Task<AuthResult> RefreshAsync(HttpClient client, string refreshToken)
+    {
+        var response = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(refreshToken));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<AuthResult>())!;
     }
 
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);

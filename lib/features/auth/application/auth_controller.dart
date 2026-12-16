@@ -33,6 +33,11 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 /// Saat; testlerde degistirilir.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
+/// Sunucu yenilemeyi reddettiginde depoya tekrar bakmadan once beklenen sure.
+/// Ayni anda yenileyen diger sekme yanitini henuz yazmamis olabilir (D-029).
+final sharedSessionWaitProvider =
+    Provider<Duration>((ref) => const Duration(milliseconds: 500));
+
 /// Oturum durumu. null: giris yapilmamis. Acilista cihazdaki oturum okunur
 /// (ag istegi yapilmaz); access token suresi dolmussa ilk istekte
 /// interceptor yeniler.
@@ -86,23 +91,57 @@ class AuthController extends AsyncNotifier<AuthSession?> {
   /// Yeni access token dondurur; oturum gecersizse cikis yapar ve null
   /// dondurur. Ayni anda gelen cagrilar tek yenilemeyi bekler (refresh
   /// token tek kullanimlik oldugu icin ikinci yenileme oturumu kapatirdi).
+  ///
+  /// Web'de sekmeler depoyu paylasir ama bellekteki durumu paylasmaz: baska
+  /// bir sekme token'i yenilemis olabilir. Bu yuzden once, sunucu reddederse
+  /// bir kez daha depoya bakilir; orada daha yeni bir oturum varsa o kullanilir
+  /// (D-029).
   Future<String?> refreshTokens() =>
       _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<String?> _refresh() async {
     final session = state.valueOrNull;
     if (session == null) return null;
+
+    final shared = await _newerStoredSession(session.refreshToken);
+    if (shared != null) return _adopt(shared);
+
     try {
       final next = await _repository.refresh(session.refreshToken);
       await _save(next);
       return next.accessToken;
     } on AuthException catch (e) {
-      if (e.sessionExpired) {
-        await _storage.delete();
-        state = const AsyncData(null);
-      }
+      if (!e.sessionExpired) return null;
+      final wait = ref.read(sharedSessionWaitProvider);
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      final newer = await _newerStoredSession(session.refreshToken);
+      if (newer != null) return _adopt(newer);
+      await _storage.delete();
+      state = const AsyncData(null);
       return null;
     }
+  }
+
+  /// Depoda, [sentRefreshToken]'dan farkli ve suresi dolmamis oturum.
+  Future<AuthSession?> _newerStoredSession(String sentRefreshToken) async {
+    final raw = await _storage.read();
+    if (raw == null) return null;
+    try {
+      final stored =
+          AuthSessionDto.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      if (stored.refreshToken == sentRefreshToken ||
+          stored.isRefreshExpired(ref.read(clockProvider)().toUtc())) {
+        return null;
+      }
+      return stored;
+    } on Object {
+      return null;
+    }
+  }
+
+  String _adopt(AuthSession session) {
+    state = AsyncData(session);
+    return session.accessToken;
   }
 
   Future<void> _save(AuthSession session) async {

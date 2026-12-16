@@ -35,6 +35,12 @@ public sealed class AuthService(
     public const string LockedOutAction = "Hesap kilitlendi";
     public const string TokenReuseAction = "Yenileme anahtarı tekrar kullanıldı";
 
+    /// <summary>
+    /// Rotasyonla az önce değiştirilmiş bir token bu süre içinde tekrar gelirse çalınma sayılmaz, yalnızca 401 döner.
+    /// Aynı tarayıcının iki sekmesi aynı anda yenileyebilir (D-029).
+    /// </summary>
+    public static readonly TimeSpan RefreshReuseGracePeriod = TimeSpan.FromSeconds(30);
+
     // Kullanıcı yokken de bir hash doğrulanır: yanıt süresinden e-postanın kayıtlı olup olmadığı anlaşılmasın.
     private static string? _dummyHash;
 
@@ -106,9 +112,10 @@ public sealed class AuthService(
 
         if (stored.RevokedAt is not null)
         {
-            if (stored.ReplacedByTokenHash is not null)
+            // Tolerans içindeki tekrar (çoklu sekme, eşzamanlı yenileme) oturumları kapatmaz.
+            if (stored.ReplacedByTokenHash is not null && now - stored.RevokedAt.Value > RefreshReuseGracePeriod)
             {
-                // Rotasyonla değiştirilmiş token tekrar geldi: token çalınmış olabilir. Tüm oturumlar kapanır.
+                // Rotasyonla değiştirilmiş token tolerans süresinden sonra geldi: çalınmış olabilir. Tüm oturumlar kapanır.
                 await db.RevokeAllRefreshTokensAsync(stored.UserId, now, cancellationToken);
                 db.AuditLogs.Add(Audit(TokenReuseAction, stored.UserId));
                 await db.SaveChangesAsync(cancellationToken);
