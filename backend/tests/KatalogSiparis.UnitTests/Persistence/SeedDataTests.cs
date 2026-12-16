@@ -71,6 +71,17 @@ public class SeedDataTests
         });
     }
 
+    [Fact]
+    public void Users_have_one_per_role_and_reference_existing_customers()
+    {
+        SeedData.Users.Select(u => u.Role).Should().BeEquivalentTo(Enum.GetValues<KatalogSiparis.Domain.Enums.UserRole>());
+        SeedData.Users.Select(u => u.Email).Should().OnlyHaveUniqueItems();
+
+        var codes = SeedData.Customers.Select(c => c.Code).ToHashSet();
+        codes.Should().Contain(SeedData.DealerCustomerCode);
+        codes.Should().Contain(SeedData.SalesRepCustomerCodes);
+    }
+
     [Theory]
     [InlineData("64.50", "58.05")]
     [InlineData("42.75", "38.48")] // 38,475 → yarım kuruş yukarı

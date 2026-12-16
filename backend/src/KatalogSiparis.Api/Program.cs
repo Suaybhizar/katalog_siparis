@@ -83,7 +83,16 @@ try
     {
         await using var scope = app.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+
+        // Örnek veri ve seed kullanıcıları üretime asla girmez (D-019).
+        if (app.Environment.IsDevelopment())
+        {
+            await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+        }
+        else
+        {
+            app.Logger.LogInformation("Seed atlandı: ortam Development değil ({Environment}).", app.Environment.EnvironmentName);
+        }
     }
 
     await app.RunAsync();

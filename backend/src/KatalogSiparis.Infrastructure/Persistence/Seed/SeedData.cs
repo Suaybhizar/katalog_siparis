@@ -1,4 +1,5 @@
 using KatalogSiparis.Domain.Common;
+using KatalogSiparis.Domain.Enums;
 
 namespace KatalogSiparis.Infrastructure.Persistence.Seed;
 
@@ -86,6 +87,21 @@ internal static class SeedData
         ("C001", 1, 75.00m),
         ("C001", 4, 45.00m),
         ("C003", 3, 139.00m),
+    ];
+
+    /// <summary>Bayi kullanıcısının bağlı olduğu müşteri.</summary>
+    public const string DealerCustomerCode = "C001";
+
+    /// <summary>Satış temsilcisine atanan müşteriler.</summary>
+    public static readonly string[] SalesRepCustomerCodes = ["C001", "C002", "C003"];
+
+    /// <summary>Her rolden bir kullanıcı. Şifreler user-secrets'tan gelir; Admin ayrı şifre kullanır.</summary>
+    public static readonly (string Email, string FullName, UserRole Role)[] Users =
+    [
+        ("admin@katalog.local", "Sistem Yöneticisi", UserRole.Admin),
+        ("personel@katalog.local", "Örnek Personel", UserRole.Staff),
+        ("satis@katalog.local", "Örnek Satış Temsilcisi", UserRole.SalesRep),
+        ("bayi@katalog.local", "Örnek Bayi", UserRole.Dealer),
     ];
 
     public static decimal DealerPrice(decimal basePrice) =>

@@ -8,8 +8,9 @@ using Microsoft.Extensions.Options;
 namespace KatalogSiparis.Infrastructure.Persistence.Seed;
 
 /// <summary>
-/// Boş veritabanını örnek veriyle doldurur. Yalnızca geliştirme ve testte çağrılır.
-/// Tekrar çalıştırılırsa bir şey yapmaz (idempotent).
+/// Geliştirme veritabanını örnek veriyle doldurur. Yalnızca Development ortamında çağrılır (D-019).
+/// İki bağımsız parça, ikisi de tekrar çalıştırılabilir (idempotent):
+/// katalog yalnızca veritabanı boşsa yüklenir; seed kullanıcıları ise eksik olan varsa her açılışta eklenir.
 /// </summary>
 public sealed class DevelopmentSeeder(
     AppDbContext db,
@@ -19,9 +20,15 @@ public sealed class DevelopmentSeeder(
 {
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
+        await SeedCatalogAsync(cancellationToken);
+        await EnsureUsersAsync(cancellationToken);
+    }
+
+    private async Task SeedCatalogAsync(CancellationToken cancellationToken)
+    {
         if (await db.Brands.AnyAsync(cancellationToken))
         {
-            logger.LogInformation("Seed atlandı: veritabanında veri var.");
+            logger.LogInformation("Katalog seed'i atlandı: veritabanında veri var.");
             return;
         }
 
@@ -90,15 +97,17 @@ public sealed class DevelopmentSeeder(
             });
         }
 
-        AddUsers(customers);
-
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation(
-            "Seed tamamlandı: {Brands} marka, {Categories} kategori, {Products} ürün, {Customers} müşteri.",
+            "Katalog seed'i tamamlandı: {Brands} marka, {Categories} kategori, {Products} ürün, {Customers} müşteri.",
             brands.Count, categories.Count, products.Count, customers.Count);
     }
 
-    private void AddUsers(Dictionary<string, Customer> customers)
+    /// <summary>
+    /// Eksik seed kullanıcılarını ekler; var olanlara dokunmaz. Katalog önceden yüklenmiş olsa da çalışır,
+    /// böylece şifreler user-secrets'a sonradan girildiğinde kullanıcılar bir sonraki açılışta oluşur.
+    /// </summary>
+    private async Task EnsureUsersAsync(CancellationToken cancellationToken)
     {
         var adminPassword = options.Value.AdminPassword;
         var userPassword = options.Value.DefaultUserPassword;
@@ -110,26 +119,57 @@ public sealed class DevelopmentSeeder(
             return;
         }
 
-        var salesRep = NewUser("satis@katalog.local", "Örnek Satış Temsilcisi", UserRole.SalesRep, userPassword);
-        db.Users.AddRange(
-            NewUser("admin@katalog.local", "Sistem Yöneticisi", UserRole.Admin, adminPassword),
-            NewUser("personel@katalog.local", "Örnek Personel", UserRole.Staff, userPassword),
-            salesRep,
-            NewUser("bayi@katalog.local", "Örnek Bayi", UserRole.Dealer, userPassword, customers["C001"]));
-
-        foreach (var code in new[] { "C001", "C002", "C003" })
+        var seedEmails = SeedData.Users.Select(u => u.Email).ToList();
+        var existing = await db.Users
+            .Where(u => seedEmails.Contains(u.Email))
+            .Select(u => u.Email)
+            .ToListAsync(cancellationToken);
+        var missing = SeedData.Users.Where(u => !existing.Contains(u.Email)).ToList();
+        if (missing.Count == 0)
         {
-            customers[code].SalesRep = salesRep;
+            return;
         }
-    }
 
-    private User NewUser(string email, string fullName, UserRole role, string password, Customer? customer = null) =>
-        new()
+        var customerCodes = SeedData.SalesRepCustomerCodes.Append(SeedData.DealerCustomerCode).Distinct().ToList();
+        var customers = await db.Customers
+            .Where(c => customerCodes.Contains(c.Code))
+            .ToDictionaryAsync(c => c.Code, cancellationToken);
+
+        var created = new List<string>();
+        foreach (var (email, fullName, role) in missing)
         {
-            Email = email,
-            FullName = fullName,
-            Role = role,
-            PasswordHash = passwordHasher.Hash(password),
-            Customer = customer,
-        };
+            Customer? customer = null;
+            if (role == UserRole.Dealer && !customers.TryGetValue(SeedData.DealerCustomerCode, out customer))
+            {
+                logger.LogWarning(
+                    "Bayi seed kullanıcısı oluşturulmadı: {Code} kodlu müşteri yok.", SeedData.DealerCustomerCode);
+                continue;
+            }
+
+            var user = new User
+            {
+                Email = email,
+                FullName = fullName,
+                Role = role,
+                PasswordHash = passwordHasher.Hash(role == UserRole.Admin ? adminPassword : userPassword),
+                Customer = customer,
+            };
+            db.Users.Add(user);
+            created.Add(email);
+
+            if (role == UserRole.SalesRep)
+            {
+                foreach (var code in SeedData.SalesRepCustomerCodes)
+                {
+                    if (customers.TryGetValue(code, out var assigned) && assigned.SalesRepUserId is null)
+                    {
+                        assigned.SalesRep = user;
+                    }
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Seed kullanıcıları oluşturuldu: {Users}.", string.Join(", ", created));
+    }
 }
