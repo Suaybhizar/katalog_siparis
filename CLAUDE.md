@@ -14,7 +14,7 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 - **Sunucu:** ASP.NET Core 10 Web API (`net10.0`, LTS; bkz. `docs/DECISIONS.md` D-016). İleride şirket web sitesi de aynı API'yi kullanacak.
 - **Veritabanı:** SQL Server (geliştirmede LocalDB veya Express, ikisi de ücretsiz). EF Core ile.
 - **Amaç:** Gerçekten kullanılacak bir ürün + kullanıcının CV'sinde gösterilecek profesyonel bir proje.
-- **Maliyet kuralı:** Ücretli servis, API veya bulut aracı önerme. Önce ücretsiz ve açık kaynak seçenek.
+- **Maliyet kuralı: her şey ücretsiz olmalı.** Projede kullanılan her paket, kütüphane, araç, servis, API ve barındırma ücretsiz olmalı (tercihen açık kaynak, ticari kullanıma uygun lisanslı: MIT, Apache 2.0, BSD vb.). Ücretli, deneme süreli, ticari kullanımda lisans ücreti isteyen veya ileride ücretliye dönebilecek bir şey önerme ya da ekleme. Bir paketin lisansı değişip ücretli olursa ücretsiz alternatifine geç (örnek: D-018). Ücretsiz seçenek gerçekten yoksa önce kullanıcıya sor.
 
 ---
 
@@ -267,6 +267,7 @@ Hiçbir zaman:
 - `.env`, `appsettings.*.json` içindeki gerçek gizli değerleri okuyup yazdırma
 - Testleri geçirmek için testi silme veya devre dışı bırakma
 - Güvenlik kontrolünü "sonra yapılır" diye atlama
+- Ücretli (veya ticari kullanımda ücretli lisanslı) bir paket, araç ya da servis eklemek veya önermek (§1 maliyet kuralı)
 
 ---
 
