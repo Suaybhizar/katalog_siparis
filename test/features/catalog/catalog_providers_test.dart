@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/features/auth/application/auth_controller.dart';
+import 'package:katalog_siparis/features/auth/domain/auth_session.dart';
+import 'package:katalog_siparis/features/auth/domain/user_role.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_catalog_data.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
@@ -20,6 +23,9 @@ class _RecordingRepository implements ProductRepository {
   final queries = <ProductQuery>[];
   Completer<void>? gate;
   Object? failNext;
+  var brandCalls = 0;
+  var categoryCalls = 0;
+  var barcodeCalls = 0;
 
   @override
   Future<ProductPage> getProducts(ProductQuery query) async {
@@ -35,8 +41,10 @@ class _RecordingRepository implements ProductRepository {
   }
 
   @override
-  Future<Product?> getByBarcode(String barcode, {String? customerId}) =>
-      _inner.getByBarcode(barcode, customerId: customerId);
+  Future<Product?> getByBarcode(String barcode, {String? customerId}) {
+    barcodeCalls++;
+    return _inner.getByBarcode(barcode, customerId: customerId);
+  }
 
   @override
   Future<List<Product>> getByBarcodes(Iterable<String> barcodes,
@@ -44,11 +52,29 @@ class _RecordingRepository implements ProductRepository {
       _inner.getByBarcodes(barcodes, customerId: customerId);
 
   @override
-  Future<List<Brand>> getBrands() => _inner.getBrands();
+  Future<List<Brand>> getBrands() {
+    brandCalls++;
+    return _inner.getBrands();
+  }
 
   @override
-  Future<List<Category>> getCategories() => _inner.getCategories();
+  Future<List<Category>> getCategories() {
+    categoryCalls++;
+    return _inner.getCategories();
+  }
 }
+
+const _admin =
+    AppUser(id: 1, email: 'a@x', fullName: 'Yönetici', role: UserRole.admin);
+const _dealer = AppUser(
+    id: 4,
+    email: 'b@x',
+    fullName: 'Bayi',
+    role: UserRole.dealer,
+    customerId: 'C001');
+
+/// Oturumdaki kullanici; testte giris/cikis bununla taklit edilir.
+final _user = StateProvider<AppUser?>((ref) => _admin);
 
 void main() {
   late _RecordingRepository repo;
@@ -57,7 +83,10 @@ void main() {
   setUp(() {
     repo = _RecordingRepository();
     container = ProviderContainer(
-      overrides: [productRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        productRepositoryProvider.overrideWithValue(repo),
+        currentUserProvider.overrideWith((ref) => ref.watch(_user)),
+      ],
     );
     addTearDown(container.dispose);
     // Saglayici okunmadikca dinlenmez; testte canli tutulur.
@@ -202,5 +231,54 @@ void main() {
     expect(
         await container.read(productByBarcodeProvider('0000000000000').future),
         isNull);
+  });
+
+  group('kullanici degisince', () {
+    // Fiyat ve gorunen alanlar kullaniciya gore cozulur (bayi kendi fiyatini
+    // gorur). Ayni sorgu bile olsa onceki oturumun sonucu gosterilmemeli.
+    test('katalog ayni sorguyla yeniden istenir', () async {
+      await loaded();
+      expect(repo.queries, hasLength(1));
+
+      container.read(_user.notifier).state = _dealer;
+      await loaded();
+
+      expect(repo.queries, hasLength(2));
+      expect(repo.queries.last, repo.queries.first);
+    });
+
+    test('marka ve kategoriler yeniden istenir', () async {
+      container.listen(brandsProvider, (_, __) {});
+      container.listen(categoriesProvider, (_, __) {});
+      await container.read(brandsProvider.future);
+      await container.read(categoriesProvider.future);
+
+      container.read(_user.notifier).state = null;
+      container.read(_user.notifier).state = _dealer;
+      await container.read(brandsProvider.future);
+      await container.read(categoriesProvider.future);
+
+      expect(repo.brandCalls, 2);
+      expect(repo.categoryCalls, 2);
+    });
+
+    test('urun detayi yeniden istenir', () async {
+      final barcode = FakeCatalogData.barcodeOf(1);
+      container.listen(productByBarcodeProvider(barcode), (_, __) {});
+      await container.read(productByBarcodeProvider(barcode).future);
+
+      container.read(_user.notifier).state = _dealer;
+      await container.read(productByBarcodeProvider(barcode).future);
+
+      expect(repo.barcodeCalls, 2);
+    });
+
+    test('ayni kullanicinin oturum bilgisi yenilenince istek gitmez', () async {
+      await loaded();
+      container.read(_user.notifier).state = const AppUser(
+          id: 1, email: 'a@x', fullName: 'Yönetici', role: UserRole.admin);
+      await loaded();
+      expect(repo.queries, hasLength(1));
+    });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../customers/application/customer_providers.dart';
 import '../data/api_product_repository.dart';
 import '../data/fake_product_repository.dart';
@@ -15,6 +16,16 @@ import '../domain/product_repository.dart';
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
   if (Env.useFakeApi) return FakeProductRepository();
   return ApiProductRepository(ref.watch(dioProvider));
+});
+
+/// Oturumdaki kullanicinin kimligi. Sunucu fiyati ve gorunen alanlari
+/// kullaniciya gore cozer (bayi kendi fiyatini gorur); bu yuzden katalog
+/// sonuclari kullaniciya ozeldir. Asagidaki saglayicilar bunu izler:
+/// cikis/giris olunca sorgu ayni kalsa da onceki oturumun sonucu
+/// gosterilmez, yeniden istenir. Token yenilenmesi (ayni kimlik) istek
+/// gondermez.
+final catalogSessionProvider = Provider<int?>((ref) {
+  return ref.watch(currentUserProvider.select((u) => u?.id));
 });
 
 /// Fiyatlarin cozulecegi musteri: secili musteri. Bayide sunucu bunu yok
@@ -118,6 +129,7 @@ class CatalogController extends AsyncNotifier<CatalogState> {
   @override
   Future<CatalogState> build() async {
     _generation++;
+    ref.watch(catalogSessionProvider);
     final query = ref.watch(catalogQueryProvider);
     final page = await ref.watch(productRepositoryProvider).getProducts(query);
     return CatalogState.first(page);
@@ -153,6 +165,7 @@ final catalogProvider = AsyncNotifierProvider<CatalogController, CatalogState>(
 /// Kategoriler API'den; ust kategori ardindan alt kategorileri gelecek
 /// sekilde siralanir (alt kategori girintili gosterilir).
 final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  ref.watch(catalogSessionProvider);
   final all = await ref.watch(productRepositoryProvider).getCategories();
   final ordered = <Category>[];
   void addWithChildren(int? parentId) {
@@ -169,6 +182,7 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 });
 
 final brandsProvider = FutureProvider<List<Brand>>((ref) {
+  ref.watch(catalogSessionProvider);
   return ref.watch(productRepositoryProvider).getBrands();
 });
 
@@ -176,6 +190,7 @@ final brandsProvider = FutureProvider<List<Brand>>((ref) {
 /// bellekten atilir.
 final productByBarcodeProvider =
     FutureProvider.autoDispose.family<Product?, String>((ref, barcode) {
+  ref.watch(catalogSessionProvider);
   final customerId = ref.watch(pricingCustomerIdProvider);
   return ref
       .watch(productRepositoryProvider)
