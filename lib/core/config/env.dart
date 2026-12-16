@@ -3,7 +3,7 @@
 ///   flutter run -d chrome
 ///     -> ornek veri (varsayilan)
 ///   flutter run -d chrome --dart-define=USE_FAKE_API=false
-///     -> gercek API, http://localhost:5000/api/v1
+///     -> gercek API, https://localhost:7001/api/v1 (backend https profili)
 ///   flutter run --dart-define=USE_FAKE_API=false \
 ///       --dart-define=API_BASE_URL=https://api.sirketadi.com/api/v1
 abstract final class Env {
@@ -13,6 +13,6 @@ abstract final class Env {
 
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:5000/api/v1',
+    defaultValue: 'https://localhost:7001/api/v1',
   );
 }

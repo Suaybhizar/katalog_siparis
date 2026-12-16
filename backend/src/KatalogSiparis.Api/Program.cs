@@ -1,0 +1,102 @@
+using KatalogSiparis.Api.Errors;
+using KatalogSiparis.Api.Middleware;
+using KatalogSiparis.Application;
+using KatalogSiparis.Infrastructure;
+using KatalogSiparis.Infrastructure.Persistence;
+using KatalogSiparis.Infrastructure.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+
+Log.Logger = new LoggerConfiguration().WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture).CreateBootstrapLogger();
+
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
+
+    builder.Host.UseSerilog((context, services, logger) => logger
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext());
+
+    builder.Services.AddApplication();
+    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
+
+    builder.Services.AddControllers();
+    builder.Services.AddProblemDetails(options =>
+        options.CustomizeProblemDetails = ctx =>
+            ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier);
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(options =>
+    {
+        options.SwaggerDoc("v1", new() { Title = "Katalog Sipariş API", Version = "v1" });
+        var xml = Path.Combine(AppContext.BaseDirectory, "KatalogSiparis.Api.xml");
+        if (File.Exists(xml))
+        {
+            options.IncludeXmlComments(xml);
+        }
+    });
+
+    const string corsPolicy = "Client";
+    builder.Services.AddCors(options => options.AddPolicy(corsPolicy, policy =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            // Flutter web her çalıştırmada farklı localhost portu kullanır.
+            policy.SetIsOriginAllowed(origin => Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback);
+        }
+        else
+        {
+            policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? []);
+        }
+
+        policy.AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName);
+    }));
+
+    var app = builder.Build();
+
+    app.UseMiddleware<CorrelationIdMiddleware>();
+    app.UseSerilogRequestLogging();
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI();
+    }
+    else
+    {
+        app.UseHsts();
+    }
+
+    app.UseHttpsRedirection();
+    app.UseCors(corsPolicy);
+
+    app.MapHealthChecks("/health");
+    app.MapControllers();
+
+    if (app.Configuration.GetValue<bool>("Database:MigrateAndSeedOnStartup"))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<DevelopmentSeeder>().SeedAsync();
+    }
+
+    await app.RunAsync();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "Uygulama başlatılamadı.");
+    throw;
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
+
+/// <summary>Entegrasyon testlerindeki WebApplicationFactory için.</summary>
+public partial class Program;

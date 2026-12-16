@@ -43,3 +43,4 @@ TestResults/
 *.mdf
 *.ldf
 appsettings.*.local.json
+logs/
