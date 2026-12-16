@@ -1,5 +1,6 @@
 using KatalogSiparis.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace KatalogSiparis.Application.Common.Interfaces;
 
@@ -21,5 +22,9 @@ public interface IAppDbContext
     DbSet<ImportJob> ImportJobs { get; }
     DbSet<AuditLog> AuditLogs { get; }
 
+    /// <summary>Kaydetme başarısız olursa izlenen kaydı bırakmak için (ör. Excel aktarımında sonraki satır etkilenmesin).</summary>
+    EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
+
+    /// <summary>Benzersiz indeks ihlalinde <see cref="Exceptions.UniqueConstraintException"/> fırlatır.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

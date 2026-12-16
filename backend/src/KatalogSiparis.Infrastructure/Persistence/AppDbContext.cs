@@ -1,8 +1,10 @@
 using System.Linq.Expressions;
+using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Domain.Common;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace KatalogSiparis.Infrastructure.Persistence;
@@ -23,6 +25,36 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<ImportJob> ImportJobs => Set<ImportJob>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    // SQL Server: 2601 benzersiz indeks, 2627 benzersiz/birincil anahtar kısıtı ihlali.
+    private static readonly int[] UniqueViolationNumbers = [2601, 2627];
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            throw new UniqueConstraintException("Benzersiz indeks ihlali.", ex);
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            throw new UniqueConstraintException("Benzersiz indeks ihlali.", ex);
+        }
+    }
+
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is SqlException sql && UniqueViolationNumbers.Contains(sql.Number);
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

@@ -1,6 +1,9 @@
+using KatalogSiparis.Application.Customers;
+using KatalogSiparis.Application.Products;
 using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +19,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string ThrowPath = "/__test/throw";
     public const string SecretErrorMessage = "Test hatası: gizli ayrıntı";
+    public const string ProductsPath = "/__test/products";
+    public const string CustomersPath = "/__test/customers";
 
     public static readonly string ConnectionString =
         Environment.GetEnvironmentVariable("KATALOG_TEST_CONNECTION")
@@ -48,16 +53,40 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     async Task IAsyncLifetime.DisposeAsync() => await base.DisposeAsync();
 
-    /// <summary>Hata yönetimini sınamak için ana hattın sonuna hata fırlatan bir uç ekler.</summary>
+    /// <summary>
+    /// Ana hattın sonuna yalnızca testte var olan uçlar ekler: hata fırlatan uç ve kayıt servislerini
+    /// gerçek API hattından (hata yakalayıcı, ProblemDetails) geçiren iki uç. Gerçek ürün/müşteri
+    /// endpoint'leri kimlik doğrulamayla birlikte gelecek (Faz 2 sonrası).
+    /// </summary>
     private sealed class ThrowingEndpointFilter : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             next(app);
             app.Map(ThrowPath, b => b.Run(_ => throw new InvalidOperationException(SecretErrorMessage)));
+            app.Map(ProductsPath, b => b.Run(async ctx =>
+            {
+                var input = await ctx.Request.ReadFromJsonAsync<ProductInput>();
+                var result = await ctx.RequestServices.GetRequiredService<ProductRegistrationService>().AddAsync(input!);
+                await WriteResultAsync(ctx, result.Entity.Id, result.Restored);
+            }));
+            app.Map(CustomersPath, b => b.Run(async ctx =>
+            {
+                var input = await ctx.Request.ReadFromJsonAsync<CustomerInput>();
+                var result = await ctx.RequestServices.GetRequiredService<CustomerRegistrationService>().AddAsync(input!);
+                await WriteResultAsync(ctx, result.Entity.Id, result.Restored);
+            }));
         };
+
+        private static Task WriteResultAsync(HttpContext ctx, int id, bool restored)
+        {
+            ctx.Response.StatusCode = restored ? StatusCodes.Status200OK : StatusCodes.Status201Created;
+            return ctx.Response.WriteAsJsonAsync(new RegistrationResponse(id, restored));
+        }
     }
 }
+
+public sealed record RegistrationResponse(int Id, bool Restored);
 
 [CollectionDefinition(Name)]
 public sealed class ApiTestGroup : ICollectionFixture<ApiFactory>

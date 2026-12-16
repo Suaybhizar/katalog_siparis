@@ -1,4 +1,6 @@
 using FluentValidation;
+using KatalogSiparis.Application.Customers;
+using KatalogSiparis.Application.Products;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KatalogSiparis.Application;
@@ -8,6 +10,10 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
+
+        // Benzersiz anahtar + geri getirme kuralı yalnızca burada (D-024); API ve Excel aktarımı aynı servisi kullanır.
+        services.AddScoped<ProductRegistrationService>();
+        services.AddScoped<CustomerRegistrationService>();
         return services;
     }
 }

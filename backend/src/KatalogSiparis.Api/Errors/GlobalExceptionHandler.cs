@@ -1,32 +1,65 @@
+using FluentValidation;
+using KatalogSiparis.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KatalogSiparis.Api.Errors;
 
 /// <summary>
-/// Yakalanmamış her hatayı loglar ve ProblemDetails (500) döner.
-/// Hata mesajı ve stack trace istemciye hiçbir ortamda gönderilmez; ayrıntı logdadır.
+/// Hataları ProblemDetails'e çevirir:
+/// doğrulama → 400 (alan bazında), çakışma ve benzersiz indeks ihlali → 409, diğer her şey → 500.
+/// Beklenmeyen hatanın mesajı ve stack trace istemciye hiçbir ortamda gönderilmez; ayrıntı logdadır.
 /// </summary>
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    public const string DuplicateTitle = "Bu kayıt zaten var.";
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        logger.LogError(exception, "Beklenmeyen hata: {Method} {Path}",
-            httpContext.Request.Method, httpContext.Request.Path);
+        ProblemDetails problem;
+        switch (exception)
+        {
+            case ValidationException validation:
+                logger.LogWarning("Doğrulama hatası: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new HttpValidationProblemDetails(validation.Errors
+                    .GroupBy(e => e.PropertyName)
+                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray()))
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Gönderilen bilgiler geçersiz.",
+                };
+                break;
 
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            case ConflictException conflict:
+                logger.LogWarning("Çakışma: {Method} {Path}: {Message}", httpContext.Request.Method, httpContext.Request.Path, conflict.Message);
+                problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = conflict.Message };
+                break;
+
+            case UniqueConstraintException:
+                // Servis dışından gelen indeks ihlali: hangi indeks olduğu istemciye söylenmez.
+                logger.LogWarning(exception, "Benzersiz indeks ihlali: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = DuplicateTitle };
+                break;
+
+            default:
+                logger.LogError(exception, "Beklenmeyen hata: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails
+                {
+                    Status = StatusCodes.Status500InternalServerError,
+                    Title = "Beklenmeyen bir hata oluştu.",
+                };
+                break;
+        }
+
+        httpContext.Response.StatusCode = problem.Status!.Value;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "Beklenmeyen bir hata oluştu.",
-            },
+            ProblemDetails = problem,
         });
     }
 }

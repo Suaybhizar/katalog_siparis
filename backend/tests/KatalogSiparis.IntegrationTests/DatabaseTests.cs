@@ -1,3 +1,4 @@
+using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
@@ -28,7 +29,9 @@ public sealed class DatabaseTests(ApiFactory factory) : IDisposable
         (await Db.Products.CountAsync(p => p.Barcode.StartsWith("8690000000"))).Should().Be(30);
         (await Db.PriceLists.CountAsync()).Should().Be(2);
         (await Db.PriceLists.CountAsync(p => p.IsDefault)).Should().Be(1);
-        (await Db.Customers.CountAsync()).Should().Be(5);
+        // Diğer testler ortak veritabanına kayıt ekleyebilir; yalnızca seed kodları sayılır.
+        string[] seedCodes = ["C001", "C002", "C003", "C004", "C005"];
+        (await Db.Customers.CountAsync(c => seedCodes.Contains(c.Code))).Should().Be(5);
         (await Db.CustomerProductPrices.CountAsync()).Should().BeGreaterThan(0);
     }
 
@@ -55,7 +58,8 @@ public sealed class DatabaseTests(ApiFactory factory) : IDisposable
 
         var act = () => Db.SaveChangesAsync();
 
-        await act.Should().ThrowAsync<DbUpdateException>();
+        // Sağlayıcı hatası uygulamanın türüne çevrilir; API bunu 409'a eşler (D-024).
+        await act.Should().ThrowAsync<UniqueConstraintException>();
     }
 
     [Fact]
