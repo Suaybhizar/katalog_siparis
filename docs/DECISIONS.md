@@ -1,0 +1,90 @@
+# Teknik kararlar
+
+Önemli teknik kararlar ve nedenleri. Yeni kararlar en alta eklenir; eski bir karar değişirse silinmez, yeni kayıtta "X'in yerini alır" diye belirtilir.
+
+---
+
+## D-001 · Repository arayüzü `domain` katmanında
+**Tarih:** 2026-12-15
+**Karar:** `ProductRepository`, `CustomerRepository`, `OrderRepository` arayüzleri `domain/`, uygulamaları (`Fake…`, `Api…`) `data/` içinde.
+**Neden:** Uygulama katmanı verinin örnek veriden mi API'den mi geldiğini bilmez. Testlerde sahte repository vermek tek satırdır.
+
+## D-002 · JSON dönüşümü `data` katmanında (DTO)
+**Tarih:** 2026-12-15
+**Karar:** `fromJson` domain modelinde değil, `*_dto.dart` içinde (`ProductDto.fromJson(...).toDomain()`).
+**Neden:** API alan adları değişirse yalnızca DTO değişir; model ve ekranlar etkilenmez.
+
+## D-003 · Flutter'da para kuruş cinsinden `int`
+**Tarih:** 2026-12-15
+**Karar:** Tutarlar `priceKurus` gibi `int` alanlarda tutulur; ekranda `formatKurus` ile `₺1.234,56` olur.
+**Neden:** `double` ile 0,1 + 0,2 ≠ 0,3; sipariş toplamlarında kuruş farkı kabul edilemez. Sunucu tarafında karşılığı `decimal`.
+
+## D-004 · KDV satır bazında yuvarlanır
+**Tarih:** 2026-12-15
+**Karar:** Her satırın KDV'si ayrı hesaplanıp 2 haneye, yarım kuruş yukarı (`AwayFromZero`) yuvarlanır, sonra toplanır.
+**Neden:** Faturadaki satırlarla kuruşu kuruşuna aynı toplam. Asıl hesap sunucuda yapılacak (CLAUDE.md §4).
+
+## D-005 · Fiyat önceliği saf Dart'ta, sonra sunucuda
+**Tarih:** 2026-12-15
+**Karar:** `CustomerPricing.resolve`: müşteriye özel fiyat → müşterinin fiyat listesi → genel fiyat.
+**Neden:** Flutter'dan bağımsız, arayüzsüz test edilir. Backend geldiğinde aynı kural sunucuda uygulanacak ve bağlayıcı olan sunucu sonucu olacak.
+
+## D-006 · Sepet yalnızca barkod → koli sayısı tutar
+**Tarih:** 2026-12-15
+**Karar:** Fiyat sepette saklanmaz; `cartLinesProvider` seçili müşteriye göre hesaplar.
+**Neden:** Müşteri değişince sepet fiyatları kendiliğinden güncellenir; eski fiyat sepette kalmaz.
+
+## D-007 · Fiyat siparişe kopyalanır
+**Tarih:** 2026-12-15
+**Karar:** Sipariş satırında birim fiyat, KDV oranı ve ürün adı sipariş anında saklanır.
+**Neden:** Fiyat listesi sonradan değişse de eski siparişin tutarı değişmez.
+
+## D-008 · Koli bazında giriş
+**Tarih:** 2026-12-15
+**Karar:** Sepete koli eklenir; adet = koli × koli içi. Koli bilgisi olmayan ürün 1 adetlik koli sayılır.
+**Neden:** Toptan satış koliyle yapılır.
+
+## D-009 · Riverpod `Notifier` ile sepet
+**Tarih:** 2026-12-15
+**Karar:** Ekle/azalt/sil/adet gir işlemleri tek `CartController` sınıfında.
+**Neden:** `ProviderContainer` ile arayüzsüz test edilebilir.
+
+## D-010 · Özellikler arası bağlantı yuvalarla
+**Tarih:** 2026-12-15
+**Karar:** Katalog, sipariş kodunu import etmez; `CatalogScreen(cardActionBuilder:, cardPriceBuilder:)` gibi yuvalar `app_router.dart` içinde doldurulur.
+**Neden:** Özellikler arasında döngüsel bağımlılık oluşmaz.
+
+## D-011 · `StatefulShellRoute` ile sekmeler
+**Tarih:** 2026-12-15
+**Karar:** Katalog / Sepet / Siparişler sekmeleri; telefonda `NavigationBar`, 600 px üstünde `NavigationRail`.
+**Neden:** Her sekme kendi geçmişini korur; web'de her ekranın adresi vardır.
+
+## D-012 · `--dart-define` ile sahte/gerçek API
+**Tarih:** 2026-12-15
+**Karar:** `USE_FAKE_API` (varsayılan `true`) ve `API_BASE_URL`, `lib/core/config/env.dart` içinde.
+**Neden:** Backend olmadan geliştirme ve demo; CI'da ek ayar gerekmez.
+
+## D-013 · Türkçe arama normalizasyonu
+**Tarih:** 2026-12-15
+**Karar:** `normalizeForSearch` metni Türkçe kurala göre küçültüp ASCII'ye indirir.
+**Neden:** Dart'ın `toLowerCase()` metodu `I` harfini `ı` yerine `i` yapar; sahada "sampuan" yazan "Şampuan"ı bulmalı.
+
+## D-014 · Gömülü fontlar
+**Tarih:** 2026-12-15
+**Karar:** DM Serif Display ve IBM Plex `assets/fonts` altında; paketle internetten çekilmez.
+**Neden:** Çevrimdışı tutarlı görünüm, testlerde ağ isteği yok.
+
+## D-015 · `material_ui` paketine gerçek geçiş
+**Tarih:** 2026-12-15
+**Karar:** Flutter 3.50'de kullanım dışı kalan `package:flutter/material.dart` yerine `package:material_ui/material_ui.dart`; `flutter_localizations` kaldırıldı.
+**Neden:** Uyarıyı `// ignore` ile susturmak yerine kodu Flutter'ın yeni yapısına taşımak; eski import ileride kaldırılacak.
+
+## D-016 · Backend .NET 10 LTS ile yazılacak
+**Tarih:** 2026-12-16
+**Karar:** ASP.NET Core 10, hedef çerçeve `net10.0`. (CLAUDE.md'deki ".NET 8" ifadesinin yerini alır.)
+**Neden:** .NET 8'in desteği 10 Kasım 2026'da bitti, artık güvenlik yaması almıyor. .NET 10 uzun süreli destekli (LTS, Kasım 2028'e kadar). Bilgisayarda .NET 10 çalışma zamanı ve onu derleyebilen SDK 11 zaten kurulu, ek kurulum gerekmiyor. .NET 11 daha yeni ama kısa süreli destekli (STS).
+
+## D-017 · Flutter `core/` klasör adları korunuyor
+**Tarih:** 2026-12-16
+**Karar:** `core/config`, `core/formatting`, `core/text`, `core/widgets` olduğu gibi kalır; CLAUDE.md'deki `core/utils` yerine bunlar kullanılır. `core/storage` Faz 2'de token saklama için eklenecek.
+**Neden:** Adlar içeriği daha net anlatıyor; taşımak davranış değiştirmeden çok sayıda import ve test değişikliği getirirdi.

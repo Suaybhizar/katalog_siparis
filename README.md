@@ -2,22 +2,38 @@
 
 [![CI](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml/badge.svg)](https://github.com/Suaybhizar/katalog_siparis/actions/workflows/ci.yml)
 
-Kozmetik toptan firması için katalog ve sipariş uygulaması. Flutter ile Android (telefon, tablet) ve web'de çalışır.
+Kozmetik toptan firması için katalog ve sipariş sistemi. Flutter istemcisi Android (telefon, tablet) ve web'de çalışır; sunucu ASP.NET Core 10 Web API + SQL Server olacak. Yönetim ekranları aynı uygulamanın içinde, yönetici rolüyle açılır.
 
 ## Durum
 
-- [x] Katalog ekranı: arama (ad, marka, barkod), kategori filtresi, sıralama (fiyat, Türkçe alfabe), ekran genişliğine göre 2–5 sütunlu ızgara
-- [x] Arayüz tasarımı: "Porselen ve erik" tasarım sistemi, gömülü fontlar, telefonda kategori çipleri, geniş ekranda kategori kenar çubuğu
-- [x] Ürün detay ekranı (barkodla tek ürün çeker): fiyat kartı (KDV hariç, KDV dahil, koli fiyatı), kopyalanabilir barkod
-- [x] Katmanlı yapı: repository arayüzü domain'de, JSON dönüşümü data'da (DTO)
-- [x] API bağlantısı: `--dart-define=USE_FAKE_API=false` ile gerçek API, varsayılan örnek veri
-- [x] Türkçe yerelleştirme: `₺1.234,56` fiyat biçimi, Türkçe harflere duyarsız arama
-- [x] Para tutarları kuruş cinsinden `int`
-- [x] Sipariş akışı: müşteri seçimi, müşteriye özel fiyat (özel → fiyat listesi → genel), koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
-- [x] Gezinme: Katalog / Sepet / Siparişler sekmeleri; telefonda alt menü, tablet ve web'de yan menü
-- [ ] Barkod okutma, çevrimdışı katalog
-- [ ] Yönetim ekranları
-- [x] Git, birim ve widget testleri, GitHub Actions (analyze + test)
+Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
+
+- [x] **Faz 0 — Hazırlık:** durum raporu, `PROGRESS` ve `DECISIONS` belgeleri, `.gitignore`
+- [ ] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger
+- [ ] **Faz 2 — Kimlik doğrulama:** JWT + refresh token, roller (Admin, Personel, Satış Temsilcisi, Bayi), giriş ekranı
+- [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller
+  - [x] İstemci: arama (ad, marka, barkod), kategori filtresi, Türkçe alfabe sıralaması, 2–5 sütunlu ızgara, ürün detayı
+- [ ] **Faz 4 — Müşteriler ve fiyatlandırma**
+  - [x] İstemci: müşteri seçimi, fiyat önceliği (özel → fiyat listesi → genel)
+- [ ] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
+  - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
+- [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
+- [ ] **Faz 7 — Barkod okuma**
+- [ ] **Faz 8 — Çevrimdışı katalog**
+- [ ] **Faz 9 — Raporlar**
+- [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
+
+Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test).
+
+## Belgeler
+
+- [docs/PROGRESS.md](docs/PROGRESS.md) — faz durumu, mevcut durum raporu, sıradaki adım
+- [docs/DECISIONS.md](docs/DECISIONS.md) — teknik kararlar ve gerekçeleri
+- [CLAUDE.md](CLAUDE.md) — mimari, iş kuralları, güvenlik kontrol listesi, yol haritası
+
+## Backend (Faz 1'de eklenecek)
+
+`backend/` klasöründe ASP.NET Core 10 Web API, Onion / Clean Architecture (Domain, Application, Infrastructure, Api), EF Core + SQL Server LocalDB, xUnit testleri. Kurulum ve çalıştırma adımları Faz 1'de buraya eklenecek.
 
 ## İlk kurulum
 
