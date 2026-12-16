@@ -1,5 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/auth/application/auth_controller.dart';
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/splash_screen.dart';
+import '../../features/auth/presentation/widgets/user_menu_button.dart';
 
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/catalog/presentation/product_detail_screen.dart';
@@ -12,6 +19,7 @@ import '../../features/orders/presentation/widgets/add_to_cart_button.dart';
 import '../../features/orders/presentation/widgets/customer_price_text.dart';
 import '../../features/orders/presentation/widgets/product_order_panel.dart';
 import 'app_shell.dart';
+import 'auth_redirect.dart';
 
 /// Rotalar:
 ///   /                      Katalog            (sekme 1)
@@ -20,6 +28,12 @@ import 'app_shell.dart';
 ///   /orders                Siparisler         (sekme 3)
 ///   /orders/:id            Siparis detayi
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
+///   /login                 Giris
+///   /splash                Acilista oturum okunurken
+///
+/// Koruma: giris yoksa /login; bayi sepete ve musteri secimine giremez
+/// (auth_redirect.dart). Router oturum degisince yeniden degerlendirilir
+/// ama yeniden olusturulmaz; gezinme gecmisi korunur.
 ///
 /// Router ayni zamanda ozellikleri birbirine baglayan yerdir: katalog
 /// ekranlari siparis ozelligini bilmez, yalnizca yuva (slot) sunar;
@@ -29,9 +43,30 @@ import 'app_shell.dart';
 /// Web'de her ekranin kendi adresi olur; adres cubuguna yazilan link dogru
 /// ekrani acar.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final authChanges = ValueNotifier<int>(0);
+  ref.listen(authControllerProvider, (_, __) => authChanges.value++);
+  ref.onDispose(authChanges.dispose);
+
+  final router = GoRouter(
     initialLocation: '/',
+    refreshListenable: authChanges,
+    redirect: (context, state) {
+      final auth = ref.read(authControllerProvider);
+      return authRedirect(
+        loading: auth.isLoading && !auth.hasValue,
+        user: auth.valueOrNull?.user,
+        uri: state.uri,
+      );
+    },
     routes: [
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             AppShell(navigationShell: navigationShell),
@@ -40,20 +75,44 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (context, state) => CatalogScreen(
-                  actions: const [SelectedCustomerButton()],
-                  cardPriceBuilder: (product) =>
-                      CustomerPriceText(product: product),
-                  cardActionBuilder: (product) =>
-                      AddToCartButton(product: product, compact: true),
+                builder: (context, state) => Consumer(
+                  builder: (context, ref, _) {
+                    final canOrder =
+                        ref.watch(currentUserProvider)?.role.canPlaceOrders ??
+                            false;
+                    return CatalogScreen(
+                      actions: [
+                        // Bayinin musterisi sabittir, degistiremez.
+                        if (canOrder) const SelectedCustomerButton(),
+                        const UserMenuButton(),
+                      ],
+                      cardPriceBuilder: (product) =>
+                          CustomerPriceText(product: product),
+                      cardActionBuilder: canOrder
+                          ? (product) =>
+                              AddToCartButton(product: product, compact: true)
+                          : null,
+                    );
+                  },
                 ),
                 routes: [
                   GoRoute(
                     path: 'product/:barcode',
-                    builder: (context, state) => ProductDetailScreen(
-                      barcode: state.pathParameters['barcode']!,
-                      actionsBuilder: (context, product) =>
-                          ProductOrderPanel(product: product),
+                    builder: (context, state) => Consumer(
+                      builder: (context, ref, _) {
+                        final canOrder = ref
+                                .watch(currentUserProvider)
+                                ?.role
+                                .canPlaceOrders ??
+                            false;
+                        return ProductDetailScreen(
+                          barcode: state.pathParameters['barcode']!,
+                          actionsBuilder: canOrder
+                              ? (context, product) =>
+                                  ProductOrderPanel(product: product)
+                              : null,
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -92,4 +151,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });

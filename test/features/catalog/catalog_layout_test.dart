@@ -5,12 +5,16 @@ import 'package:katalog_siparis/app.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_view_providers.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/category_filter.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/product_card.dart';
+import 'package:katalog_siparis/features/auth/domain/user_role.dart';
+
+import '../../helpers/auth_overrides.dart';
 
 Future<void> _pumpApp(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(const ProviderScope(child: App()));
+  await tester.pumpWidget(ProviderScope(
+      overrides: signedInAs(UserRole.salesRep), child: const App()));
   await tester.pumpAndSettle();
 }
 

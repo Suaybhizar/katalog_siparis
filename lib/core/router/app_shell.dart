@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/application/auth_controller.dart';
 import '../../features/orders/application/cart_controller.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 
 /// Uygulama kabugu: Katalog, Sepet, Siparisler sekmeleri.
+/// Bayi siparis vermedigi icin Sepet sekmesini gormez (D-028).
 ///
 /// - Telefon (< 600 px): alt menu (NavigationBar).
 /// - Tablet ve web (>= 600 px): sol yan menu (NavigationRail); genis
@@ -37,23 +39,34 @@ class AppShell extends ConsumerWidget {
           child: Icon(icon),
         );
 
+    final canOrder =
+        ref.watch(currentUserProvider)?.role.canPlaceOrders ?? false;
     final destinations = [
       (
+        branch: 0,
         icon: const Icon(Icons.grid_view_outlined),
         selected: const Icon(Icons.grid_view_rounded),
         label: 'Katalog',
       ),
+      if (canOrder)
+        (
+          branch: 1,
+          icon: cartIcon(Icons.shopping_bag_outlined),
+          selected: cartIcon(Icons.shopping_bag_rounded),
+          label: 'Sepet',
+        ),
       (
-        icon: cartIcon(Icons.shopping_bag_outlined),
-        selected: cartIcon(Icons.shopping_bag_rounded),
-        label: 'Sepet',
-      ),
-      (
+        branch: 2,
         icon: const Icon(Icons.receipt_long_outlined),
         selected: const Icon(Icons.receipt_long_rounded),
         label: 'Siparişler',
       ),
     ];
+
+    final selected = destinations
+        .indexWhere((d) => d.branch == navigationShell.currentIndex);
+    final selectedIndex = selected < 0 ? 0 : selected;
+    void onSelect(int index) => _onSelect(destinations[index].branch);
 
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     if (wide) {
@@ -66,8 +79,8 @@ class AppShell extends ConsumerWidget {
               selectedIconTheme: const IconThemeData(color: AppColors.plum),
               unselectedIconTheme:
                   const IconThemeData(color: AppColors.inkMuted),
-              selectedIndex: navigationShell.currentIndex,
-              onDestinationSelected: _onSelect,
+              selectedIndex: selectedIndex,
+              onDestinationSelected: onSelect,
               labelType: NavigationRailLabelType.all,
               groupAlignment: -0.9,
               destinations: [
@@ -100,8 +113,8 @@ class AppShell extends ConsumerWidget {
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.plumSoft,
           surfaceTintColor: Colors.transparent,
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: _onSelect,
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onSelect,
           destinations: [
             for (final d in destinations)
               NavigationDestination(

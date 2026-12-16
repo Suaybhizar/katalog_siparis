@@ -2,11 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/app.dart';
+import 'package:katalog_siparis/features/auth/domain/user_role.dart';
+
+import 'helpers/auth_overrides.dart';
 
 void main() {
   testWidgets('Katalog ekrani urunleri Turkce fiyatla listeler',
       (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpWidget(ProviderScope(
+        overrides: signedInAs(UserRole.salesRep), child: const App()));
     await tester.pumpAndSettle();
 
     expect(find.text('TOPTAN KATALOG'), findsOneWidget);
@@ -15,7 +19,8 @@ void main() {
   });
 
   testWidgets('Arama Turkce harflere duyarsizdir', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpWidget(ProviderScope(
+        overrides: signedInAs(UserRole.salesRep), child: const App()));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'SAMPUAN ONARICI');
@@ -27,7 +32,8 @@ void main() {
 
   testWidgets('Urun detayi barkodla acilir ve KDV dahil fiyati gosterir',
       (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: App()));
+    await tester.pumpWidget(ProviderScope(
+        overrides: signedInAs(UserRole.salesRep), child: const App()));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Nemlendirici Yüz Kremi 50 ml'));
