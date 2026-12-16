@@ -1,0 +1,168 @@
+using System.Globalization;
+using System.Text.Json;
+using FluentValidation;
+using KatalogSiparis.Application.Auth;
+using KatalogSiparis.Application.Common.Exceptions;
+using KatalogSiparis.Application.Common.Interfaces;
+using KatalogSiparis.Application.Common.Paging;
+using KatalogSiparis.Application.Common.Registration;
+using KatalogSiparis.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace KatalogSiparis.Application.Users;
+
+/// <summary>
+/// Kullanıcı yönetimi (yalnızca admin; yetki API'de). Kendi kendine kayıt yok (D-027).
+/// Pasifleştirme, rol değişikliği ve şifre sıfırlamada kullanıcının açık oturumları kapatılır.
+/// Denetim kaydına şifre, e-posta ve ad yazılmaz; yalnızca rol, aktiflik, müşteri.
+/// </summary>
+public sealed class UserService(
+    IAppDbContext db,
+    IPasswordHasher passwordHasher,
+    IValidator<CreateUserInput> createValidator,
+    IValidator<UpdateUserInput> updateValidator,
+    IValidator<ResetPasswordInput> passwordValidator,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+{
+    public const string DuplicateEmailMessage = "Bu e-postayla kayıtlı bir kullanıcı zaten var.";
+    public const string NotFoundMessage = "Kullanıcı bulunamadı.";
+    public const string SelfChangeMessage = "Kendi hesabınızı pasif yapamaz veya rolünüzü değiştiremezsiniz.";
+
+    public const string CreatedAction = "Kullanıcı eklendi";
+    public const string UpdatedAction = "Kullanıcı güncellendi";
+    public const string PasswordResetAction = "Şifre sıfırlandı";
+
+    public async Task<PagedResult<UserDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        Paging.Validate(page, pageSize);
+        var now = Now;
+        var query = db.Users.AsNoTracking();
+        var total = await query.CountAsync(cancellationToken);
+        var users = await query
+            .OrderBy(u => u.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return new PagedResult<UserDto>([.. users.Select(u => ToDto(u, now))], page, pageSize, total);
+    }
+
+    public async Task<UserDto> GetAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
+            ?? throw new NotFoundException(NotFoundMessage);
+        return ToDto(user, Now);
+    }
+
+    public async Task<UserDto> CreateAsync(CreateUserInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        input = input with { Email = input.Email is null ? "" : AuthService.NormalizeEmail(input.Email), FullName = input.FullName?.Trim() ?? "" };
+        await RegistrationSupport.ValidateAsync(createValidator, input, cancellationToken);
+        await EnsureCustomerExistsAsync(input.CustomerId, cancellationToken);
+
+        if (await db.Users.AnyAsync(u => u.Email == input.Email, cancellationToken))
+        {
+            throw new ConflictException(DuplicateEmailMessage);
+        }
+
+        var user = new User
+        {
+            Email = input.Email,
+            FullName = input.FullName,
+            Role = input.Role,
+            CustomerId = input.CustomerId,
+            PasswordHash = passwordHasher.Hash(input.Password),
+        };
+        db.Users.Add(user);
+        await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user);
+
+        db.AuditLogs.Add(Audit(CreatedAction, user.Id, null, Snapshot(user)));
+        await db.SaveChangesAsync(cancellationToken);
+        return ToDto(user, Now);
+    }
+
+    public async Task<UserDto> UpdateAsync(int id, UpdateUserInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        input = input with { FullName = input.FullName?.Trim() ?? "" };
+        await RegistrationSupport.ValidateAsync(updateValidator, input, cancellationToken);
+
+        var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
+            ?? throw new NotFoundException(NotFoundMessage);
+
+        // Yöneticinin kendini kilitleyip sistemi yöneticisiz bırakmasını önler.
+        if (id == currentUser.UserId && (!input.IsActive || input.Role != user.Role))
+        {
+            throw RegistrationSupport.Invalid(nameof(input.IsActive), SelfChangeMessage);
+        }
+        await EnsureCustomerExistsAsync(input.CustomerId, cancellationToken);
+
+        var oldValues = Snapshot(user);
+        var endSessions = (user.IsActive && !input.IsActive) || user.Role != input.Role || user.CustomerId != input.CustomerId;
+
+        // İstemcinin okuduğu sürüm: arada başka biri değiştirdiyse kaydetme 409 verir.
+        db.Entry(user).Property(u => u.RowVersion).OriginalValue = input.RowVersion;
+        user.FullName = input.FullName;
+        user.Role = input.Role;
+        user.CustomerId = input.CustomerId;
+        user.IsActive = input.IsActive;
+
+        var audit = Audit(UpdatedAction, user.Id, oldValues, Snapshot(user));
+        db.AuditLogs.Add(audit);
+        await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user, audit);
+
+        if (endSessions)
+        {
+            await db.RevokeAllRefreshTokensAsync(user.Id, Now, cancellationToken);
+        }
+        return ToDto(user, Now);
+    }
+
+    /// <summary>Yeni şifre verir, kilidi açar ve açık oturumları kapatır.</summary>
+    public async Task ResetPasswordAsync(int id, ResetPasswordInput input, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        await RegistrationSupport.ValidateAsync(passwordValidator, input, cancellationToken);
+        if (!await db.Users.AnyAsync(u => u.Id == id, cancellationToken))
+        {
+            throw new NotFoundException(NotFoundMessage);
+        }
+
+        var hash = passwordHasher.Hash(input.NewPassword);
+        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(u => u.PasswordHash, hash)
+            .SetProperty(u => u.FailedLoginCount, 0)
+            .SetProperty(u => u.LockoutEnd, (DateTime?)null), cancellationToken);
+        await db.RevokeAllRefreshTokensAsync(id, Now, cancellationToken);
+
+        db.AuditLogs.Add(Audit(PasswordResetAction, id, null, null));
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task EnsureCustomerExistsAsync(int? customerId, CancellationToken cancellationToken)
+    {
+        if (customerId is { } cid && !await db.Customers.AnyAsync(c => c.Id == cid, cancellationToken))
+        {
+            throw RegistrationSupport.Invalid("CustomerId", "Seçilen müşteri bulunamadı.");
+        }
+    }
+
+    private static UserDto ToDto(User u, DateTime now) => new(
+        u.Id, u.Email, u.FullName, u.Role.ToString(), u.CustomerId, u.IsActive, u.LockoutEnd > now, u.CreatedAt, u.RowVersion);
+
+    private static object Snapshot(User u) => new { Role = u.Role.ToString(), u.IsActive, u.CustomerId };
+
+    private AuditLog Audit(string action, int userId, object? oldValues, object? newValues) => new()
+    {
+        UserId = currentUser.UserId,
+        Action = action,
+        Entity = nameof(User),
+        EntityId = userId.ToString(CultureInfo.InvariantCulture),
+        OldValues = oldValues is null ? null : JsonSerializer.Serialize(oldValues),
+        NewValues = newValues is null ? null : JsonSerializer.Serialize(newValues),
+        Ip = currentUser.IpAddress,
+    };
+
+    private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
+}

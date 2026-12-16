@@ -109,7 +109,7 @@ public sealed class AuthService(
             if (stored.ReplacedByTokenHash is not null)
             {
                 // Rotasyonla değiştirilmiş token tekrar geldi: token çalınmış olabilir. Tüm oturumlar kapanır.
-                await RevokeAllAsync(stored.UserId, now, cancellationToken);
+                await db.RevokeAllRefreshTokensAsync(stored.UserId, now, cancellationToken);
                 db.AuditLogs.Add(Audit(TokenReuseAction, stored.UserId));
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -164,12 +164,6 @@ public sealed class AuthService(
         }
         return ToSummary(user);
     }
-
-    /// <summary>Kullanıcının bütün açık oturumlarını kapatır (şifre sıfırlama, pasifleştirme, token çalınması).</summary>
-    public Task<int> RevokeAllAsync(int userId, DateTime now, CancellationToken cancellationToken) =>
-        db.RefreshTokens
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), cancellationToken);
 
     public static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 

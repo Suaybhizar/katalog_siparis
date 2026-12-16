@@ -30,7 +30,10 @@ try
 
     // Zorunlu alan kontrolü MVC'nin İngilizce mesajlarıyla değil, FluentValidation'ın Türkçe mesajlarıyla yapılır.
     builder.Services.AddControllers(options =>
-        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true);
+            options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
+        // Enum'lar JSON'da metin: "role": "Dealer". Sayı kabul edilmez (anlamı sırayla kaymasın).
+        .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(
+            new System.Text.Json.Serialization.JsonStringEnumConverter(allowIntegerValues: false)));
     builder.Services.AddAppPolicies();
     builder.Services.AddAppRateLimits(builder.Configuration);
 

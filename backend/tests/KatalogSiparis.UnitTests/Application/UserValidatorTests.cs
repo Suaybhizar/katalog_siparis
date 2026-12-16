@@ -1,0 +1,75 @@
+using FluentValidation;
+using KatalogSiparis.Application.Auth;
+using KatalogSiparis.Application.Users;
+using KatalogSiparis.Domain.Enums;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KatalogSiparis.UnitTests.Application;
+
+public class UserValidatorTests
+{
+    private static readonly IServiceProvider Services =
+        KatalogSiparis.Application.DependencyInjection.AddApplication(new ServiceCollection()).BuildServiceProvider();
+
+    private static readonly CreateUserInput ValidUser =
+        new("yeni@katalog.local", "Gecerli-sifre-1", "Yeni Kullanıcı", UserRole.Staff);
+
+    private static IValidator<T> Validator<T>() => Services.GetRequiredService<IValidator<T>>();
+
+    [Fact]
+    public void Valid_user_passes() =>
+        Validator<CreateUserInput>().Validate(ValidUser).IsValid.Should().BeTrue();
+
+    [Fact]
+    public void Dealer_with_customer_passes() =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Role = UserRole.Dealer, CustomerId = 1 }).IsValid.Should().BeTrue();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("kisa-1")]               // 10 karakterden kısa
+    [InlineData("sadeceharflerden")]     // rakam yok
+    [InlineData("1234567890123")]        // harf yok
+    public void Weak_password_fails(string password) =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Password = password })
+            .Errors.Should().Contain(e => e.PropertyName == "Password");
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("eposta-degil")]
+    public void Invalid_email_fails(string email) =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Email = email })
+            .Errors.Should().Contain(e => e.PropertyName == "Email");
+
+    [Fact]
+    public void Dealer_without_customer_fails() =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Role = UserRole.Dealer })
+            .Errors.Should().Contain(e => e.PropertyName == "CustomerId");
+
+    [Theory]
+    [InlineData(UserRole.Admin)]
+    [InlineData(UserRole.Staff)]
+    [InlineData(UserRole.SalesRep)]
+    public void Non_dealer_with_customer_fails(UserRole role) =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Role = role, CustomerId = 1 })
+            .Errors.Should().Contain(e => e.PropertyName == "CustomerId");
+
+    [Fact]
+    public void Undefined_role_fails() =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Role = (UserRole)99 })
+            .Errors.Should().Contain(e => e.PropertyName == "Role");
+
+    [Fact]
+    public void Update_requires_row_version_and_same_role_rules()
+    {
+        var result = Validator<UpdateUserInput>().Validate(new UpdateUserInput("", UserRole.Dealer, null, true, []));
+
+        result.Errors.Select(e => e.PropertyName).Should().Contain(["FullName", "CustomerId", "RowVersion"]);
+    }
+
+    [Theory]
+    [InlineData("", "x", "Email")]
+    [InlineData("a@b.c", "", "Password")]
+    public void Login_requires_email_and_password(string email, string password, string property) =>
+        Validator<LoginInput>().Validate(new LoginInput(email, password))
+            .Errors.Should().Contain(e => e.PropertyName == property);
+}

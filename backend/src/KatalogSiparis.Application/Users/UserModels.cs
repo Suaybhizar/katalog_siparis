@@ -1,0 +1,86 @@
+using FluentValidation;
+using KatalogSiparis.Domain.Enums;
+
+namespace KatalogSiparis.Application.Users;
+
+/// <summary>Kullanıcı ekleme. Yalnızca izinli alanlar (mass assignment yok); kilit, sayaç gibi alanlar dışarıdan gelmez.</summary>
+public sealed record CreateUserInput(string Email, string Password, string FullName, UserRole Role, int? CustomerId = null)
+    : IUserProfileInput;
+
+/// <summary>Kullanıcı güncelleme. E-posta ve şifre burada değişmez. <see cref="RowVersion"/> okunan sürüm (eşzamanlılık).</summary>
+public sealed record UpdateUserInput(string FullName, UserRole Role, int? CustomerId, bool IsActive, byte[] RowVersion)
+    : IUserProfileInput;
+
+/// <summary>Ekleme ve güncellemede ortak alanlar; kuralları tek yerde.</summary>
+public interface IUserProfileInput
+{
+    string FullName { get; }
+    UserRole Role { get; }
+    int? CustomerId { get; }
+}
+
+public sealed record ResetPasswordInput(string NewPassword);
+
+/// <summary>Yönetim ekranı için kullanıcı. Şifre hash'i ve sayaçlar dışarı çıkmaz.</summary>
+public sealed record UserDto(
+    int Id,
+    string Email,
+    string FullName,
+    string Role,
+    int? CustomerId,
+    bool IsActive,
+    bool IsLockedOut,
+    DateTime CreatedAt,
+    byte[] RowVersion);
+
+internal static class UserRules
+{
+    public const int MinPasswordLength = 10;
+
+    public static IRuleBuilderOptions<T, string> StrongPassword<T>(this IRuleBuilder<T, string> rule) =>
+        rule.NotEmpty().WithMessage("Şifre zorunludur.")
+            .MinimumLength(MinPasswordLength).WithMessage($"Şifre en az {MinPasswordLength} karakter olmalıdır.")
+            .MaximumLength(200).WithMessage("Şifre en fazla 200 karakter olabilir.")
+            .Must(p => p is not null && p.Any(char.IsLetter) && p.Any(char.IsDigit))
+            .WithMessage("Şifre en az bir harf ve bir rakam içermelidir.");
+}
+
+internal sealed class UserProfileInputValidator : AbstractValidator<IUserProfileInput>
+{
+    public UserProfileInputValidator()
+    {
+        RuleFor(x => x.FullName).NotEmpty().WithMessage("Ad soyad zorunludur.")
+            .MaximumLength(200).WithMessage("Ad soyad en fazla 200 karakter olabilir.");
+        RuleFor(x => x.Role).IsInEnum().WithMessage("Rol geçersiz.");
+        RuleFor(x => x.CustomerId).NotNull().WithMessage("Bayi kullanıcısı bir müşteriye bağlanmalıdır.")
+            .When(x => x.Role == UserRole.Dealer);
+        RuleFor(x => x.CustomerId).Null().WithMessage("Yalnızca bayi kullanıcıları bir müşteriye bağlanır.")
+            .When(x => x.Role != UserRole.Dealer);
+    }
+}
+
+internal sealed class CreateUserInputValidator : AbstractValidator<CreateUserInput>
+{
+    public CreateUserInputValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().WithMessage("E-posta zorunludur.")
+            .MaximumLength(256).WithMessage("E-posta en fazla 256 karakter olabilir.")
+            .EmailAddress().WithMessage("E-posta adresi geçersiz.");
+        RuleFor(x => x.Password).StrongPassword();
+        Include(new UserProfileInputValidator());
+    }
+}
+
+internal sealed class UpdateUserInputValidator : AbstractValidator<UpdateUserInput>
+{
+    public UpdateUserInputValidator()
+    {
+        Include(new UserProfileInputValidator());
+        RuleFor(x => x.RowVersion).NotEmpty().WithMessage("Kayıt sürümü (rowVersion) zorunludur.");
+    }
+}
+
+internal sealed class ResetPasswordInputValidator : AbstractValidator<ResetPasswordInput>
+{
+    public ResetPasswordInputValidator() => RuleFor(x => x.NewPassword).StrongPassword();
+}

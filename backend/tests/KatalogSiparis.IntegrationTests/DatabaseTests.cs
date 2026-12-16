@@ -38,7 +38,9 @@ public sealed class DatabaseTests(ApiFactory factory) : IDisposable
     [Fact]
     public async Task Seed_creates_one_user_per_role_with_hashed_password()
     {
-        var users = await Db.Users.ToListAsync();
+        // Diğer testler ortak veritabanına kullanıcı ekleyebilir; yalnızca seed e-postaları sayılır.
+        var seedEmails = Infrastructure.Persistence.Seed.SeedData.Users.Select(u => u.Email).ToList();
+        var users = await Db.Users.Where(u => seedEmails.Contains(u.Email)).ToListAsync();
 
         users.Select(u => u.Role).Should().BeEquivalentTo(
             [UserRole.Admin, UserRole.Staff, UserRole.SalesRep, UserRole.Dealer]);
