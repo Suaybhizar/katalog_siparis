@@ -1,6 +1,7 @@
 using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Products;
 using KatalogSiparis.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +22,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string SecretErrorMessage = "Test hatası: gizli ayrıntı";
     public const string ProductsPath = "/__test/products";
     public const string CustomersPath = "/__test/customers";
+
+    /// <summary>/__test/policy/{ad}: verilen rol politikasını isteğin kullanıcısıyla değerlendirir (200/401/403).</summary>
+    public const string PolicyPath = "/__test/policy";
 
     public static readonly string ConnectionString =
         Environment.GetEnvironmentVariable("KATALOG_TEST_CONNECTION")
@@ -75,6 +79,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
                 var input = await ctx.Request.ReadFromJsonAsync<ProductInput>();
                 var result = await ctx.RequestServices.GetRequiredService<ProductRegistrationService>().AddAsync(input!);
                 await WriteResultAsync(ctx, result.Entity.Id, result.Restored);
+            }));
+            app.Map(PolicyPath, b => b.Run(async ctx =>
+            {
+                if (ctx.User.Identity?.IsAuthenticated != true)
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+                var policy = ctx.Request.Path.Value!.TrimStart('/');
+                var result = await ctx.RequestServices.GetRequiredService<IAuthorizationService>().AuthorizeAsync(ctx.User, policy);
+                ctx.Response.StatusCode = result.Succeeded ? StatusCodes.Status200OK : StatusCodes.Status403Forbidden;
             }));
             app.Map(CustomersPath, b => b.Run(async ctx =>
             {
