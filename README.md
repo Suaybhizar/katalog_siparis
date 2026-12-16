@@ -12,6 +12,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [x] **Faz 1 — Backend iskeleti:** katmanlar, EF Core, migration, seed, `/health`, Swagger, ProblemDetails, CI
   - [x] Faz 2 öncesi düzeltmeler: seed yalnızca Development'ta, eksik seed kullanıcıları, silinen ürün/müşterinin aynı anahtarla geri getirilmesi (çakışmada 409)
 - [x] **Faz 2 — Kimlik doğrulama:** JWT (15 dk) + rotasyonlu refresh token, hesap kilitleme, rate limiting, 4 rol ve politikalar, admin için kullanıcı API'si; Flutter giriş ekranı, güvenli token saklama, otomatik yenileme, rol bazlı yönlendirme
+  - [x] Faz 3 öncesi düzeltmeler: release derlemede sahte mod engellendi (demo şifresi pakete girmiyor, CI'da denetleniyor), refresh token tekrarında 30 sn tolerans (çoklu sekme), politika rol testleri, gerçek API ile uçtan uca giriş denemesi
 - [ ] **Faz 3 — Katalog (API):** sayfalama, arama, filtre, görseller
   - [x] İstemci: arama (ad, marka, barkod), kategori filtresi, Türkçe alfabe sıralaması, 2–5 sütunlu ızgara, ürün detayı
 - [ ] **Faz 4 — Müşteriler ve fiyatlandırma**
@@ -24,7 +25,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [ ] **Faz 9 — Raporlar**
 - [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
 
-Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test).
+Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).
 
 ## Belgeler
 

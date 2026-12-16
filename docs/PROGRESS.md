@@ -146,7 +146,7 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 | `flutter analyze` / `flutter test` | Temiz / 77 test; önceki 46 |
 | `flutter build web` | Başarılı |
 | `dotnet list package --vulnerable` | Temiz (`Microsoft.Bcl.Cryptography` 10.0.16'ya sabitlendi, D-025) |
-| Gerçek API ile elle uçtan uca deneme | ⚠️ Yapılmadı: `Jwt:Key` ve seed şifreleri user-secrets'a girilince yapılacak (komutlar README'de) |
+| Gerçek API ile elle uçtan uca deneme | ✅ API düzeyinde yapıldı (2026-12-16), ayrıntı aşağıda "Faz 3 öncesi düzeltmeler" bölümünde |
 
 ### Yapılanlar
 **Backend**
@@ -178,8 +178,55 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 - Pasif yapılan kullanıcının elindeki access token en fazla 15 dk daha geçerli (D-025).
 - Sunucu ters vekil (proxy) arkasına konursa rate limiting için gerçek IP'yi okuyan `ForwardedHeaders` ayarı gerekir (Faz 10).
 - Geçersiz enum değeri (`"role": "Kral"`) MVC'nin İngilizce JSON hata mesajıyla 400 döner; Faz 6'da yönetim ekranı yapılırken Türkçeleştirilebilir.
-- `Users.FullName` sütununda uzunluk sınırı yok (doğrulamada 200); bir sonraki migration'da `HasMaxLength(200)` eklenebilir.
+- ~~`Users.FullName` sütununda uzunluk sınırı yok~~ Düzeltme: sütun InitialCreate'ten beri `nvarchar(200)` (genel kural `AppDbContext`: string en fazla 200). Sınır artık `UserConfiguration`'da da açıkça yazılı; migration gerekmedi.
 - Kullanıcı yönetim ekranı Faz 6'da (D-027); şimdilik Swagger.
+
+## Faz 3 öncesi düzeltmeler (2026-12-16)
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| `dotnet build` | 0 uyarı, 0 hata (Debug + Release) |
+| `dotnet test` | 153 test (71 birim + 82 entegrasyon); önceki 133 |
+| `flutter analyze` / `flutter test` | Temiz / 88 test; önceki 77 |
+| `flutter build web --release --dart-define=USE_FAKE_API=false` + `tool/check_release_bundle.dart` | Temiz: 20 dosyada demo bilgisi yok |
+| `dotnet ef migrations has-pending-model-changes` | Değişiklik yok (FullName için migration gerekmedi) |
+| `dotnet list package --vulnerable` | Temiz |
+
+### Yapılanlar
+1. **Release güvenliği:**
+   - `USE_FAKE_API` release'te varsayılan olarak false.
+   - Release derlemede true verilirse `ensureSafeConfig` hata fırlatır ve uygulama açılmaz.
+   - Demo şifresi ve hesapları `kReleaseMode` sabitine bağlandı; derleyici bunları release pakete koymaz. Sahte modla alınan release derlemede de elle denendi, temiz.
+   - `tool/check_release_bundle.dart` derleme çıktısında demo şifresini ve demo e-postalarını arar. CI'da her push'ta çalışır. Negatif denemede (pakette şifre varken) çıkış kodu 1 verdi.
+   - Testler: `test/core/env_test.dart`.
+2. **Çoklu sekme (D-029):**
+   - Değiştirilmiş refresh token 30 sn içinde tekrar gelirse yalnızca 401 döner. Sonra gelirse tüm oturumlar kapanır.
+   - Flutter, yenilemeden önce ve 401'den sonra (500 ms bekleyip) depoya bakar; daha yeni bir oturum varsa onu kullanır.
+   - Testler: tolerans içinde (0/10/30 sn), sonrası (31 sn, diğer cihaz dahil), 6 Flutter senaryosu ve 401 → depodaki token → tekrar deneme.
+   - Mevcut rotasyon testi saati 31 sn ilerletecek şekilde güncellendi; iddiaları aynı.
+   - **Bulunan hata:** eski kodla aynı token'la eşzamanlı yenilemede kaybeden istek kazananın oturumunu da kapatıyordu. Eski kodla test kırmızıydı, şimdi düzeldi.
+3. **Personel sipariş girebilir:**
+   - `CanPlaceOrders` zaten Admin, Personel ve Satış Temsilcisi'ni kapsıyordu. Kullanıcı onayıyla D-028'deki not kesinleşti.
+   - `PolicyTests`: üç politika × dört rol, ayrıca tokensız 401.
+4. **FullName:** `HasMaxLength(200)` açıkça yazıldı, model testi eklendi. Şema zaten `nvarchar(200)` olduğu için migration boş çıkardı, eklenmedi.
+
+### Uçtan uca deneme (gerçek API, LocalDB, https://localhost:7001)
+`Jwt:Key` (48 rastgele bayt) ve seed şifreleri (rastgele) user-secrets'a kaydedildi; repoda değil.
+
+| Deneme | Sonuç |
+|---|---|
+| `/health` | Healthy (migration + seed açılışta) |
+| admin girişi → `/auth/me` | 200 · Admin · `/users` 200 |
+| personel girişi | 200 · Staff · `/users` 403 |
+| satış temsilcisi girişi | 200 · SalesRep · `/users` 403 |
+| bayi girişi | 200 · Dealer · `customerId` 4 · `/users` 403 |
+| yanlış şifre | 401 "E-posta veya şifre hatalı." |
+| 6. giriş denemesi (1 dk içinde) | 429 (rate limiting çalışıyor) |
+| yenile → eski token hemen tekrar → yeni token | 200 → 401 → 200 (tolerans, oturum açık) |
+| Flutter (Chrome, `USE_FAKE_API=false`) | ⏳ Geliştirme HTTPS sertifikası güvenilir değil; `dotnet dev-certs https --trust` onayı bekleniyor |
+
+Not: gerçek API'de `/products` ve `/customers` uçları henüz yok (Faz 3–4). Bu yüzden girişten sonra katalog ekranı hata durumunda açılır; beklenen durum.
 
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
@@ -191,5 +238,32 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
 
 ## Sıradaki adım
-1. Gerçek API ile elle uçtan uca giriş denemesi (user-secrets'a `Jwt:Key` ve seed şifreleri girildikten sonra).
-2. **Faz 3:** Katalog API'si: ürün listesi (sayfalama, arama, marka/kategori filtresi), ürün detayı, görseller (thumbnail); bayi için fiyatlar sorguda kendi müşterisine göre. Flutter katalog API'den gelecek, para alanları string/decimal olarak alınacak.
+1. Flutter'ı gerçek API ile Chrome'da açıp üç rolle (admin, satış, bayi) ekran denemesi. Önce sertifikaya güvenilmesi gerekiyor.
+2. **Faz 3 planı** (onaylandı 2026-12-16; kullanıcı kararı: fiyat Faz 3'te sunucuda çözülür):
+   1. **Backend okuma altyapısı:** `ICurrentUser`'a `Role` ve `CustomerId` (token claim'lerinden). `CatalogQueryService` (düz servis kalıbı). `PriceResolver`: müşteriye özel fiyat → müşterinin fiyat listesi (`ValidFrom`/`ValidTo`) → varsayılan liste → `BasePrice`; tek sorgu, N+1 yok; birim testli.
+   2. **Uçlar** (hepsi kimlikli):
+      - `GET /products`: `page`, `pageSize` (en fazla 100), `search`, `brandId`, `categoryId` (alt kategoriler dahil), `sort`, `customerId`.
+      - `customerId`: temsilci yalnızca kendi müşterisini verebilir, aksi 403. Bayide yok sayılır, her zaman kendi müşterisi kullanılır.
+      - `GET /products/{barcode}`, `GET /brands`, `GET /categories`.
+      - Arama: Türkçe harmanlama (`Turkish_100_CI_AI`) ve barkod önek araması.
+      - Bayiye `basePrice` gönderilmez.
+      - Görseller statik klasörden, mutlak `imageUrl` ile. Thumbnail Faz 6'da SkiaSharp (MIT) ile; ImageSharp lisansı uygun değil.
+      - Entegrasyon testleri: 200/401/400/404, nesne bazlı yetki, Türkçe arama, fiyat sıralaması.
+   3. **Flutter veri katmanı:**
+      - Sayfalı `ProductRepository`.
+      - DTO'da para string veya sayı olarak gelebilir, kuruşa çevrilirken `double` kullanılmaz.
+      - Brand/category id + ad.
+      - Fake repository geçerli EAN-13 barkod kullanır, filtre ve sayfalamayı kendi yapar.
+   4. **Flutter sunum:**
+      - Sonsuz kaydırma.
+      - 300 ms gecikmeli sunucu araması.
+      - Kategori ve marka listeleri API'den.
+      - Müşteri değişince liste yenilenir.
+      - Sepet satırı ürün özetini kendisi tutar (sayfalamayla uyum).
+      - Katalogda fiyat sunucudan gelir.
+      - Ürün detayındaki 840 değeri `Breakpoints` sabitine bağlanır.
+   5. **Bitti tanımı:**
+      - Chrome'da gerçek API ile katalog açılıyor; arama, filtre ve sayfalama çalışıyor.
+      - Telefon, tablet ve web yerleşimi doğru.
+      - Bölüm 7 komutları temiz.
+      - Yeni kararlar: D-030 para JSON biçimi, D-031 görsel sunumu, D-032 sunucuda fiyat çözümü.

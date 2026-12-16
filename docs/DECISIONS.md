@@ -135,7 +135,7 @@
 **Tarih:** 2026-12-16
 **Karar:**
 - Access token: HMAC-SHA256 imzalı JWT, 15 dakika. İçinde kullanıcı kimliği, rol ve bayide müşteri numarası. İmza anahtarı (`Jwt:Key`, en az 32 bayt) yalnızca user-secrets / ortam değişkeninde; yoksa veya kısaysa API açılmaz.
-- Refresh token: 32 rastgele bayt, 14 gün. Veritabanında yalnızca SHA-256 hash'i tutulur (rastgele ve uzun olduğu için yavaş hash gerekmez). Her yenilemede eskisi iptal edilir, yerine yenisi verilir (rotasyon). Rotasyonla değiştirilmiş bir token tekrar gelirse çalınmış sayılır ve kullanıcının bütün oturumları kapatılır. Yenileme koşullu tek SQL güncellemesiyle yapılır; aynı token'la eşzamanlı iki istekten yalnızca biri kazanır.
+- Refresh token: 32 rastgele bayt, 14 gün. Veritabanında yalnızca SHA-256 hash'i tutulur (rastgele ve uzun olduğu için yavaş hash gerekmez). Her yenilemede eskisi iptal edilir, yerine yenisi verilir (rotasyon). Rotasyonla değiştirilmiş bir token tekrar gelirse çalınmış sayılır ve kullanıcının bütün oturumları kapatılır (30 sn tolerans: D-029). Yenileme koşullu tek SQL güncellemesiyle yapılır; aynı token'la eşzamanlı iki istekten yalnızca biri kazanır.
 - Giriş: hatanın sebebi söylenmez ("E-posta veya şifre hatalı."); kullanıcı yokken de hash doğrulanır (yanıt süresinden e-posta tahmin edilemesin). 5 hatada 15 dk kilit; sayaç tek SQL güncellemesiyle artar. Giriş ucunda IP başına rate limiting (5/dk).
 - Tüm controller'lar varsayılan olarak kimlik ister (`MapControllers().RequireAuthorization()`); anonim uçlar `[AllowAnonymous]` ile açılır. Fallback policy denendi ama eşleşmeyen adreslere de uygulanıp 404'leri 401'e çevirdiği için bırakıldı.
 - Pasifleştirme, rol/müşteri değişikliği ve şifre sıfırlama kullanıcının refresh token'larını iptal eder. Elindeki access token en fazla 15 dakika daha geçerli kalır; bu süre kısa ömür seçiminin bilinçli bedeli.
@@ -158,4 +158,12 @@
 **Tarih:** 2026-12-16
 **Karar:** Bayi katalogu, kendi fiyatlarını ve kendi siparişlerini görür; sipariş vermez. Siparişi Admin, Personel veya Satış Temsilcisi girer (`CanPlaceOrders` politikası). Flutter'da bayiye Sepet sekmesi, müşteri seçimi ve "sepete ekle" gösterilmez; müşterisi kendi kaydına sabitlenir. (CLAUDE.md §10'daki açık soru, kullanıcı kararı.)
 **Neden:** Kullanıcı kararı. Arayüzdeki gizleme yalnızca görünüm içindir; Faz 5'te sipariş uçları `CanPlaceOrders` politikasıyla, bayinin yalnızca kendi kayıtlarını görmesi ise sorgu içinde (nesne bazlı yetki) sunucuda uygulanacak.
-**Not:** "Personel de sipariş girer" kısmı, seçeneğin açıklamasından çıkarıldı. Yanlışsa `Policies.CanPlaceOrders`'tan `Staff` çıkarılır.
+**Not:** Kullanıcı onayladı (2026-12-16): Personel tüm müşteriler adına sipariş girer (Satış Temsilcisi yalnızca kendi atanmış müşterileri adına; bu kontrol Faz 5'te sorguda). Politikaların kapsadığı roller `PolicyTests` ile sabitlendi.
+
+## D-029 · Refresh token tekrar kullanımında 30 sn tolerans (çoklu sekme)
+**Tarih:** 2026-12-16
+**Karar:**
+- Sunucu: rotasyonla değiştirilmiş bir refresh token, değiştirildikten sonraki **30 saniye içinde** tekrar gelirse yalnızca 401 döner; oturumlar kapatılmaz, AuditLogs'a çalınma kaydı yazılmaz. 30 saniyeden sonra gelirse D-025'teki davranış sürer: kullanıcının bütün oturumları kapatılır ve "Yenileme anahtarı tekrar kullanıldı" kaydı yazılır. Süre `AuthService.RefreshReuseGracePeriod` sabitinde.
+- Flutter: yenilemeden önce depodaki oturuma bakılır; bellektekinden farklı ve süresi dolmamış bir oturum varsa (başka sekme yenilemiş) ağ isteği yapılmadan o kullanılır. Sunucu yenilemeyi reddederse kısa bir beklemeden (500 ms; diğer sekme yanıtını henüz yazmamış olabilir) sonra depoya bir kez daha bakılır; daha yeni oturum varsa o kullanılır, yoksa çıkış yapılır.
+**Neden:** Web'de sekmeler aynı depoyu (`flutter_secure_storage` → tarayıcı deposu) paylaşır ama bellekteki oturum durumunu paylaşmaz. İki sekme aynı anda yenileyince biri kazanıyor, diğerinin isteği "çalınmış token" sayılıp kullanıcının bütün oturumlarını (telefon dahil) kapatıyordu. Test sırasında aynı sorunun tek sekmede de olduğu görüldü: aynı token'la eşzamanlı yenilemede kaybeden istek, kazananın yeni oturumunu da kapatıyordu.
+**Güvenlik bedeli:** Çalınan eski token 30 saniye içinde kullanılırsa saldırgan yeni token alamaz (yalnızca 401), ama çalınma o an tespit edilmez; tespit 30 saniyeden sonraki tekrarlara kalır. Pencere kısa ve saldırgana erişim vermediği için kabul edildi. Alternatif (eski token'a aynı yeni token'ı tekrar vermek) saldırgana da geçerli token verirdi; reddedildi.
