@@ -1,5 +1,6 @@
 using FluentValidation;
 using KatalogSiparis.Application.Auth;
+using KatalogSiparis.Application.Catalog;
 using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Pricing;
 using KatalogSiparis.Application.Products;
@@ -19,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<CustomerRegistrationService>();
 
         services.AddScoped<PriceResolver>();
+        services.AddScoped<CatalogQueryService>();
 
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();

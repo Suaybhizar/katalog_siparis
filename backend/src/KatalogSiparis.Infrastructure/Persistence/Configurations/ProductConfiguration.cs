@@ -10,6 +10,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
     {
         builder.Property(p => p.Barcode).HasMaxLength(32);
         builder.HasIndex(p => p.Barcode).IsUnique();
+        // Türkçe alfabe sırası (D-034). Arama ayrıca Latin1_General_100_CI_AI ile yapılır (SqlServerProductSearch).
+        builder.Property(p => p.Name).UseCollation(SqlServerProductSearch.SortCollation);
         builder.HasIndex(p => p.Name);
         builder.Property(p => p.Unit).HasMaxLength(20);
         builder.Property(p => p.VatRate).HasPrecision(5, 2);

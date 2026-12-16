@@ -30,6 +30,7 @@ public static class DependencyInjection
             options.AddInterceptors(sp.GetRequiredService<AuditableEntityInterceptor>());
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddSingleton<IProductSearch, SqlServerProductSearch>();
 
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DevelopmentSeeder>();

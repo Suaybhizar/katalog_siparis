@@ -35,6 +35,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string UserPassword { get; } = "Usr!" + Guid.NewGuid().ToString("N");
     public string JwtKey { get; } = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
 
+    /// <summary>Ürün görselleri için geçici klasör; test sonunda silinir.</summary>
+    public string ImagesRoot { get; } = Path.Combine(Path.GetTempPath(), "katalog-test-images-" + Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -43,6 +46,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("Seed:DefaultUserPassword", UserPassword);
         builder.UseSetting("Jwt:Key", JwtKey);
+        builder.UseSetting("Images:RootPath", ImagesRoot);
         // Paylaşılan sunucuda testler birbirinin giriş limitine takılmasın; limit testi ayrı sunucuda.
         builder.UseSetting("RateLimiting:Login:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:Refresh:PermitLimit", "10000");
@@ -61,7 +65,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         _ = Server;
     }
 
-    async Task IAsyncLifetime.DisposeAsync() => await base.DisposeAsync();
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        if (Directory.Exists(ImagesRoot))
+        {
+            Directory.Delete(ImagesRoot, recursive: true);
+        }
+    }
 
     /// <summary>
     /// Ana hattın sonuna yalnızca testte var olan uçlar ekler: hata fırlatan uç ve kayıt servislerini

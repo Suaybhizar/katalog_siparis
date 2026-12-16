@@ -44,3 +44,6 @@ TestResults/
 *.ldf
 appsettings.*.local.json
 logs/
+
+# Ürün görselleri (D-031): repoda tutulmaz
+backend/**/storage/

@@ -7,7 +7,7 @@ namespace KatalogSiparis.Api.Errors;
 
 /// <summary>
 /// Hataları ProblemDetails'e çevirir:
-/// doğrulama → 400 (alan bazında), kimlik doğrulanamadı → 401, bulunamadı → 404,
+/// doğrulama → 400 (alan bazında), kimlik doğrulanamadı → 401, yetki yok → 403, bulunamadı → 404,
 /// çakışma ve benzersiz indeks ihlali → 409, diğer her şey → 500.
 /// Beklenmeyen hatanın mesajı ve stack trace istemciye hiçbir ortamda gönderilmez; ayrıntı logdadır.
 /// </summary>
@@ -42,6 +42,11 @@ public sealed class GlobalExceptionHandler(
 
             case NotFoundException notFound:
                 problem = new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = notFound.Message };
+                break;
+
+            case ForbiddenException forbidden:
+                logger.LogWarning("Yetkisiz erişim denemesi: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                problem = new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = forbidden.Message };
                 break;
 
             case ConflictException conflict:

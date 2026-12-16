@@ -719,7 +719,8 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Turkish_100_CI_AI");
 
                     b.Property<int>("PackSize")
                         .HasColumnType("int");

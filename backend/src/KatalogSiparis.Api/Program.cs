@@ -1,12 +1,16 @@
 using KatalogSiparis.Api.Auth;
 using KatalogSiparis.Api.Errors;
+using KatalogSiparis.Api.Images;
 using KatalogSiparis.Api.Middleware;
 using KatalogSiparis.Application;
 using KatalogSiparis.Application.Auth;
+using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Infrastructure;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi;
 using Serilog;
 
@@ -26,6 +30,9 @@ try
     builder.Services.AddSingleton(new LockoutPolicy(
         builder.Configuration.GetValue("Auth:Lockout:MaxFailedAttempts", LockoutPolicy.Default.MaxFailedAttempts),
         TimeSpan.FromMinutes(builder.Configuration.GetValue("Auth:Lockout:Minutes", LockoutPolicy.Default.Duration.TotalMinutes))));
+    builder.Services.Configure<ImageOptions>(builder.Configuration.GetSection(ImageOptions.SectionName));
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<IImageUrlBuilder, ImageUrlBuilder>();
     builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
     // Zorunlu alan kontrolü MVC'nin İngilizce mesajlarıyla değil, FluentValidation'ın Türkçe mesajlarıyla yapılır.
@@ -105,6 +112,27 @@ try
 
     app.UseHttpsRedirection();
     app.UseCors(corsPolicy);
+
+    // Ürün görselleri anonim (tarayıcıdaki <img> Bearer gönderemez; görsel gizli değil, D-031).
+    // CORS'tan sonra: Flutter web (CanvasKit) görselleri fetch ile çeker, izin başlığı gerekir.
+    var imageOptions = app.Configuration.GetSection(ImageOptions.SectionName).Get<ImageOptions>() ?? new ImageOptions();
+    var imagesRoot = Path.GetFullPath(imageOptions.RootPath, app.Environment.ContentRootPath);
+    Directory.CreateDirectory(imagesRoot);
+    var imageTypes = new FileExtensionContentTypeProvider();
+    imageTypes.Mappings.Clear();
+    foreach (var (extension, contentType) in ImageOptions.ContentTypes)
+    {
+        imageTypes.Mappings[extension] = contentType;
+    }
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(imagesRoot),
+        RequestPath = ImageOptions.RequestPath,
+        ContentTypeProvider = imageTypes,
+        ServeUnknownFileTypes = false,
+        OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "public, max-age=86400",
+    });
+
     app.UseAuthentication();
     app.UseAuthorization();
     app.UseRateLimiter();
