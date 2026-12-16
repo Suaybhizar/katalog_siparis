@@ -1,0 +1,13 @@
+<Project>
+  <!-- Tüm projeler için ortak ayarlar. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- CA1707: test adlarında alt çizgi; CA1848/CA1873: LoggerMessage kaynak üreteci zorunluluğu bu ölçekte gereksiz. -->
+    <NoWarn>$(NoWarn);CA1707;CA1848;CA1873</NoWarn>
+  </PropertyGroup>
+</Project>
