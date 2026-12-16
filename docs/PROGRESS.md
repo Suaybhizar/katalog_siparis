@@ -224,9 +224,13 @@ Major güncellemeler kırıcı değişiklik içerebilir; ayrı bir adımda, kull
 | yanlış şifre | 401 "E-posta veya şifre hatalı." |
 | 6. giriş denemesi (1 dk içinde) | 429 (rate limiting çalışıyor) |
 | yenile → eski token hemen tekrar → yeni token | 200 → 401 → 200 (tolerans, oturum açık) |
-| Flutter (Chrome, `USE_FAKE_API=false`) | ⏳ Geliştirme HTTPS sertifikası güvenilir değil; `dotnet dev-certs https --trust` onayı bekleniyor |
+| Flutter release web (Chrome, `USE_FAKE_API=false`, kullanıcı elle denedi) | ✅ admin, satış temsilcisi ve bayi girişi başarılı; sekmeler doğru (admin/satış: Sepet + "Müşteri seç" var, bayi: ikisi de yok; kullanıcı teyidi). API günlüğü: tarayıcıdan `login` 200, `me` 200, `logout` 204, CORS ön kontrolleri 204 |
+| Girişten sonraki veri çağrıları | `/products`, `/customers`, `/orders` → 404: uçlar henüz yok (Faz 3, 4, 5). Beklenen durum |
 
-Not: gerçek API'de `/products` ve `/customers` uçları henüz yok (Faz 3–4). Bu yüzden girişten sonra katalog ekranı hata durumunda açılır; beklenen durum.
+Notlar:
+- Geliştirme sertifikasına güvenildi (`dotnet dev-certs https --trust`, kullanıcı onayıyla).
+- `flutter test --platform chrome` bu bilgisayarda yüklenmiyor; en basit test de 3 dk zaman aşımına uğruyor ("stalled CanvasKit WASM fetch"). Bu yüzden Chrome denemesi otomatik test yerine elle yapıldı. Faz 5'teki `integration_test` akışından önce incelenecek; yoldaki "Masaüstü" ya da CanvasKit indirmesi olabilir.
+- `flutter run -d chrome`, etkileşimsiz arka plan oturumunda girdi akışı kapanınca uygulamayı kapatıyor. Elle deneme için release web derlemesi yerel sunucuyla yayınlandı.
 
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
@@ -238,8 +242,7 @@ Not: gerçek API'de `/products` ve `/customers` uçları henüz yok (Faz 3–4).
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
 
 ## Sıradaki adım
-1. Flutter'ı gerçek API ile Chrome'da açıp üç rolle (admin, satış, bayi) ekran denemesi. Önce sertifikaya güvenilmesi gerekiyor.
-2. **Faz 3 planı** (onaylandı 2026-12-16; kullanıcı kararı: fiyat Faz 3'te sunucuda çözülür):
+1. **Faz 3 planı** (onaylandı 2026-12-16; kullanıcı kararı: fiyat Faz 3'te sunucuda çözülür):
    1. **Backend okuma altyapısı:** `ICurrentUser`'a `Role` ve `CustomerId` (token claim'lerinden). `CatalogQueryService` (düz servis kalıbı). `PriceResolver`: müşteriye özel fiyat → müşterinin fiyat listesi (`ValidFrom`/`ValidTo`) → varsayılan liste → `BasePrice`; tek sorgu, N+1 yok; birim testli.
    2. **Uçlar** (hepsi kimlikli):
       - `GET /products`: `page`, `pageSize` (en fazla 100), `search`, `brandId`, `categoryId` (alt kategoriler dahil), `sort`, `customerId`.
