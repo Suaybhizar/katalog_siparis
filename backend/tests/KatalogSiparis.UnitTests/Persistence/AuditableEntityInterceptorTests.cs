@@ -87,6 +87,8 @@ public sealed class AuditableEntityInterceptorTests : IDisposable
     private sealed class TestUser : ICurrentUser
     {
         public int? UserId => 1;
+        public KatalogSiparis.Domain.Enums.UserRole? Role => null;
+        public int? CustomerId => null;
         public string Name => "test-user";
         public string? IpAddress => null;
     }
