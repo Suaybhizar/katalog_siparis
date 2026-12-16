@@ -167,3 +167,47 @@
 - Flutter: yenilemeden önce depodaki oturuma bakılır; bellektekinden farklı ve süresi dolmamış bir oturum varsa (başka sekme yenilemiş) ağ isteği yapılmadan o kullanılır. Sunucu yenilemeyi reddederse kısa bir beklemeden (500 ms; diğer sekme yanıtını henüz yazmamış olabilir) sonra depoya bir kez daha bakılır; daha yeni oturum varsa o kullanılır, yoksa çıkış yapılır.
 **Neden:** Web'de sekmeler aynı depoyu (`flutter_secure_storage` → tarayıcı deposu) paylaşır ama bellekteki oturum durumunu paylaşmaz. İki sekme aynı anda yenileyince biri kazanıyor, diğerinin isteği "çalınmış token" sayılıp kullanıcının bütün oturumlarını (telefon dahil) kapatıyordu. Test sırasında aynı sorunun tek sekmede de olduğu görüldü: aynı token'la eşzamanlı yenilemede kaybeden istek, kazananın yeni oturumunu da kapatıyordu.
 **Güvenlik bedeli:** Çalınan eski token 30 saniye içinde kullanılırsa saldırgan yeni token alamaz (yalnızca 401), ama çalınma o an tespit edilmez; tespit 30 saniyeden sonraki tekrarlara kalır. Pencere kısa ve saldırgana erişim vermediği için kabul edildi. Alternatif (eski token'a aynı yeni token'ı tekrar vermek) saldırgana da geçerli token verirdi; reddedildi.
+
+## D-030 · Para JSON'da metin olarak gider ("89.90")
+**Tarih:** 2026-12-17
+**Karar:** API, para alanlarını (`price`, `basePrice`) her zaman iki ondalık haneli, noktalı, metin olarak döner: `"75.00"`. Bunu `MoneyJsonConverter` yapar ve yalnızca para alanlarına uygulanır. KDV oranı (`vatRate`) sayı olarak kalır. Flutter `parseMoneyToKurus` ile metni hane hane okuyup kuruşa (`int`) çevirir. Sayı gelirse önce metne çevrilir, `double` ile çarpma yapılmaz. İkiden fazla ondalık hane, bilimsel gösterim veya bozuk değer hata verir; tutar sessizce yuvarlanmaz.
+**Neden:** JSON sayıları Dart'ta `double` olur. `0.29 * 100 = 28.999…` gibi kayıplar kuruş farkına dönüşür. Metin, C# `decimal` değerini kayıpsız taşır. Global decimal ayarı değiştirilmedi; başka sayısal alanlar (oran, miktar) etkilenmesin diye dönüştürücü yalnızca para alanlarında.
+
+## D-031 · Ürün görselleri anonim statik dosya olarak sunulur
+**Tarih:** 2026-12-17
+**Karar:**
+- Görseller `Images:RootPath` klasöründen (varsayılan `src/KatalogSiparis.Api/storage/images/products`, `.gitignore`'da) `/images/products/{barkod}.jpg` adresiyle sunulur.
+- Kimlik istenmez. Yalnızca `.jpg`, `.jpeg`, `.png` ve `.webp` sunulur; diğer dosyalar ve klasör dışına çıkan yollar 404 döner. Yanıt bir gün önbelleğe alınabilir.
+- Statik dosya katmanı CORS'tan sonra çalışır.
+- `imageUrl` mutlak adrestir. Varsayılan olarak isteğin adresinden üretilir; üretimde `Images:PublicBaseUrl` ile sabitlenmeli.
+- Dosya yoksa adres yine üretilir; Flutter 404'te kategori renginde yer tutucu gösterir.
+**Neden:** Tarayıcıdaki `<img>` ve Flutter'ın görsel önbelleği Bearer başlığı göndermez. Ürün görseli gizli bilgi değil, katalog sitesinde de herkese açık olacak. Flutter web (CanvasKit) görselleri fetch ile çektiği için CORS başlığı gerekir. Proxy arkasında host başlığı değiştirilebileceği için üretimde sabit adres kullanılmalı (Faz 10).
+**Sonra:** Küçük boyutlu görsel (thumbnail) ve yükleme Faz 6'da SkiaSharp (MIT) ile. ImageSharp, ticari kullanımda ücretli lisans istediği için kullanılmayacak (§1 maliyet kuralı).
+
+## D-032 · Fiyat sunucuda çözülür
+**Tarih:** 2026-12-17
+**Karar:**
+- Katalog ve ürün detayı, fiyatı istenen müşteriye göre sunucuda çözülmüş olarak döner: `price` ve `priceSource` (`Special`, `CustomerList`, `DefaultList`, `Base`).
+- Öncelik: müşteriye özel fiyat → müşterinin fiyat listesi → varsayılan liste → ürünün temel fiyatı. Bir liste yalnızca `ValidFrom ≤ şimdi < ValidTo` aralığındayken kullanılır.
+- Kural tek yerde, `PricePriority.Pick`. SQL tarafında aynı sıra `COALESCE` ile kurulur; fiyat adayları ürün sorgusunun içinde ilişkili alt sorgularla gelir. Sayfa başına tek sorgu (N+1 yok, testli) ve fiyata göre sıralama aynı ifadeyle yapılır.
+- Nesne bazlı yetki sorgudan önce uygulanır:
+  - Bayi `customerId` gönderse de her zaman token'daki müşterisinin fiyatını görür. `basePrice` ona hiç gönderilmez.
+  - Satış temsilcisi yalnızca kendisine atanmış müşteriyi isteyebilir. Atanmamış veya var olmayan müşteri için 403 döner; müşterinin var olup olmadığı sızmaz.
+  - Admin ve Personel her müşteriyi isteyebilir. Olmayan müşteri için 404 döner.
+- Flutter'daki istemci tarafı fiyat çözümü (`CustomerPricing`, `/customers/{id}/prices`) kaldırıldı.
+**Neden:** CLAUDE.md §4: toplamları ve fiyatı her zaman sunucu belirler. İstemcide çözüm, bayiye başka müşterilerin fiyat listelerini indirmeyi gerektirirdi. Fiyata göre sıralama ve sayfalama da ancak sunucuda doğru yapılabilir.
+
+## D-033 · Sepet ürün özetini tutar, fiyatları barkod listesiyle yenilenir
+**Tarih:** 2026-12-17
+**Karar:**
+- Sepet satırı, eklendiği andaki ürün özetini (ad, KDV, koli içi, çözülmüş fiyat) ve koli sayısını tutar.
+- Seçili müşteri değişince bütün satırların fiyatı tek istekte yenilenir: `GET /products?barcodes=a,b,c&customerId=…`. İstek başına en fazla 100 barkod gider; fazlası parçalara bölünür.
+- Yenileme sürerken veya başarısız olursa sepet sipariş gönderimine kapalıdır ("Fiyatlar güncellenemedi", tekrar dene).
+- Yanıtta olmayan ürün (pasif veya silinmiş) eski bilgisiyle sepette kalır; Faz 5'te sipariş sırasında sunucu reddeder.
+**Neden:** Katalog sayfalı olduğu için ürünün o an yüklü listede olması beklenemez; eski "barkod → liste" birleştirmesi görünmeyen ürünleri sepetten sessizce düşürürdü. Barkod başına ayrı istek N+1 olurdu. Sepetteki tutar önizlemedir; sipariş toplamını Faz 5'te yine sunucu hesaplar.
+
+## D-034 · Arama Latin1_General_100_CI_AI, sıralama Turkish_100_CI_AI
+**Tarih:** 2026-12-17
+**Karar:** `Products.Name` sütununun harmanlaması `Turkish_100_CI_AI` oldu (migration `ProductNameTurkishCollation`; EF, sütundaki indeksi aynı işlem içinde düşürüp yeniden kurar). Ada göre sıralama böylece Türkçe alfabeye uyar: Cilt, Çiçek, Ilık, Işık, İnci… Şampuan, Uzun, Ürün. Arama ise sorguda `EF.Functions.Collate(..., "Latin1_General_100_CI_AI")` ile ad ve marka adında `LIKE` olarak yapılır; `%`, `_` ve `[` kaçışlanır. Sayısal terim ayrıca barkod başıyla eşleşir. Harmanlama adları SQL Server'a özgü olduğu için arama `IProductSearch` arkasında, Infrastructure katmanında.
+**Neden:** Planda arama için de `Turkish_100_CI_AI` düşünülmüştü. LocalDB'de denendi: bu harmanlama Ş, Ö, Ç, Ğ, Ü'yü ayrı harf saydığı için "sampuan" ile "Şampuan"ı, "ornek" ile "Örnek"i eşleştirmiyor. `Latin1_General_100_CI_AI` ise "sampuan" → "Şampuan", "ISIK" → "ışık", "IZMIR" → "İzmir" eşleşmelerinin hepsini yapıyor. Bu, Flutter'daki `normalizeForSearch` ile aynı davranış; kullanıcı telefonda Türkçe klavye olmadan da arayabiliyor. Baştaki `%` yüzünden indeks zaten kullanılamadığı için sorguda harmanlama değiştirmenin performans bedeli yok.
+

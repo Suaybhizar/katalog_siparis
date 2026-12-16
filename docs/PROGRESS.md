@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-16 · **Şu anki faz:** 2 tamamlandı → sıradaki **Faz 3**
+**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 3 (bitti tanımı: Chrome elle denemesi bekleniyor)
 
 ## Faz durumu
 
@@ -12,9 +12,9 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 0 | Hazırlık, durum raporu, belgeler | ✅ Tamamlandı (2026-12-16) |
 | 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
-| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ⏳ Sıradaki · 🟡 Flutter tarafı fake veriyle hazır |
-| 4 | Müşteriler ve fiyatlandırma | 🟡 Flutter tarafında fiyat önceliği var (`CustomerPricing.resolve`) |
-| 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet + sipariş gönderme fake veriyle hazır |
+| 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | 🟡 Kod ve testler tamam; Chrome'da elle deneme bekleniyor |
+| 4 | Müşteriler ve fiyatlandırma | 🟡 Fiyat önceliği sunucuda (Faz 3, D-032); müşteri CRUD ve fiyat listesi yönetimi yok |
+| 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet (ürün özeti, sunucu fiyatı) hazır; sipariş gönderme sahte veriyle |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
@@ -232,6 +232,85 @@ Notlar:
 - `flutter test --platform chrome` bu bilgisayarda yüklenmiyor; en basit test de 3 dk zaman aşımına uğruyor ("stalled CanvasKit WASM fetch"). Bu yüzden Chrome denemesi otomatik test yerine elle yapıldı. Faz 5'teki `integration_test` akışından önce incelenecek; yoldaki "Masaüstü" ya da CanvasKit indirmesi olabilir.
 - `flutter run -d chrome`, etkileşimsiz arka plan oturumunda girdi akışı kapanınca uygulamayı kapatıyor. Elle deneme için release web derlemesi yerel sunucuyla yayınlandı.
 
+## Faz 3 — Katalog API'den (2026-12-17)
+
+### Bitti tanımı
+| Madde | Sonuç |
+|---|---|
+| Chrome'da gerçek API ile katalog açılıyor; arama, filtre, sayfalama çalışıyor | ⏳ Kullanıcı denemesi bekleniyor (API düzeyinde ✅, aşağıda) |
+| Telefon / tablet / web yerleşimi doğru | ✅ Widget testleri: 390, 800, 1280, 1440 px · Chrome'da elle deneme bekleniyor |
+| `dotnet build` / `dotnet test` | 0 uyarı, 0 hata (Debug + Release) / 256 test (115 birim + 141 entegrasyon); önceki 153 |
+| `flutter analyze` / `flutter test` | Temiz / 111 test; önceki 88 |
+| `flutter build web --release --dart-define=USE_FAKE_API=false` + `check_release_bundle` | Başarılı / temiz |
+| `has-pending-model-changes` / `list package --vulnerable` | Değişiklik yok / temiz |
+| Kararlar | D-030 para JSON'u, D-031 görseller, D-032 sunucuda fiyat, D-033 sepet ürün özeti, D-034 arama ve sıralama harmanlaması |
+
+### Yapılanlar
+**Backend**
+1. `ICurrentUser`'a `Role` ve `CustomerId` eklendi; değerler token claim'lerinden okunuyor. Rol yalnızca tam adıyla kabul ediliyor, "4" gibi sayısal değer reddediliyor.
+2. Fiyat çözümleme (`PricePriority`, `PriceResolver`) D-032'deki kurala göre yazıldı. Ayrıntılar:
+   - Liste geçerlilik penceresi dikkate alınıyor.
+   - Bir sayfa ürün tek SQL sorgusuyla geliyor (`COALESCE` ve ilişkili alt sorgular); fiyata göre sıralama aynı ifadeyi kullanıyor.
+   - Birim testleri ve seed verisiyle entegrasyon testleri var. N+1 olmadığı sorgu sayılarak test ediliyor.
+3. Uçlar: `GET /products`, `GET /products/{barcode}`, `GET /brands`, `GET /categories`. Ayrıntılar:
+   - `/products` sayfalama, arama, marka, alt kategoriler dahil kategori, sıralama, `customerId` ve `barcodes` parametrelerini alıyor.
+   - Nesne bazlı yetki sorgudan önce uygulanıyor. `ForbiddenException` 403'e çevriliyor.
+   - Para alanları metin olarak dönüyor (D-030).
+4. Türkçe arama ve sıralama (D-034). `ProductNameTurkishCollation` migration'ı geliştirme veritabanına uygulandı; veri korundu.
+5. Görseller anonim statik dosya olarak sunuluyor (D-031); görsel klasörü `.gitignore`'da.
+
+**Flutter**
+6. Veri katmanı:
+   - `ProductRepository` sayfalı hale geldi; müşteriye göre fiyat, barkod listesi, marka ve kategori sorguları eklendi.
+   - `parseMoneyToKurus` tutarı metin üzerinden çeviriyor, `double` kullanmıyor.
+   - EAN-13 yardımcısı (`core/barcode`) eklendi.
+   - Sahte katalog seed ile aynı: 30 ürün ve geçerli barkodlar. Sunucu gibi filtreliyor, arıyor, fiyat çözüyor ve sayfalıyor.
+7. Sunum:
+   - `CatalogController` ile sonsuz kaydırma. Filtre değişince eski yanıt atılıyor; sonraki sayfa yüklenemezse "Tekrar dene" çıkıyor.
+   - Arama 300 ms gecikmeli ve sunucuda.
+   - Kategoriler ve markalar API'den geliyor; alt kategoriler girintili, marka menüsü yeni.
+   - Ürün detayındaki 840 ve 1180 sabitleri `Breakpoints`'e taşındı.
+8. Sepet ürün özetini tutuyor. Müşteri değişince fiyatlar tek istekle yenileniyor; yenileme başarısız olursa sipariş gönderilemiyor (D-033).
+9. İstemci tarafındaki fiyat çözümü (`CustomerPricing`, `getPricing`) ve testi kaldırıldı. Aynı kural backend testlerinde ve `fake_product_repository_test`'te test ediliyor.
+
+### Uçtan uca deneme (gerçek API, LocalDB, https://localhost:7001, 2026-12-17)
+| Deneme | Sonuç |
+|---|---|
+| Açılışta migration | `ProductNameTurkishCollation` uygulandı, `Products.Name` = `Turkish_100_CI_AI`, 30 ürün yerinde |
+| 4 rol girişi / tokensız `/products` | 200 / 401 |
+| Liste, sayfa 2, `pageSize=101` | 30 ürün, ilk "Allık Pembe" / 10 öğe / 400 |
+| Arama | "sampuan" ve "ŞAMPUAN" → 2 sonuç; "ISLAK" → 1; "goz" → 2; "ornek marka c" → 8; "86900000001" → 10; "%" → 0 |
+| Kategori "Cilt Bakımı" | 10 ürün, Güneş Bakımı (alt kategori) dahil |
+| Admin + C001, ürün 1 | `"75.00"` Special, basePrice `"89.90"` |
+| Bayi, `customerId` başka müşteri | `"75.00"` (kendi fiyatı), `basePrice` yok |
+| Temsilci + C001 / C004 / olmayan müşteri | 200 / 403 / 403 |
+| Admin + olmayan müşteri | 404 "Müşteri bulunamadı." |
+| `priceAsc` (C001) | Çözülmüş fiyata göre sıralı |
+| `barcodes` (C001) | Krem 75.00 Special, maskara 107.10 CustomerList |
+| Görsel (Origin: localhost:8080) | 200 image/jpeg, CORS izni, `Cache-Control: public, max-age=86400`; olmayan dosya ve `..%2F` → 404 |
+| Giriş rate limiting | Betik bir dakika içinde ikinci kez çalışınca 429 (5/dk sınırı çalışıyor) |
+| Flutter release web (Chrome, kullanıcı elle denedi) | Katalog, Güneş Bakımı alt kategorisi, marka filtresi, görseller (olmayan görselde yer tutucu), rol bazlı fiyat (admin ₺164,00 · bayi ₺147,60 liste fiyatı) çalışıyor. **Hata bulundu ve düzeltildi:** çıkış/girişten sonra önceki kullanıcının katalog sonucu yeni kullanıcıya gösteriliyordu (bayi, yöneticinin fiyatlarını gördü). Sebep: sorgu aynı kaldığı için sağlayıcılar yeniden istek atmıyordu. Düzeltme `catalogSessionProvider` (aşağıda). Düzeltilmiş derlemeyle yeniden deneme ✅ bayi ilk sayfada 4 fiyat API ile aynı (89,00 genel liste · 147,60 / 53,91 bayi listesi · 59,90 genel liste) |
+
+Örnek görseller (3 adet) yalnızca yerel `storage` klasörüne üretildi; repoda değil.
+
+### §8 güvenlik maddeleri (bu fazla ilgili olanlar)
+- [x] Nesne bazlı yetki sorguda: bayi yalnızca kendi fiyatı, `basePrice` gizli; temsilci yalnızca atanmış müşteriler (403, varlık sızdırılmaz).
+- [x] Fiyat istemciden alınmıyor, sunucuda çözülüyor; sepet tutarı önizleme.
+- [x] Sayfalama üst sınırı 100; `barcodes` en fazla 100; arama en fazla 100 karakter.
+- [x] Ham SQL yok; `LIKE` kalıbında `%`, `_` ve `[` kaçışlanıyor (testli).
+- [x] Statik dosyada yalnızca görsel uzantıları sunuluyor; klasör dışına çıkan yol 404 (testli). Görseller bilerek anonim (D-031).
+- [x] Tüm katalog uçları kimlik istiyor (401 testli).
+
+### Bilinen eksikler / notlar
+- Doğrulama hatalarında alan adı katalog sorgusunda `PageSize` (FluentValidation), kullanıcı listesinde `pageSize` (`Paging.Validate`). İstemci yalnızca ilk mesajı gösterdiği için etkisi yok; Faz 6'da form alanlarıyla eşleştirme gerekince tek biçime getirilecek.
+- Üretimde `Images:PublicBaseUrl` doldurulmalı (proxy arkasında host başlığına güvenilmez, Faz 10).
+- Müşteri değiştirilip katalog yeniden yüklenmeden önceki kısa anda eski listeden ürün eklenirse satır eski fiyatla girer. Faz 5'te sipariş toplamını sunucu hesaplayacağı için siparişe yansımaz.
+- API modunda bayinin seçili müşterisi, `/customers` ucu Faz 4'te gelene kadar boş kalır. Fiyat yine doğrudur, çünkü sunucu bayide token'daki müşteriyi kullanır.
+- Katalog sağlayıcıları (liste, marka, kategori, ürün detayı) oturumdaki kullanıcının kimliğini (`catalogSessionProvider`) izler. Kullanıcı değişince sorgu aynı olsa da yeniden istek gider; token yenilenmesi istek göndermez (testli). Sebep: Chrome denemesinde bayinin, önceki oturumdaki yöneticinin fiyatlarını görmesi.
+- Görseller `Cache-Control: max-age=86400` ile sunuluyor; aynı barkodla görsel değişince tarayıcı eskisini bir güne kadar gösterir (Chrome denemesinde görüldü). Faz 6'da görsel yüklemeyle birlikte `imageUrl`'e sürüm eklenecek (`?v=<güncellenme zamanı>`).
+- "C001 ile eşleşen müşteri yok": `/customers` ucu Faz 4'te geliyor, şimdilik beklenen davranış.
+- "Önerilen" sıralaması ve kategori yanındaki ürün sayıları kaldırıldı (sunucuda karşılığı yok).
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
@@ -242,31 +321,10 @@ Notlar:
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
 
 ## Sıradaki adım
-1. **Faz 3 planı** (onaylandı 2026-12-16; kullanıcı kararı: fiyat Faz 3'te sunucuda çözülür):
-   1. **Backend okuma altyapısı:** `ICurrentUser`'a `Role` ve `CustomerId` (token claim'lerinden). `CatalogQueryService` (düz servis kalıbı). `PriceResolver`: müşteriye özel fiyat → müşterinin fiyat listesi (`ValidFrom`/`ValidTo`) → varsayılan liste → `BasePrice`; tek sorgu, N+1 yok; birim testli.
-   2. **Uçlar** (hepsi kimlikli):
-      - `GET /products`: `page`, `pageSize` (en fazla 100), `search`, `brandId`, `categoryId` (alt kategoriler dahil), `sort`, `customerId`.
-      - `customerId`: temsilci yalnızca kendi müşterisini verebilir, aksi 403. Bayide yok sayılır, her zaman kendi müşterisi kullanılır.
-      - `GET /products/{barcode}`, `GET /brands`, `GET /categories`.
-      - Arama: Türkçe harmanlama (`Turkish_100_CI_AI`) ve barkod önek araması.
-      - Bayiye `basePrice` gönderilmez.
-      - Görseller statik klasörden, mutlak `imageUrl` ile. Thumbnail Faz 6'da SkiaSharp (MIT) ile; ImageSharp lisansı uygun değil.
-      - Entegrasyon testleri: 200/401/400/404, nesne bazlı yetki, Türkçe arama, fiyat sıralaması.
-   3. **Flutter veri katmanı:**
-      - Sayfalı `ProductRepository`.
-      - DTO'da para string veya sayı olarak gelebilir, kuruşa çevrilirken `double` kullanılmaz.
-      - Brand/category id + ad.
-      - Fake repository geçerli EAN-13 barkod kullanır, filtre ve sayfalamayı kendi yapar.
-   4. **Flutter sunum:**
-      - Sonsuz kaydırma.
-      - 300 ms gecikmeli sunucu araması.
-      - Kategori ve marka listeleri API'den.
-      - Müşteri değişince liste yenilenir.
-      - Sepet satırı ürün özetini kendisi tutar (sayfalamayla uyum).
-      - Katalogda fiyat sunucudan gelir.
-      - Ürün detayındaki 840 değeri `Breakpoints` sabitine bağlanır.
-   5. **Bitti tanımı:**
-      - Chrome'da gerçek API ile katalog açılıyor; arama, filtre ve sayfalama çalışıyor.
-      - Telefon, tablet ve web yerleşimi doğru.
-      - Bölüm 7 komutları temiz.
-      - Yeni kararlar: D-030 para JSON biçimi, D-031 görsel sunumu, D-032 sunucuda fiyat çözümü.
+1. Faz 3 bitti tanımının son maddesi: Chrome'da gerçek API ile elle deneme (giriş → katalog → arama, kategori, marka → sonsuz kaydırma → müşteri seçimi ve fiyat → ürün detayı → 390/800/1440 px). Sonucu yukarıdaki tabloya yaz.
+2. **Faz 4 — Müşteriler ve fiyatlandırma:**
+   - `GET /customers`: rol bazlı. Bayi yalnızca kendini, temsilci yalnızca atanmış müşterileri görür.
+   - Müşteri CRUD (Admin, Personel görüntüler).
+   - Fiyat listeleri ve müşteriye özel fiyat yönetimi.
+   - Fiyat önceliği testleri Faz 3'te kuruldu (`PricePriorityTests`, `PriceResolverTests`); Faz 4'te yönetim uçlarıyla genişletilecek.
+   - Açık soru: iskonto satır bazında mı, sipariş bazında mı?
