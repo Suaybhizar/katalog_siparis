@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
+import 'package:katalog_siparis/features/catalog/domain/catalog_filters.dart';
 import 'package:katalog_siparis/features/catalog/domain/product.dart';
+import 'package:katalog_siparis/features/catalog/domain/product_query.dart';
 import 'package:katalog_siparis/features/catalog/domain/product_repository.dart';
 
 /// Testlere ozel, kucuk ve sabit bir urun listesi.
@@ -12,22 +14,40 @@ class _TestProductRepository implements ProductRepository {
   final List<Product> products;
 
   @override
-  Future<List<Product>> getProducts() async => products;
+  Future<ProductPage> getProducts(ProductQuery query) async => ProductPage(
+        items: products,
+        page: 1,
+        pageSize: query.pageSize,
+        totalCount: products.length,
+      );
 
   @override
-  Future<Product?> getByBarcode(String barcode) async {
+  Future<Product?> getByBarcode(String barcode, {String? customerId}) async {
     for (final product in products) {
       if (product.barcode == barcode) return product;
     }
     return null;
   }
+
+  @override
+  Future<List<Product>> getByBarcodes(Iterable<String> barcodes,
+          {String? customerId}) async =>
+      products.where((p) => barcodes.contains(p.barcode)).toList();
+
+  @override
+  Future<List<Brand>> getBrands() async => const [];
+
+  @override
+  Future<List<Category>> getCategories() async => const [];
 }
 
 const _products = [
   Product(
     barcode: '8690000000011',
     name: 'Nemlendirici Yüz Kremi 50 ml',
+    brandId: 1,
     brand: 'Marka A',
+    categoryId: 1,
     category: 'Cilt Bakımı',
     priceKurus: 8990,
     vatRate: 20,
@@ -35,7 +55,9 @@ const _products = [
   Product(
     barcode: '8690000000042',
     name: 'Şampuan Onarıcı 400 ml',
+    brandId: 3,
     brand: 'Marka C',
+    categoryId: 2,
     category: 'Saç Bakımı',
     priceKurus: 5490,
     vatRate: 20,
@@ -43,7 +65,9 @@ const _products = [
   Product(
     barcode: '8690000000059',
     name: 'Saç Kremi 350 ml',
+    brandId: 3,
     brand: 'Marka C',
+    categoryId: 2,
     category: 'Saç Bakımı',
     priceKurus: 4990,
     vatRate: 20,
@@ -51,7 +75,9 @@ const _products = [
   Product(
     barcode: '8690000000066',
     name: 'Maskara Hacim Veren',
+    brandId: 4,
     brand: 'Işıltı Kozmetik',
+    categoryId: 3,
     category: 'Makyaj',
     priceKurus: 11900,
     vatRate: 20,

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/app.dart';
-import 'package:katalog_siparis/features/catalog/application/catalog_view_providers.dart';
+import 'package:katalog_siparis/core/text/turkish_text.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/category_filter.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/product_card.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
@@ -37,7 +37,8 @@ void main() {
     // Kenar cubugundan kategori secimi listeyi daraltir.
     await tester.tap(find.text('Makyaj').first);
     await tester.pumpAndSettle();
-    expect(find.byType(ProductCard), findsNWidgets(2));
+    expect(find.byType(ProductCard),
+        findsNWidgets(7)); // ornek katalogda 7 makyaj urunu
   });
 
   testWidgets('Fiyata gore azalan siralama', (tester) async {
@@ -50,7 +51,8 @@ void main() {
 
     final first =
         tester.widgetList<ProductCard>(find.byType(ProductCard)).first;
-    expect(first.product.name, 'Güneş Kremi SPF 50 100 ml');
+    expect(
+        first.product.name, 'Güneş Spreyi SPF 30 200 ml'); // 189,90 en pahali
   });
 
   test('Turkce alfabe sirasi', () {

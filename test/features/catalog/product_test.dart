@@ -4,7 +4,9 @@ import 'package:katalog_siparis/features/catalog/domain/product.dart';
 Product _product({required int priceKurus, int vatRate = 20}) => Product(
       barcode: '1',
       name: 'Test',
+      brandId: 1,
       brand: 'Marka',
+      categoryId: 1,
       category: 'Kategori',
       priceKurus: priceKurus,
       vatRate: vatRate,

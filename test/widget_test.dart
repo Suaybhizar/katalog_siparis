@@ -14,8 +14,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TOPTAN KATALOG'), findsOneWidget);
-    expect(find.text('Nemlendirici Yüz Kremi 50 ml'), findsOneWidget);
-    expect(find.text('₺89,90 + KDV'), findsOneWidget);
+    // Varsayilan sira ada gore (Turkce): ilk urun "Allık Pembe".
+    expect(find.text('Allık Pembe'), findsOneWidget);
+    expect(find.text('₺89,00 + KDV'), findsOneWidget);
   });
 
   testWidgets('Arama Turkce harflere duyarsizdir', (tester) async {
@@ -36,11 +37,13 @@ void main() {
         overrides: signedInAs(UserRole.salesRep), child: const App()));
     await tester.pumpAndSettle();
 
+    await tester.enterText(find.byType(TextField), 'nemlendirici');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Nemlendirici Yüz Kremi 50 ml'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ürün bilgileri'), findsOneWidget);
-    expect(find.text('8690000000011'), findsOneWidget);
+    expect(find.text('8690000000012'), findsOneWidget);
     expect(find.text('KDV dahil (%20)'), findsOneWidget);
     expect(find.text('₺107,88'), findsOneWidget);
     // Koli fiyati: 24 x 89,90

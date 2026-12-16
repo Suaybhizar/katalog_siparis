@@ -51,29 +51,3 @@ final categoryCountsProvider = Provider<Map<String, int>>((ref) {
   }
   return counts;
 });
-
-const _turkishAlphabet = 'aâbcçdefgğhıiîjklmnoöprsştuüûvwxyz';
-
-/// Turkce alfabe sirasiyla karsilastirma ("Şampuan", "Saç"tan sonra gelir).
-///
-/// String.compareTo Unicode kod sirasina bakar ve "Ş"yi "Z"den sonraya
-/// koyar; bu yuzden basit bir harf sirasi tablosu kullaniliyor.
-int compareTurkish(String a, String b) {
-  final x = _foldTurkish(a);
-  final y = _foldTurkish(b);
-  final length = x.length < y.length ? x.length : y.length;
-  for (var i = 0; i < length; i++) {
-    final cx = _rank(x[i]);
-    final cy = _rank(y[i]);
-    if (cx != cy) return cx.compareTo(cy);
-  }
-  return x.length.compareTo(y.length);
-}
-
-String _foldTurkish(String s) => turkishToLowerCase(s);
-
-int _rank(String ch) {
-  final index = _turkishAlphabet.indexOf(ch);
-  // Harf olmayanlar (rakam, bosluk) harflerden once gelir.
-  return index >= 0 ? 1000 + index : ch.codeUnitAt(0);
-}

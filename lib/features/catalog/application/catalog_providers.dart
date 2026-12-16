@@ -6,6 +6,7 @@ import '../../../core/text/turkish_text.dart';
 import '../data/api_product_repository.dart';
 import '../data/fake_product_repository.dart';
 import '../domain/product.dart';
+import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
 
 /// Sahte/gercek secimi tek yerde yapilir; ekranlar bundan habersizdir.
@@ -15,8 +16,14 @@ final productRepositoryProvider = Provider<ProductRepository>((ref) {
   return ApiProductRepository(ref.watch(dioProvider));
 });
 
-final productsProvider = FutureProvider<List<Product>>((ref) {
-  return ref.watch(productRepositoryProvider).getProducts();
+/// GECICI (Adim 3 → Adim 4): ekranlar henuz sayfali degil; ilk 100 urun
+/// alinir, filtre ve arama istemcide kalir. Adim 4'te sayfali
+/// CatalogController ve sunucu aramasiyla degisecek.
+final productsProvider = FutureProvider<List<Product>>((ref) async {
+  final page = await ref
+      .watch(productRepositoryProvider)
+      .getProducts(const ProductQuery(pageSize: ProductQuery.maxPageSize));
+  return page.items;
 });
 
 /// Detay ekrani icin tek urun. Ekran kapaninca bellekten atilir.

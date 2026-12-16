@@ -1,8 +1,10 @@
+import '../../catalog/data/fake_catalog_data.dart';
 import '../domain/customer.dart';
 import '../domain/customer_pricing.dart';
 import '../domain/customer_repository.dart';
 
-/// API hazir olana kadar ornek musterilerle calisir. Fiyatlar kurus cinsinden.
+/// API hazir olana kadar ornek musterilerle calisir. Fiyatlar ornek katalogla
+/// ortak (FakeCatalogData); getPricing Adim 4'te kalkacak (fiyat sunucuda, D-032).
 class FakeCustomerRepository implements CustomerRepository {
   static const _customers = [
     Customer(
@@ -28,28 +30,13 @@ class FakeCustomerRepository implements CustomerRepository {
     Customer(id: 'C004', name: 'Çiçek Market', city: 'Bursa'),
   ];
 
-  static const _dealerList = {
-    '8690000000011': 8290, // Nemlendirici Yuz Kremi
-    '8690000000035': 13900, // Gunes Kremi
-    '8690000000042': 4990, // Sampuan
-    '8690000000059': 4590, // Sac Kremi
-  };
-
-  static const _pricing = {
-    'C001': CustomerPricing(
-      priceListPrices: _dealerList,
-      specialPrices: {'8690000000066': 10500}, // Maskara
-    ),
-    'C002': CustomerPricing(
-      specialPrices: {'8690000000073': 8900, '8690000000066': 11000},
-    ),
-    'C003': CustomerPricing(priceListPrices: _dealerList),
-  };
-
   @override
   Future<List<Customer>> getCustomers() async => _customers;
 
   @override
   Future<CustomerPricing> getPricing(String customerId) async =>
-      _pricing[customerId] ?? CustomerPricing.general;
+      CustomerPricing(
+        specialPrices: FakeCatalogData.specialPricesOf(customerId),
+        priceListPrices: FakeCatalogData.listPricesOf(customerId),
+      );
 }

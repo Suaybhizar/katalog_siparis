@@ -148,8 +148,9 @@ void main() {
     expect(find.text('Siparişler'), findsOneWidget);
     expect(find.text('Müşteri seç'), findsNothing);
     expect(find.byIcon(Icons.add_shopping_cart_rounded), findsNothing);
-    // Bayinin musterisi (C001, Bayi listesi) otomatik secilir.
-    expect(find.text('₺82,90 + KDV', findRichText: true), findsOneWidget);
+    // Bayinin musterisi (C001, Bayi listesi) otomatik secilir:
+    // "Çocuk Güneş Kremi" genel 164,00, bayi listesinde 147,60.
+    expect(find.text('₺147,60 + KDV', findRichText: true), findsOneWidget);
 
     _router(tester).go('/cart');
     await tester.pumpAndSettle();

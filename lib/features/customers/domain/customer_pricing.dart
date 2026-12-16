@@ -1,12 +1,6 @@
-/// Bir fiyatin nereden geldigi. Arayuzde "Ozel fiyat" etiketi icin kullanilir.
-enum PriceSource {
-  special('Özel fiyat'),
-  priceList('Liste fiyatı'),
-  general('Genel fiyat');
+import '../../catalog/domain/price_source.dart';
 
-  const PriceSource(this.label);
-  final String label;
-}
+export '../../catalog/domain/price_source.dart';
 
 class ResolvedPrice {
   const ResolvedPrice({required this.unitPriceKurus, required this.source});
