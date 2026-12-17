@@ -2,10 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/text/turkish_text.dart';
+import '../../auth/application/auth_controller.dart';
 import '../data/api_customer_repository.dart';
 import '../data/fake_customer_repository.dart';
 import '../domain/customer.dart';
+import '../domain/customer_query.dart';
 import '../domain/customer_repository.dart';
 
 final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
@@ -13,27 +14,135 @@ final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
   return ApiCustomerRepository(ref.watch(dioProvider));
 });
 
-final customersProvider = FutureProvider<List<Customer>>((ref) {
-  return ref.watch(customerRepositoryProvider).getCustomers();
-});
+/// Musteri listesinin nerede kullanildigi. Secim ekrani yalnizca aktif
+/// musterileri, yonetim ekrani hepsini gosterir; aramalari birbirinden
+/// bagimsizdir.
+enum CustomerListScope {
+  selection(activeOnly: true),
+  management(activeOnly: false);
 
-final customerSearchQueryProvider = StateProvider<String>((ref) => '');
+  const CustomerListScope({required this.activeOnly});
 
-final filteredCustomersProvider = Provider<AsyncValue<List<Customer>>>((ref) {
-  final customers = ref.watch(customersProvider);
-  final query = normalizeForSearch(ref.watch(customerSearchQueryProvider));
-  return customers.whenData(
-    (list) => query.isEmpty
-        ? list
-        : list
-            .where((c) =>
-                normalizeForSearch(c.name).contains(query) ||
-                normalizeForSearch(c.city).contains(query) ||
-                (c.taxNumber?.contains(query) ?? false))
-            .toList(),
-  );
-});
+  final bool activeOnly;
+}
+
+/// Aranan metin. Arama alani yazmayi 300 ms bekleyip buraya yazar.
+final customerSearchQueryProvider =
+    StateProvider.family<String, CustomerListScope>((ref, scope) => '');
+
+/// Yuklenmis sayfalar.
+class CustomerListState {
+  const CustomerListState({
+    required this.items,
+    required this.page,
+    required this.totalCount,
+    required this.hasMore,
+    this.loadingMore = false,
+    this.loadMoreError,
+  });
+
+  factory CustomerListState.first(CustomerPage page) => CustomerListState(
+        items: page.items,
+        page: page.page,
+        totalCount: page.totalCount,
+        hasMore: page.hasMore,
+      );
+
+  final List<Customer> items;
+  final int page;
+  final int totalCount;
+  final bool hasMore;
+  final bool loadingMore;
+
+  /// Sonraki sayfa yuklenemediyse; liste yerinde kalir, altta "Tekrar dene".
+  final Object? loadMoreError;
+
+  CustomerListState copyWith({bool? loadingMore, Object? loadMoreError}) =>
+      CustomerListState(
+        items: items,
+        page: page,
+        totalCount: totalCount,
+        hasMore: hasMore,
+        loadingMore: loadingMore ?? this.loadingMore,
+        loadMoreError: loadMoreError,
+      );
+
+  /// Sonraki sayfayi ekler. Arada veri degistiyse tekrar eden musteri atlanir.
+  CustomerListState append(CustomerPage next) {
+    final seen = {for (final c in items) c.id};
+    return CustomerListState(
+      items: [...items, ...next.items.where((c) => seen.add(c.id))],
+      page: next.page,
+      totalCount: next.totalCount,
+      hasMore: next.hasMore,
+    );
+  }
+}
+
+/// Sayfali musteri listesi (sonsuz kaydirma). Arama veya oturum degisince
+/// ilk sayfa yeniden yuklenir; eski isteklerin yaniti atilir.
+class CustomerListController
+    extends FamilyAsyncNotifier<CustomerListState, CustomerListScope> {
+  int _generation = 0;
+
+  CustomerQuery _query({int page = 1}) => CustomerQuery(
+        search: ref.read(customerSearchQueryProvider(arg)).trim(),
+        activeOnly: arg.activeOnly,
+        page: page,
+      );
+
+  @override
+  Future<CustomerListState> build(CustomerListScope arg) async {
+    _generation++;
+    // Gorunen musteriler kullaniciya gore degisir (D-036).
+    ref.watch(currentUserProvider.select((u) => u?.id));
+    ref.watch(customerSearchQueryProvider(arg));
+    final page =
+        await ref.watch(customerRepositoryProvider).getCustomers(_query());
+    return CustomerListState.first(page);
+  }
+
+  Future<void> loadMore() async {
+    final current = state.valueOrNull;
+    if (current == null ||
+        state.isLoading ||
+        !current.hasMore ||
+        current.loadingMore) {
+      return;
+    }
+
+    final generation = _generation;
+    state = AsyncData(current.copyWith(loadingMore: true));
+    try {
+      final next = await ref
+          .read(customerRepositoryProvider)
+          .getCustomers(_query(page: current.page + 1));
+      if (generation != _generation) return;
+      state = AsyncData(current.append(next));
+    } catch (error) {
+      if (generation != _generation) return;
+      state = AsyncData(current.copyWith(loadMoreError: error));
+    }
+  }
+}
+
+final customerListProvider = AsyncNotifierProvider.family<
+    CustomerListController,
+    CustomerListState,
+    CustomerListScope>(CustomerListController.new);
 
 /// Siparisin verilecegi musteri. Katalog ve sepet fiyatlari buna gore
 /// sunucuda cozulur; secilmezse genel fiyat.
 final selectedCustomerProvider = StateProvider<Customer?>((ref) => null);
+
+/// Bayinin kendi musteri kaydi. Sunucu bayiye yalnizca kendini dondurur;
+/// yine de kimlikle eslestirilir. Bulunamazsa null.
+Future<Customer?> findOwnCustomer(
+  CustomerRepository repository,
+  String customerId,
+) async {
+  final page = await repository.getCustomers(
+    const CustomerQuery(pageSize: CustomerQuery.maxPageSize),
+  );
+  return page.items.where((c) => c.id == customerId).firstOrNull;
+}

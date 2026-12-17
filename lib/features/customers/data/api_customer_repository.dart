@@ -1,29 +1,28 @@
 import 'package:dio/dio.dart';
 
-import '../domain/customer.dart';
+import '../domain/customer_query.dart';
 import '../domain/customer_repository.dart';
+import 'customer_dto.dart';
 
-/// API hazir oldugunda customerRepositoryProvider bu sinifa cevrilecek.
-/// JSON donusumu data katmaninda kalir; domain modelleri API bicimini bilmez.
+/// ASP.NET Core API ile calisir (USE_FAKE_API=false).
+///   GET /customers?page&pageSize&q&isActive
 class ApiCustomerRepository implements CustomerRepository {
   ApiCustomerRepository(this._dio);
 
   final Dio _dio;
 
   @override
-  Future<List<Customer>> getCustomers() async {
-    final response = await _dio.get<List<dynamic>>('/customers');
-    return (response.data ?? [])
-        .cast<Map<String, dynamic>>()
-        .map(_customerFromJson)
-        .toList();
+  Future<CustomerPage> getCustomers(CustomerQuery query) async {
+    final search = query.search.trim();
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/customers',
+      queryParameters: {
+        'page': query.page,
+        'pageSize': query.pageSize,
+        if (search.isNotEmpty) 'q': search,
+        if (query.activeOnly) 'isActive': true,
+      },
+    );
+    return customerPageFromJson(response.data ?? const {});
   }
-
-  static Customer _customerFromJson(Map<String, dynamic> json) => Customer(
-        id: json['id'].toString(),
-        name: json['name'] as String,
-        city: json['city'] as String? ?? '',
-        taxNumber: json['taxNumber'] as String?,
-        priceListName: json['priceListName'] as String?,
-      );
 }

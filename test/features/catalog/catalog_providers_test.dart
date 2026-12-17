@@ -158,8 +158,8 @@ void main() {
       container.read(searchQueryProvider.notifier).state = 'nemlendirici';
       expect((await loaded()).items.single.priceKurus, 8990);
 
-      container.read(selectedCustomerProvider.notifier).state =
-          const Customer(id: 'C001', name: 'Test', city: 'İstanbul');
+      container.read(selectedCustomerProvider.notifier).state = const Customer(
+          id: 'C001', code: 'C001', name: 'Test', city: 'İstanbul');
       final product = (await loaded()).items.single;
 
       expect(repo.queries.last.customerId, 'C001');
@@ -221,8 +221,8 @@ void main() {
 
   test('urun detayi secili musterinin fiyatiyla gelir', () async {
     final barcode = FakeCatalogData.barcodeOf(1);
-    container.read(selectedCustomerProvider.notifier).state =
-        const Customer(id: 'C001', name: 'Test', city: 'İstanbul');
+    container.read(selectedCustomerProvider.notifier).state = const Customer(
+        id: 'C001', code: 'C001', name: 'Test', city: 'İstanbul');
 
     final product =
         await container.read(productByBarcodeProvider(barcode).future);

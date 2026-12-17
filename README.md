@@ -18,6 +18,8 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] İstemci: sonsuz kaydırma, 300 ms gecikmeli sunucu araması, API'den kategori ve marka, sepet ürün özetini tutar
 - [ ] **Faz 4 — Müşteriler ve fiyatlandırma**
   - [x] Fiyat önceliği sunucuda (özel → müşteri listesi → varsayılan liste → temel fiyat); istemcide müşteri seçimi
+  - [x] API: müşteri CRUD (rol bazlı görünürlük, KVKK denetimi), fiyat listeleri ve kalemleri, müşteriye özel fiyat, satır iskontosu alanları; fiyat önceliği uçtan uca testli
+  - [x] İstemci: müşteri seçimi API'den (sayfalı, Türkçe sunucu araması)
 - [ ] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
   - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme

@@ -43,11 +43,10 @@ class _AppState extends ConsumerState<App> {
     final customerId = user?.role.isDealer == true ? user!.customerId : null;
     if (customerId == null) return;
     try {
-      final customers =
-          await ref.read(customerRepositoryProvider).getCustomers();
+      final own = await findOwnCustomer(
+          ref.read(customerRepositoryProvider), customerId);
       if (!mounted || ref.read(currentUserProvider)?.id != user!.id) return;
-      ref.read(selectedCustomerProvider.notifier).state =
-          customers.where((c) => c.id == customerId).firstOrNull;
+      ref.read(selectedCustomerProvider.notifier).state = own;
     } on Object {
       // Musteri listesi alinamazsa katalog genel fiyatla acilir.
     }

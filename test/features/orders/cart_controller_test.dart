@@ -51,8 +51,9 @@ void main() {
       (await repo.getByBarcode(barcode,
           customerId: container.read(pricingCustomerIdProvider)))!;
   Future<void> selectFirstCustomer() async {
-    final customers = await FakeCustomerRepository().getCustomers();
-    container.read(selectedCustomerProvider.notifier).state = customers.first;
+    // C001: ornek katalogda ozel ve bayi listesi fiyati olan musteri.
+    container.read(selectedCustomerProvider.notifier).state =
+        FakeCustomerRepository.sampleCustomers.first.customer;
     await cart().pricesSettled;
   }
 

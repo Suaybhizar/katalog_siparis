@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 4 (başlanmadı)
+**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 4 (sürüyor, plan: [faz-4-plan.md](faz-4-plan.md))
 
 ## Faz durumu
 
@@ -13,7 +13,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
-| 4 | Müşteriler ve fiyatlandırma | 🟡 Fiyat önceliği sunucuda (Faz 3, D-032); müşteri CRUD ve fiyat listesi yönetimi yok |
+| 4 | Müşteriler ve fiyatlandırma | 🟡 Backend tamam (görev 1–7); Flutter müşteri seçimi API'den (görev 8); yönetim ekranları sırada |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet (ürün özeti, sunucu fiyatı) hazır; sipariş gönderme sahte veriyle |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
 | 7 | Barkod okuma | — |
