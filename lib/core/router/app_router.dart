@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
+import '../../features/pricing/presentation/price_list_form_screen.dart';
+import '../../features/pricing/presentation/price_list_items_screen.dart';
+import '../../features/pricing/presentation/price_list_list_screen.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -31,6 +34,9 @@ import 'auth_redirect.dart';
 ///   /orders                Siparisler         (sekme 3)
 ///   /orders/:id            Siparis detayi
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
+///   /admin                 Yonetim (sekme 4, yalnizca admin)
+///   /admin/customers[/new|/:id]           Musteri yonetimi
+///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
 ///   /splash                Acilista oturum okunurken
 ///
@@ -171,6 +177,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       ),
                     ],
                   ),
+                  GoRoute(
+                    path: 'price-lists',
+                    builder: (context, state) => const PriceListListScreen(),
+                    routes: [
+                      // 'new', ':id'den once tanimlanmali.
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) =>
+                            const PriceListFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':id',
+                        // Sayi olmayan kimlik: liste bulunamadi ekrani.
+                        builder: (context, state) => PriceListItemsScreen(
+                          priceListId: _intParam(state, 'id'),
+                        ),
+                        routes: [
+                          GoRoute(
+                            path: 'edit',
+                            builder: (context, state) => PriceListFormScreen(
+                              priceListId: _intParam(state, 'id'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ],
@@ -186,3 +219,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// Yol parametresini sayiya cevirir; gecersizse 0 (sunucu 404 doner).
+int _intParam(GoRouterState state, String name) =>
+    int.tryParse(state.pathParameters[name] ?? '') ?? 0;

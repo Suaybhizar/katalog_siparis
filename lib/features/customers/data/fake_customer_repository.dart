@@ -1,5 +1,4 @@
-import 'package:dio/dio.dart';
-
+import '../../../core/network/fake_problem.dart';
 import '../../../core/text/turkish_text.dart';
 import '../domain/customer.dart';
 import '../domain/customer_detail.dart';
@@ -90,14 +89,14 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<CustomerDetail> getCustomer(String id) async =>
-      _detail(_find(id) ?? (throw _problem(404, 'Müşteri bulunamadı.')));
+      _detail(_find(id) ?? (throw _fail(404, 'Müşteri bulunamadı.')));
 
   @override
   Future<CustomerDetail> createCustomer(CustomerDraft draft) async {
     _validate(draft, checkCode: true);
     final code = draft.code.trim();
     if (_customers.any((c) => c.customer.code == code)) {
-      throw _problem(409, 'Bu müşteri koduyla kayıtlı bir müşteri zaten var.');
+      throw _fail(409, 'Bu müşteri koduyla kayıtlı bir müşteri zaten var.');
     }
     final created = _fromDraft('N${_nextId++}', code, draft, version: 1);
     _customers.add(created);
@@ -111,11 +110,11 @@ class FakeCustomerRepository implements CustomerRepository {
     required String rowVersion,
   }) async {
     final index = _customers.indexWhere((c) => c.customer.id == id);
-    if (index < 0) throw _problem(404, 'Müşteri bulunamadı.');
+    if (index < 0) throw _fail(404, 'Müşteri bulunamadı.');
     _validate(draft, checkCode: false);
     final current = _customers[index];
     if ('${current.version}' != rowVersion) {
-      throw _problem(
+      throw _fail(
           409,
           'Kayıt siz düzenlerken başka biri tarafından '
           'değiştirildi. Sayfayı yenileyip tekrar deneyin.');
@@ -129,9 +128,9 @@ class FakeCustomerRepository implements CustomerRepository {
 
   @override
   Future<void> deleteCustomer(String id) async {
-    final current = _find(id) ?? (throw _problem(404, 'Müşteri bulunamadı.'));
+    final current = _find(id) ?? (throw _fail(404, 'Müşteri bulunamadı.'));
     if (current.hasActiveDealerUser) {
-      throw _problem(
+      throw _fail(
           409,
           'Bu müşteriye bağlı aktif bayi kullanıcısı var; '
           'önce kullanıcıyı pasif yapın.');
@@ -159,7 +158,7 @@ class FakeCustomerRepository implements CustomerRepository {
         'PriceListId': 'Seçilen fiyat listesi bulunamadı.',
     }..removeWhere((_, v) => v == null);
     if (errors.isNotEmpty) {
-      throw _problem(400, 'Girilen bilgiler geçersiz.', errors: {
+      throw _fail(400, 'Girilen bilgiler geçersiz.', errors: {
         for (final e in errors.entries) e.key: [e.value],
       });
     }
@@ -214,26 +213,9 @@ class FakeCustomerRepository implements CustomerRepository {
         rowVersion: '${c.version}',
       );
 
-  static DioException _problem(
-    int status,
-    String title, {
-    Map<String, List<String?>>? errors,
-  }) {
-    final request = RequestOptions(path: '/customers');
-    return DioException(
-      requestOptions: request,
-      type: DioExceptionType.badResponse,
-      response: Response(
-        requestOptions: request,
-        statusCode: status,
-        data: {
-          'status': status,
-          'title': title,
-          if (errors != null) 'errors': errors,
-        },
-      ),
-    );
-  }
+  static Exception _fail(int status, String title,
+          {Map<String, List<String?>>? errors}) =>
+      fakeProblem(status, title, path: '/customers', errors: errors);
 }
 
 /// Sahte veride musteri ve yalnizca ayrintida/aramada kullanilan bilgiler

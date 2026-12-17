@@ -36,6 +36,7 @@ const adminSections = [
     description: 'Liste ekle, varsayılan listeyi ve geçerlilik tarihlerini '
         'belirle, ürün fiyatlarını gir.',
     icon: Icons.sell_outlined,
+    path: '/admin/price-lists',
   ),
 ];
 

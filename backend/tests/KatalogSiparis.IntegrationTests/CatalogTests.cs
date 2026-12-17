@@ -65,6 +65,24 @@ public sealed class CatalogTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Product_carries_its_id_matching_the_database()
+    {
+        // Yönetim ekranı katalogdan bulduğu ürünün fiyatını /price-lists/{id}/items/{productId} ile yazar.
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var barcode = SeedData.Products[0].Barcode;
+
+        var detail = await admin.GetFromJsonAsync<JsonElement>($"{Products}/{barcode}");
+        var listed = (await admin.GetFromJsonAsync<JsonElement>($"{Products}?barcodes={barcode}"))
+            .GetProperty("items").EnumerateArray().Single();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var expected = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Products
+            .Where(p => p.Barcode == barcode).Select(p => p.Id).SingleAsync();
+        detail.GetProperty("id").GetInt32().Should().Be(expected);
+        listed.GetProperty("id").GetInt32().Should().Be(expected);
+    }
+
+    [Fact]
     public async Task Unknown_barcode_is_404()
     {
         using var client = await factory.CreateClientAsAsync(UserRole.Admin);

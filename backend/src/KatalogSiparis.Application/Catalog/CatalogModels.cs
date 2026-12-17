@@ -42,7 +42,9 @@ public static class ProductSorts
 public sealed record NamedRef(int Id, string Name);
 
 /// <summary>Katalog ürünü. Fiyatlar KDV hariç; tutarlar metin ("89.90", D-030).</summary>
+/// <remarks>Id: yönetim uçları (liste fiyatı, özel fiyat) ürünü kimliğiyle alır.</remarks>
 public sealed record ProductDto(
+    int Id,
     string Barcode,
     string Name,
     NamedRef Brand,

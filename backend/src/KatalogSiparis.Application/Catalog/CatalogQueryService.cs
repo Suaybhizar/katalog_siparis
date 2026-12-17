@@ -176,6 +176,7 @@ public sealed class CatalogQueryService(
         var price = x.Resolve();
         var p = x.Product;
         return new ProductDto(
+            p.Id,
             p.Barcode,
             p.Name,
             new NamedRef(p.BrandId, x.BrandName),
