@@ -1,0 +1,156 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../auth/presentation/widgets/user_menu_button.dart';
+
+/// Yonetim bolumu. Yalnizca admin gorur (sekme ve /admin korumasi);
+/// bu yalnizca gorunum icindir, asil yetki sunucudadir (403).
+class AdminSection {
+  const AdminSection({
+    required this.title,
+    required this.description,
+    required this.icon,
+    this.path,
+  });
+
+  final String title;
+  final String description;
+  final IconData icon;
+
+  /// Ekran henuz yoksa null: kart "Yakında" olarak pasif gorunur.
+  final String? path;
+}
+
+const adminSections = [
+  AdminSection(
+    title: 'Müşteriler',
+    description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
+        'müşteriye özel fiyatlar.',
+    icon: Icons.storefront_outlined,
+  ),
+  AdminSection(
+    title: 'Fiyat listeleri',
+    description: 'Liste ekle, varsayılan listeyi ve geçerlilik tarihlerini '
+        'belirle, ürün fiyatlarını gir.',
+    icon: Icons.sell_outlined,
+  ),
+];
+
+class AdminHomeScreen extends StatelessWidget {
+  const AdminHomeScreen({super.key, this.sections = adminSections});
+
+  final List<AdminSection> sections;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Yönetim'),
+        actions: const [UserMenuButton()],
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // Telefon tek, tablet ve genis ekran iki sutun. Kart yuksekligi
+          // icerige gore uzar (buyuk yazi tipinde tasma olmaz).
+          const maxWidth = 960.0;
+          const padding = AppSpace.lg;
+          const gap = AppSpace.md;
+          final columns = constraints.maxWidth >= Breakpoints.medium ? 2 : 1;
+          final inner = (constraints.maxWidth < maxWidth
+                  ? constraints.maxWidth
+                  : maxWidth) -
+              2 * padding;
+          final cardWidth = (inner - gap * (columns - 1)) / columns;
+          return SingleChildScrollView(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxWidth),
+                child: Padding(
+                  padding: const EdgeInsets.all(padding),
+                  child: Wrap(
+                    spacing: gap,
+                    runSpacing: gap,
+                    children: [
+                      for (final s in sections)
+                        SizedBox(
+                          width: cardWidth,
+                          child: _SectionCard(section: s),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.section});
+
+  final AdminSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final path = section.path;
+    final enabled = path != null;
+    return Card(
+      elevation: 0,
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: const BorderSide(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? () => context.go(path) : null,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor:
+                    enabled ? AppColors.plumSoft : AppColors.sunken,
+                foregroundColor: enabled ? AppColors.plum : AppColors.inkFaint,
+                child: Icon(section.icon),
+              ),
+              const SizedBox(width: AppSpace.lg),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      enabled ? section.title : '${section.title} · Yakında',
+                      style: textTheme.titleMedium?.copyWith(
+                        color: enabled ? AppColors.ink : AppColors.inkMuted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      section.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+              if (enabled)
+                const Icon(Icons.chevron_right, color: AppColors.inkMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

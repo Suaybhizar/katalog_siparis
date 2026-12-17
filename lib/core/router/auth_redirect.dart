@@ -5,6 +5,7 @@ import '../../features/auth/domain/auth_session.dart';
 /// - Oturum yukleniyor: acilis ekrani, gidilmek istenen adres `from`'da.
 /// - Giris yok: /login, sonra `from` adresine donulur.
 /// - Bayi sepete ve musteri secimine giremez (D-028).
+/// - Yonetim ekranlarini (/admin) yalnizca admin acar.
 /// Arayuzdeki bu kontrol yalnizca gorunum icindir; yetki sunucudadir.
 String? authRedirect({
   required bool loading,
@@ -32,9 +33,12 @@ String? authRedirect({
 }
 
 bool _allowed(AppUser user, String path) {
+  if (isAdminPath(path)) return user.role.isAdmin;
   if (!user.role.isDealer) return true;
   return !(path.startsWith('/cart') || path.startsWith('/customers'));
 }
+
+bool isAdminPath(String path) => path == '/admin' || path.startsWith('/admin/');
 
 String _withFrom(String target, String? from) => from == null || from == '/'
     ? target

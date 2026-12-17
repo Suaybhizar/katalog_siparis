@@ -63,5 +63,18 @@ void main() {
       expect(redirect('/orders', role: UserRole.dealer), isNull);
       expect(redirect('/product/8690000000011', role: UserRole.dealer), isNull);
     });
+
+    test('yonetim ekranlarini yalnizca admin acar', () {
+      expect(redirect('/admin', role: UserRole.admin), isNull);
+      expect(redirect('/admin/customers/5', role: UserRole.admin), isNull);
+      for (final role in [UserRole.staff, UserRole.salesRep, UserRole.dealer]) {
+        expect(redirect('/admin', role: role), '/');
+        expect(redirect('/admin/price-lists', role: role), '/');
+        expect(redirect('/login?from=%2Fadmin', role: role), '/');
+      }
+      expect(redirect('/login?from=%2Fadmin', role: UserRole.admin), '/admin');
+      // "/administration" gibi benzer adresler yonetim sayilmaz.
+      expect(redirect('/adminx', role: UserRole.staff), isNull);
+    });
   });
 }

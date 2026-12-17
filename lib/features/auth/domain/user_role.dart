@@ -20,6 +20,9 @@ enum UserRole {
 
   bool get isDealer => this == dealer;
 
+  /// Yonetim ekranlari (musteri, fiyat listesi, ozel fiyat) yalnizca admin.
+  bool get isAdmin => this == admin;
+
   static UserRole fromApi(String value) => UserRole.values.firstWhere(
         (r) => r.apiName == value,
         orElse: () => throw FormatException('Bilinmeyen rol: $value'),
