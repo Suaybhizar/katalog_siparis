@@ -53,6 +53,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         }
     }
 
+    public Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        // EnableRetryOnFailure açıkken kullanıcı işlemi strateji içinde başlatılmalı.
+        return Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            await action();
+            await transaction.CommitAsync(cancellationToken);
+        });
+    }
+
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is SqlException sql && UniqueViolationNumbers.Contains(sql.Number);
 

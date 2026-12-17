@@ -27,4 +27,10 @@ public interface IAppDbContext
 
     /// <summary>Benzersiz indeks ihlalinde <see cref="Exceptions.UniqueConstraintException"/> fırlatır.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// <paramref name="action"/> içindeki kayıtları tek işlemde (transaction) yürütür; hata olursa geri alır.
+    /// Bağlantı yeniden deneme stratejisiyle uyumludur (geçici hatada <paramref name="action"/> baştan çalışabilir).
+    /// </summary>
+    Task ExecuteInTransactionAsync(Func<Task> action, CancellationToken cancellationToken = default);
 }
