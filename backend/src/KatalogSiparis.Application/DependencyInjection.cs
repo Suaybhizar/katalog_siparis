@@ -19,6 +19,9 @@ public static class DependencyInjection
         services.AddScoped<ProductRegistrationService>();
         services.AddScoped<CustomerRegistrationService>();
 
+        // Nesne bazlı müşteri yetkisi tek yerde (D-036).
+        services.AddScoped<CustomerAccess>();
+
         services.AddScoped<PriceResolver>();
         services.AddScoped<CatalogQueryService>();
 

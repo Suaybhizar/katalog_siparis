@@ -3,6 +3,7 @@ using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Common.Registration;
+using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Pricing;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
@@ -20,6 +21,7 @@ public sealed class CatalogQueryService(
     IProductSearch search,
     IImageUrlBuilder images,
     ICurrentUser currentUser,
+    CustomerAccess customerAccess,
     IValidator<ProductListQuery> validator)
 {
     public const string ForeignCustomerMessage = "Bu müşterinin fiyatlarını görme yetkiniz yok.";
@@ -96,9 +98,10 @@ public sealed class CatalogQueryService(
                     return null;
                 }
 
-                var userId = currentUser.UserId;
-                var assigned = await db.Customers.AsNoTracking().AnyAsync(c => c.Id == requested && c.SalesRepUserId == userId, ct);
-                return assigned ? requested : throw new ForbiddenException(ForeignCustomerMessage);
+                // Atanma kuralı CustomerAccess'te (D-036).
+                return await customerAccess.CanSeeAsync(requested.Value, ct)
+                    ? requested
+                    : throw new ForbiddenException(ForeignCustomerMessage);
 
             case UserRole.Admin:
             case UserRole.Staff:
