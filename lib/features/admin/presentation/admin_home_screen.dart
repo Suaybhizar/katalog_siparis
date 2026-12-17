@@ -29,6 +29,7 @@ const adminSections = [
     description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
         'müşteriye özel fiyatlar.',
     icon: Icons.storefront_outlined,
+    path: '/admin/customers',
   ),
   AdminSection(
     title: 'Fiyat listeleri',

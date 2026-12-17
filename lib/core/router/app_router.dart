@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/admin/presentation/admin_home_screen.dart';
+import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
+import '../../features/customers/presentation/admin/customer_form_screen.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
@@ -150,6 +152,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/admin',
                 builder: (context, state) => const AdminHomeScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'customers',
+                    builder: (context, state) =>
+                        const CustomerAdminListScreen(),
+                    routes: [
+                      // 'new', ':id'den once tanimlanmali.
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => const CustomerFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) => CustomerFormScreen(
+                          customerId: state.pathParameters['id'],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

@@ -54,29 +54,45 @@ Future<GoRouter> _pump(
   return router;
 }
 
+/// Varsayilan bolumlerin basliklari: ekrani hazir olan duz, hazir olmayan
+/// "· Yakında" ekiyle.
+void _expectDefaultSectionTitles() {
+  for (final s in adminSections) {
+    expect(find.text(s.path == null ? '${s.title} · Yakında' : s.title),
+        findsOneWidget);
+  }
+}
+
+/// Ekrani henuz olmayan bolum (path null).
+const _pendingSection = AdminSection(
+  title: 'Raporlar',
+  description: 'Henüz hazır değil.',
+  icon: Icons.bar_chart,
+);
+
 void main() {
   testWidgets('varsayilan bolumler gorunur; Yakinda bolumleri pasif',
       (tester) async {
     await _pump(tester);
 
     expect(find.text('Yönetim'), findsWidgets);
-    expect(find.text('Müşteriler · Yakında'), findsOneWidget);
-    expect(find.text('Fiyat listeleri · Yakında'), findsOneWidget);
+    _expectDefaultSectionTitles();
+    expect(find.text('Müşteriler'), findsOneWidget, reason: 'görev 10');
     expect(find.byType(UserMenuButton), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('path\'i null bolum dokununca hicbir yere gitmez',
       (tester) async {
-    final router = await _pump(tester);
+    final router = await _pump(tester, sections: const [_pendingSection]);
 
     final inkWell = tester.widget<InkWell>(find.ancestor(
-      of: find.text('Müşteriler · Yakında'),
+      of: find.text('Raporlar · Yakında'),
       matching: find.byType(InkWell),
     ));
     expect(inkWell.onTap, isNull);
 
-    await tester.tap(find.text('Müşteriler · Yakında'));
+    await tester.tap(find.text('Raporlar · Yakında'));
     await tester.pumpAndSettle();
 
     expect(router.routeInformationProvider.value.uri.path, '/admin');
@@ -110,8 +126,7 @@ void main() {
         (tester) async {
       await _pump(tester, size: size);
 
-      expect(find.text('Müşteriler · Yakında'), findsOneWidget);
-      expect(find.text('Fiyat listeleri · Yakında'), findsOneWidget);
+      _expectDefaultSectionTitles();
       expect(tester.takeException(), isNull);
     });
   }
@@ -119,8 +134,7 @@ void main() {
   testWidgets('buyuk yazi olceginde (2.0) taşma yok', (tester) async {
     await _pump(tester, textScale: 2);
 
-    expect(find.text('Müşteriler · Yakında'), findsOneWidget);
-    expect(find.text('Fiyat listeleri · Yakında'), findsOneWidget);
+    _expectDefaultSectionTitles();
     expect(tester.takeException(), isNull);
   });
 
@@ -128,8 +142,7 @@ void main() {
       (tester) async {
     await _pump(tester, size: _wide, textScale: 2);
 
-    expect(find.text('Müşteriler · Yakında'), findsOneWidget);
-    expect(find.text('Fiyat listeleri · Yakında'), findsOneWidget);
+    _expectDefaultSectionTitles();
     expect(tester.takeException(), isNull);
   });
 }

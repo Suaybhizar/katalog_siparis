@@ -8,6 +8,7 @@ import 'package:katalog_siparis/features/auth/domain/user_role.dart';
 import 'package:katalog_siparis/features/customers/application/customer_providers.dart';
 import 'package:katalog_siparis/features/customers/data/fake_customer_repository.dart';
 import 'package:katalog_siparis/features/customers/domain/customer.dart';
+import 'package:katalog_siparis/features/customers/domain/customer_detail.dart';
 import 'package:katalog_siparis/features/customers/domain/customer_query.dart';
 import 'package:katalog_siparis/features/customers/domain/customer_repository.dart';
 import 'package:katalog_siparis/features/customers/presentation/customer_select_screen.dart';
@@ -44,6 +45,33 @@ class _FlakyCustomerRepository implements CustomerRepository {
     if (fail) throw DioException(requestOptions: RequestOptions(path: '/'));
     return _inner.getCustomers(query);
   }
+
+  // Secim ekrani bunlari kullanmaz; icteki sahte repository'ye yonlenir.
+  @override
+  Future<CustomerDetail> getCustomer(String id) => _inner.getCustomer(id);
+
+  @override
+  Future<CustomerDetail> createCustomer(CustomerDraft draft) =>
+      _inner.createCustomer(draft);
+
+  @override
+  Future<CustomerDetail> updateCustomer(
+    String id,
+    CustomerDraft draft, {
+    required String rowVersion,
+  }) =>
+      _inner.updateCustomer(id, draft, rowVersion: rowVersion);
+
+  @override
+  Future<void> deleteCustomer(String id) => _inner.deleteCustomer(id);
+
+  @override
+  Future<List<LookupOption>> getPriceListOptions() =>
+      _inner.getPriceListOptions();
+
+  @override
+  Future<List<LookupOption>> getSalesRepOptions() =>
+      _inner.getSalesRepOptions();
 }
 
 /// Ana sayfa: secim ekranini push ile acar, secili musteriyi gosterir.

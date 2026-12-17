@@ -44,3 +44,29 @@ bool isConnectionError(Object error) =>
         error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout);
+
+/// Sunucu 409 dondu mu (eszamanli degisiklik, tekrar eden kayit, bagli kayit)?
+bool isConflict(Object error) =>
+    error is DioException && error.response?.statusCode == 409;
+
+/// Dogrulama hatalarini (400, ProblemDetails `errors`) alan adina gore
+/// dondurur. Anahtarlar camelCase'e cevrilir ("TaxNumber" -> "taxNumber");
+/// her alan icin ilk mesaj alinir. Alan hatasi yoksa bos.
+Map<String, String> apiFieldErrors(Object error) {
+  if (error is! DioException || error.response?.statusCode != 400) {
+    return const {};
+  }
+  final data = error.response?.data;
+  final errors = data is Map ? data['errors'] : null;
+  if (errors is! Map) return const {};
+
+  final result = <String, String>{};
+  for (final entry in errors.entries) {
+    final key = '${entry.key}';
+    final messages = entry.value;
+    if (key.isEmpty || messages is! List || messages.isEmpty) continue;
+    final field = key[0].toLowerCase() + key.substring(1);
+    result.putIfAbsent(field, () => '${messages.first}');
+  }
+  return result;
+}
