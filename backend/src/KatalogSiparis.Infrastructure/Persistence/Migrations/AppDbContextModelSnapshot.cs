@@ -472,6 +472,14 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<decimal>("DiscountRate")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("LineDiscount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("LineTotalExVat")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -517,6 +525,10 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
                     b.ToTable("OrderItems", t =>
                         {
+                            t.HasCheckConstraint("CK_OrderItems_DiscountRate", "[DiscountRate] >= 0 AND [DiscountRate] <= 100");
+
+                            t.HasCheckConstraint("CK_OrderItems_LineDiscount", "[LineDiscount] >= 0");
+
                             t.HasCheckConstraint("CK_OrderItems_Quantity", "[Quantity] > 0");
                         });
                 });
