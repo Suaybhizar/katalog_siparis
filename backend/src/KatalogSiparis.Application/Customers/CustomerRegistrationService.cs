@@ -3,7 +3,6 @@ using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Application.Common.Registration;
 using KatalogSiparis.Domain.Entities;
-using KatalogSiparis.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace KatalogSiparis.Application.Customers;
@@ -35,15 +34,7 @@ public sealed class CustomerRegistrationService(
         };
         await RegistrationSupport.ValidateAsync(validator, input, cancellationToken);
 
-        if (input.PriceListId is { } priceListId && !await db.PriceLists.AnyAsync(p => p.Id == priceListId, cancellationToken))
-        {
-            throw RegistrationSupport.Invalid(nameof(input.PriceListId), "Seçilen fiyat listesi bulunamadı.");
-        }
-        if (input.SalesRepUserId is { } repId
-            && !await db.Users.AnyAsync(u => u.Id == repId && u.Role == UserRole.SalesRep, cancellationToken))
-        {
-            throw RegistrationSupport.Invalid(nameof(input.SalesRepUserId), "Seçilen satış temsilcisi bulunamadı.");
-        }
+        await CustomerSupport.EnsureReferencesAsync(db, input.PriceListId, input.SalesRepUserId, cancellationToken);
 
         var existing = await db.Customers
             .IgnoreQueryFilters()
@@ -69,7 +60,7 @@ public sealed class CustomerRegistrationService(
     private async Task<RegistrationResult<Customer>> RestoreAsync(
         Customer customer, CustomerInput input, CancellationToken cancellationToken)
     {
-        var oldValues = Snapshot(customer);
+        var oldValues = CustomerSupport.Snapshot(customer);
 
         customer.IsDeleted = false;
         customer.DeletedAt = null;
@@ -80,7 +71,7 @@ public sealed class CustomerRegistrationService(
             .CountAsync(c => c.CustomerId == customer.Id && !c.Product!.IsDeleted, cancellationToken);
 
         var audit = RegistrationSupport.RestoredAudit(currentUser, nameof(Customer), customer.Id, oldValues,
-            new { Values = Snapshot(customer), RestoredCustomerPrices = customerPrices });
+            new { Values = CustomerSupport.Snapshot(customer), RestoredCustomerPrices = customerPrices });
         db.AuditLogs.Add(audit);
 
         await RegistrationSupport.SaveAsync(db, DuplicateMessage, cancellationToken, customer, audit);
@@ -101,12 +92,5 @@ public sealed class CustomerRegistrationService(
         customer.IsActive = input.IsActive;
     }
 
-    private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    // Denetim kaydında kişisel veri (VKN/TCKN, telefon, e-posta, adres) tutulmaz; yalnızca var olup olmadığı yazılır.
-    private static object Snapshot(Customer c) => new
-    {
-        c.Code, c.Title, c.City, c.PriceListId, c.SalesRepUserId, c.IsActive, c.IsDeleted, c.DeletedAt,
-        HasTaxNumber = c.TaxNumber is not null, HasPhone = c.Phone is not null, HasEmail = c.Email is not null, HasAddress = c.Address is not null,
-    };
+    private static string? Clean(string? value) => CustomerSupport.Clean(value);
 }

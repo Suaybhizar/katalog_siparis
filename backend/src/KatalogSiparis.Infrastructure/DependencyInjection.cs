@@ -31,6 +31,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddSingleton<IProductSearch, SqlServerProductSearch>();
+        services.AddSingleton<ICustomerSearch, SqlServerCustomerSearch>();
 
         services.Configure<SeedOptions>(configuration.GetSection(SeedOptions.SectionName));
         services.AddScoped<DevelopmentSeeder>();

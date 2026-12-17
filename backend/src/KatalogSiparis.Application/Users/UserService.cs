@@ -7,6 +7,7 @@ using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Common.Registration;
 using KatalogSiparis.Domain.Entities;
+using KatalogSiparis.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace KatalogSiparis.Application.Users;
@@ -33,11 +34,25 @@ public sealed class UserService(
     public const string UpdatedAction = "Kullanıcı güncellendi";
     public const string PasswordResetAction = "Şifre sıfırlandı";
 
-    public async Task<PagedResult<UserDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<UserDto>> ListAsync(
+        int page, int pageSize, string? role = null, bool? isActive = null, CancellationToken cancellationToken = default)
     {
         Paging.Validate(page, pageSize);
         var now = Now;
         var query = db.Users.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            // Sayısal değer kabul edilmez; yalnızca rol adı.
+            if (int.TryParse(role, out _) || !Enum.TryParse<UserRole>(role.Trim(), ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+            {
+                throw RegistrationSupport.Invalid("role", "Rol geçersiz.");
+            }
+            query = query.Where(u => u.Role == parsed);
+        }
+        if (isActive is { } active)
+        {
+            query = query.Where(u => u.IsActive == active);
+        }
         var total = await query.CountAsync(cancellationToken);
         var users = await query
             .OrderBy(u => u.Id)

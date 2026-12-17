@@ -12,8 +12,11 @@ public sealed class UsersController(UserService users) : ApiControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedResult<UserDto>>(StatusCodes.Status200OK)]
-    public Task<PagedResult<UserDto>> List(int page = 1, int pageSize = Paging.DefaultPageSize, CancellationToken cancellationToken = default) =>
-        users.ListAsync(page, pageSize, cancellationToken);
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<PagedResult<UserDto>> List(
+        int page = 1, int pageSize = Paging.DefaultPageSize, string? role = null, bool? isActive = null,
+        CancellationToken cancellationToken = default) =>
+        users.ListAsync(page, pageSize, role, isActive, cancellationToken);
 
     [HttpGet("{id:int}")]
     [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]

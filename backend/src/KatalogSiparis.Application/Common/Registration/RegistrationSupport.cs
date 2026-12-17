@@ -22,6 +22,9 @@ internal static class RegistrationSupport
         Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
     };
 
+    /// <summary>Denetim kaydı JSON'u (Türkçe karakterler okunur kalır).</summary>
+    public static string ToAuditJson(object value) => JsonSerializer.Serialize(value, AuditJson);
+
     public static async Task ValidateAsync<T>(IValidator<T> validator, T input, CancellationToken cancellationToken)
     {
         var result = await validator.ValidateAsync(input, cancellationToken);
