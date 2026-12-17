@@ -333,6 +333,22 @@ class _CustomerFormState extends ConsumerState<_CustomerForm> {
                           ),
                           full: true,
                         ),
+                        if (existing != null)
+                          field(
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.sell_outlined),
+                              title: const Text('Özel fiyatlar'),
+                              subtitle: const Text('Bu müşteriye ürün bazında '
+                                  'liste dışı fiyat ver.'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: _busy
+                                  ? null
+                                  : () => context
+                                      .go('$_listPath/${existing.id}/prices'),
+                            ),
+                            full: true,
+                          ),
                       ],
                     ),
                   ],

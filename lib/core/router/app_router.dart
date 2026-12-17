@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
+import '../../features/pricing/presentation/customer_prices_screen.dart';
 import '../../features/pricing/presentation/price_list_form_screen.dart';
 import '../../features/pricing/presentation/price_list_items_screen.dart';
 import '../../features/pricing/presentation/price_list_list_screen.dart';
@@ -35,7 +36,7 @@ import 'auth_redirect.dart';
 ///   /orders/:id            Siparis detayi
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
 ///   /admin                 Yonetim (sekme 4, yalnizca admin)
-///   /admin/customers[/new|/:id]           Musteri yonetimi
+///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
 ///   /splash                Acilista oturum okunurken
@@ -174,6 +175,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         builder: (context, state) => CustomerFormScreen(
                           customerId: state.pathParameters['id'],
                         ),
+                        routes: [
+                          // Form altta kalir; donunce degisiklikler durur.
+                          GoRoute(
+                            path: 'prices',
+                            builder: (context, state) => CustomerPricesScreen(
+                              customerId: state.pathParameters['id']!,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

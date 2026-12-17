@@ -4,6 +4,7 @@ import 'package:katalog_siparis/core/formatting/istanbul_time.dart';
 import 'package:katalog_siparis/core/network/api_error.dart';
 import 'package:katalog_siparis/features/pricing/data/fake_pricing_repository.dart';
 import 'package:katalog_siparis/features/pricing/data/price_list_dto.dart';
+import 'package:katalog_siparis/features/pricing/domain/customer_price.dart';
 import 'package:katalog_siparis/features/pricing/domain/price_list.dart';
 
 Matcher _problem(int status, [String? message]) => isA<DioException>()
@@ -58,7 +59,7 @@ void main() {
       });
       expect(item.basePriceKurus, 4990);
       expect(item.priceKurus, 29);
-      expect(priceListItemJson(123456), {'price': '1234.56'});
+      expect(priceInputJson(123456), {'price': '1234.56'});
     });
 
     test('urun secenegi marka nesnesinden ve basePrice alanindan', () {
@@ -193,6 +194,82 @@ void main() {
       final byBarcode =
           await repo.searchProducts(FakePricingRepository.products[4].barcode);
       expect(byBarcode.single.id, 5);
+    });
+  });
+
+  group('Musteriye ozel fiyat', () {
+    test('DTO: tutarlar kurusa, kaynak enum', () {
+      final price = customerPriceFromJson({
+        'productId': 1,
+        'barcode': '8690000000012',
+        'productName': 'Krem',
+        'brandName': 'Marka',
+        'price': '75.00',
+        'fallbackPrice': '80.91',
+        'fallbackSource': 'CustomerList',
+      });
+      expect((price.priceKurus, price.fallbackKurus), (7500, 8091));
+      expect(price.fallbackSource, FallbackSource.customerList);
+      expect(
+        customerPriceFromJson({
+          ...{
+            'productId': 1,
+            'barcode': 'x',
+            'productName': 'y',
+            'price': '1',
+            'fallbackPrice': '2',
+          },
+          'fallbackSource': 'DefaultList',
+        }).fallbackSource,
+        FallbackSource.defaultList,
+      );
+    });
+
+    late FakePricingRepository repo;
+    setUp(() => repo = FakePricingRepository());
+
+    test('yedek fiyat: bayi musterisinde Bayi listesi, digerinde varsayilan',
+        () async {
+      final dealer = (await repo.getCustomerPrices('C001')).items;
+      expect(dealer.map((p) => p.productId), containsAll([1, 4]));
+      final krem = dealer.firstWhere((p) => p.productId == 1);
+      expect(krem.priceKurus, 7500);
+      expect(krem.fallbackSource, FallbackSource.customerList);
+      expect(krem.fallbackKurus, 8091); // 89,90 * %90, yarim yukari
+
+      final other = (await repo.getCustomerPrices('C002')).items;
+      expect(other.map((p) => p.fallbackSource),
+          everyElement(FallbackSource.defaultList));
+    });
+
+    test('Bayi listesinde olmayan urun varsayilan listeye duser', () async {
+      final price = await repo.upsertCustomerPrice('C001', 20, 7000);
+      expect(price.fallbackSource, FallbackSource.defaultList);
+      expect(price.fallbackKurus, 7490);
+    });
+
+    test('varsayilan listede de yoksa temel fiyat', () async {
+      await repo.deleteItem(1, 20);
+      final price = await repo.upsertCustomerPrice('C002', 20, 7000);
+      expect(price.fallbackSource, FallbackSource.base);
+      expect(price.fallbackKurus, 7490);
+    });
+
+    test('ekle, guncelle, sil; olmayan fiyat 404, gecersiz fiyat 400',
+        () async {
+      await repo.upsertCustomerPrice('C004', 3, 10000);
+      await repo.upsertCustomerPrice('C004', 3, 12000);
+      final page = await repo.getCustomerPrices('C004', search: 'güneş');
+      expect(page.items.single.priceKurus, 12000);
+
+      await repo.deleteCustomerPrice('C004', 3);
+      expect((await repo.getCustomerPrices('C004')).totalCount, 0);
+      await expectLater(
+        repo.deleteCustomerPrice('C004', 3),
+        throwsA(_problem(404, 'Bu ürün için müşteriye özel fiyat yok.')),
+      );
+      await expectLater(
+          repo.upsertCustomerPrice('C004', 3, 0), throwsA(_problem(400)));
     });
   });
 }

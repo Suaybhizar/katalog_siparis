@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
+import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
+import 'package:katalog_siparis/features/catalog/domain/product_query.dart';
 import 'package:katalog_siparis/features/customers/application/customer_admin_providers.dart';
 import 'package:katalog_siparis/features/customers/application/customer_providers.dart';
 import 'package:katalog_siparis/features/customers/data/fake_customer_repository.dart';
@@ -35,17 +38,31 @@ class _RecordingPricingRepository extends FakePricingRepository {
   }
 }
 
+/// Katalog sayfa isteklerini sayar.
+class _CountingProductRepository extends FakeProductRepository {
+  int loads = 0;
+
+  @override
+  Future<ProductPage> getProducts(ProductQuery query) {
+    loads++;
+    return super.getProducts(query);
+  }
+}
+
 void main() {
   late _RecordingPricingRepository repo;
   late _CountingCustomerRepository customers;
+  late _CountingProductRepository products;
   late ProviderContainer container;
 
   setUp(() {
+    products = _CountingProductRepository();
     repo = _RecordingPricingRepository();
     customers = _CountingCustomerRepository();
     container = ProviderContainer(overrides: [
       pricingRepositoryProvider.overrideWithValue(repo),
       customerRepositoryProvider.overrideWithValue(customers),
+      productRepositoryProvider.overrideWithValue(products),
     ]);
   });
   tearDown(() => container.dispose());
@@ -125,5 +142,38 @@ void main() {
   test('silinemeyen liste hatasi cagirana iletilir', () async {
     await expectLater(actions().deleteList(1), throwsA(anything));
     expect(await container.read(priceListsProvider.future), hasLength(2));
+  });
+
+  test('ozel fiyat kaydedilince musteri fiyatlari ve katalog yenilenir',
+      () async {
+    keepAlive(customerPricesProvider('C004'));
+    keepAlive(catalogProvider);
+    await container.read(catalogProvider.future);
+    expect(products.loads, 1);
+    expect((await container.read(customerPricesProvider('C004').future)).items,
+        isEmpty);
+
+    await actions().saveCustomerPrice('C004', 3, 12000);
+
+    final prices = await container.read(customerPricesProvider('C004').future);
+    expect(prices.items.single.priceKurus, 12000);
+    await container.read(catalogProvider.future);
+    expect(products.loads, 2);
+
+    await actions().deleteCustomerPrice('C004', 3);
+    expect((await container.read(customerPricesProvider('C004').future)).items,
+        isEmpty);
+    await container.read(catalogProvider.future);
+    expect(products.loads, 3);
+  });
+
+  test('musteri fiyatlarinda arama ilk sayfadan yeniden yukler', () async {
+    final provider = customerPricesProvider('C001');
+    keepAlive(provider);
+    expect((await container.read(provider.future)).totalCount, 2);
+    container.read(customerPriceSearchProvider('C001').notifier).state =
+        'şampuan';
+    final state = await container.read(provider.future);
+    expect(state.items.single.productId, 4);
   });
 }

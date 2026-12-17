@@ -1,5 +1,6 @@
 import '../../../core/formatting/money_input.dart';
 import '../../../core/formatting/money_parser.dart';
+import '../domain/customer_price.dart';
 import '../domain/price_list.dart';
 
 /// API'nin fiyat listesi JSON'u (/price-lists). Tutarlar metin (D-030),
@@ -37,8 +38,9 @@ PriceListItem priceListItemFromJson(Map<String, dynamic> json) => PriceListItem(
       priceKurus: parseMoneyToKurus(json['price']),
     );
 
-/// PUT /price-lists/{id}/items/{productId} govdesi.
-Map<String, dynamic> priceListItemJson(int priceKurus) =>
+/// Fiyat govdesi: PUT /price-lists/{id}/items/{productId} ve
+/// PUT /customers/{id}/prices/{productId}.
+Map<String, dynamic> priceInputJson(int priceKurus) =>
     {'price': kurusToApi(priceKurus)};
 
 /// GET /products ogesi (yonetici gorunumu: id ve basePrice dolu).
@@ -65,4 +67,19 @@ PricingPage<T> pricingPageFromJson<T>(
       page: (json['page'] as num?)?.toInt() ?? 1,
       pageSize: (json['pageSize'] as num?)?.toInt() ?? pageSize,
       totalCount: (json['totalCount'] as num?)?.toInt() ?? 0,
+    );
+
+/// GET/PUT /customers/{id}/prices ogesi.
+CustomerPrice customerPriceFromJson(Map<String, dynamic> json) => CustomerPrice(
+      productId: (json['productId'] as num).toInt(),
+      barcode: json['barcode'] as String,
+      productName: json['productName'] as String,
+      brandName: json['brandName'] as String? ?? '',
+      priceKurus: parseMoneyToKurus(json['price']),
+      fallbackKurus: parseMoneyToKurus(json['fallbackPrice']),
+      fallbackSource: switch (json['fallbackSource']) {
+        'CustomerList' => FallbackSource.customerList,
+        'DefaultList' => FallbackSource.defaultList,
+        _ => FallbackSource.base,
+      },
     );

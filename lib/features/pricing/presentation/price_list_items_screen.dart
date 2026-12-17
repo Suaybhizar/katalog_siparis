@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +9,7 @@ import '../../../core/widgets/status_view.dart';
 import '../application/pricing_providers.dart';
 import '../domain/price_list.dart';
 import 'widgets/price_input_dialog.dart';
+import 'widgets/paged_list_parts.dart';
 import 'widgets/price_list_labels.dart';
 import 'widgets/product_picker_dialog.dart';
 
@@ -66,7 +65,10 @@ class PriceListItemsScreen extends ConsumerWidget {
               if (list.valueOrNull case final l?) _ListSummary(list: l),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: _ItemSearchField(priceListId: priceListId),
+                child: PagedSearchField(
+                  provider: priceListItemSearchProvider(priceListId),
+                  hint: 'Listede ürün, marka veya barkod ara',
+                ),
               ),
               Expanded(child: _ItemList(priceListId: priceListId)),
             ],
@@ -138,72 +140,6 @@ class _ListSummary extends StatelessWidget {
   }
 }
 
-class _ItemSearchField extends ConsumerStatefulWidget {
-  const _ItemSearchField({required this.priceListId});
-
-  static const debounce = Duration(milliseconds: 300);
-
-  final int priceListId;
-
-  @override
-  ConsumerState<_ItemSearchField> createState() => _ItemSearchFieldState();
-}
-
-class _ItemSearchFieldState extends ConsumerState<_ItemSearchField> {
-  late final _controller = TextEditingController(
-      text: ref.read(priceListItemSearchProvider(widget.priceListId)));
-  Timer? _debounce;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onChanged(String value) {
-    setState(() {}); // temizle dugmesi
-    _debounce?.cancel();
-    _debounce = Timer(_ItemSearchField.debounce, () => _apply(value));
-  }
-
-  void _apply(String value) {
-    _debounce?.cancel();
-    if (!mounted) return;
-    ref.read(priceListItemSearchProvider(widget.priceListId).notifier).state =
-        value;
-  }
-
-  void _clear() {
-    _controller.clear();
-    setState(() {});
-    _apply('');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: _controller,
-      onChanged: _onChanged,
-      onSubmitted: _apply,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        border: const OutlineInputBorder(),
-        isDense: true,
-        prefixIcon: const Icon(Icons.search),
-        hintText: 'Listede ürün, marka veya barkod ara',
-        suffixIcon: _controller.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Aramayı temizle',
-                icon: const Icon(Icons.close),
-                onPressed: _clear,
-              ),
-      ),
-    );
-  }
-}
-
 class _ItemList extends ConsumerWidget {
   const _ItemList({required this.priceListId});
 
@@ -249,8 +185,9 @@ class _ItemList extends ConsumerWidget {
                 separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, index) {
                   if (index == data.items.length) {
-                    return _LoadMoreFooter(
+                    return LoadMoreFooter(
                       state: data,
+                      errorLabel: 'Diğer fiyatlar yüklenemedi.',
                       onRetry: notifier.loadMore,
                     );
                   }
@@ -324,48 +261,5 @@ class _ItemTile extends ConsumerWidget {
       case null:
         break;
     }
-  }
-}
-
-class _LoadMoreFooter extends StatelessWidget {
-  const _LoadMoreFooter({required this.state, required this.onRetry});
-
-  final PriceListItemsState state;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(16),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 24,
-            child: CircularProgressIndicator(strokeWidth: 2.5),
-          ),
-        ),
-      );
-    }
-    if (state.loadMoreError != null) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Text(
-              'Diğer fiyatlar yüklenemedi. '
-              '${apiErrorMessage(state.loadMoreError!)}',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Tekrar dene'),
-              onPressed: onRetry,
-            ),
-          ],
-        ),
-      );
-    }
-    return const SizedBox(height: 16);
   }
 }

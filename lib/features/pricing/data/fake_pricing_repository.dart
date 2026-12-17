@@ -1,6 +1,7 @@
 import '../../../core/network/fake_problem.dart';
 import '../../../core/text/turkish_text.dart';
 import '../../catalog/data/fake_catalog_data.dart';
+import '../domain/customer_price.dart';
 import '../domain/price_list.dart';
 import '../domain/pricing_repository.dart';
 
@@ -8,12 +9,26 @@ import '../domain/pricing_repository.dart';
 /// Kurallar sunucudakiyle ayni (PriceListService): tek varsayilan liste,
 /// varsayilan isaret kaldirilamaz (400), varsayilan veya musteriye atanmis
 /// liste silinemez (409), eski rowVersion 409, ad tekil (409).
+/// Musteriye ozel fiyatlar ornek katalogdakiyle baslar; yedek fiyat
+/// (fallback) bayi musterilerinde Bayi listesi (id 2), digerlerinde
+/// varsayilan liste, o da yoksa temel fiyattir (D-032).
 class FakePricingRepository implements PricingRepository {
-  FakePricingRepository({List<FakePriceList>? lists, DateTime Function()? now})
-      : _lists = [...(lists ?? sampleLists())],
+  FakePricingRepository({
+    List<FakePriceList>? lists,
+    Map<String, Map<int, int>>? customerPrices,
+    DateTime Function()? now,
+  })  : _lists = [...(lists ?? sampleLists())],
+        _customerPrices = {
+          for (final e
+              in (customerPrices ?? FakeCatalogData.specialPrices).entries)
+            e.key: {...e.value},
+        },
         _now = now ?? DateTime.now;
 
   final List<FakePriceList> _lists;
+
+  /// Musteri -> urun id -> kurus.
+  final Map<String, Map<int, int>> _customerPrices;
   final DateTime Function() _now;
   int _version = 1;
 
@@ -149,12 +164,7 @@ class FakePricingRepository implements PricingRepository {
   ) async {
     final list = _find(listId);
     final product = _product(productId);
-    final error = PricingRules.price(priceKurus);
-    if (error != null) {
-      throw _fail(400, 'Girilen bilgiler geçersiz.', errors: {
-        'price': [error],
-      });
-    }
+    _checkPrice(priceKurus);
     list.prices[productId] = priceKurus;
     return _item(product, priceKurus);
   }
@@ -164,6 +174,89 @@ class FakePricingRepository implements PricingRepository {
     final list = _find(listId);
     if (list.prices.remove(productId) == null) {
       throw _fail(404, 'Bu ürünün listede fiyatı yok.');
+    }
+  }
+
+  @override
+  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+    String customerId, {
+    String search = '',
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final prices = _customerPrices[customerId] ?? const <int, int>{};
+    final term = normalizeForSearch(search.trim());
+    final matches = [
+      for (final p in products)
+        if (prices.containsKey(p.id) && (term.isEmpty || _matches(p, term)))
+          _customerPrice(customerId, p, prices[p.id]!),
+    ]..sort((a, b) => normalizeForSearch(a.productName)
+        .compareTo(normalizeForSearch(b.productName)));
+    return PricingPage(
+      items: matches.skip((page - 1) * pageSize).take(pageSize).toList(),
+      page: page,
+      pageSize: pageSize,
+      totalCount: matches.length,
+    );
+  }
+
+  @override
+  Future<CustomerPrice> upsertCustomerPrice(
+    String customerId,
+    int productId,
+    int priceKurus,
+  ) async {
+    final product = _product(productId);
+    _checkPrice(priceKurus);
+    (_customerPrices[customerId] ??= {})[productId] = priceKurus;
+    return _customerPrice(customerId, product, priceKurus);
+  }
+
+  @override
+  Future<void> deleteCustomerPrice(String customerId, int productId) async {
+    if (_customerPrices[customerId]?.remove(productId) == null) {
+      throw _fail(404, 'Bu ürün için müşteriye özel fiyat yok.');
+    }
+  }
+
+  CustomerPrice _customerPrice(String customerId, ProductOption p, int price) {
+    final (fallback, source) = _fallback(customerId, p);
+    return CustomerPrice(
+      productId: p.id,
+      barcode: p.barcode,
+      productName: p.name,
+      brandName: p.brandName,
+      priceKurus: price,
+      fallbackKurus: fallback,
+      fallbackSource: source,
+    );
+  }
+
+  /// Ozel fiyat olmasaydi: musterinin listesi -> varsayilan -> temel.
+  (int, FallbackSource) _fallback(String customerId, ProductOption p) {
+    final now = _now().toUtc();
+    bool usable(FakePriceList l) =>
+        l.prices.containsKey(p.id) &&
+        (l.validFrom == null || !now.isBefore(l.validFrom!)) &&
+        (l.validTo == null || now.isBefore(l.validTo!));
+
+    final own = FakeCatalogData.dealerListCustomers.contains(customerId)
+        ? _lists.where((l) => l.id == 2 && usable(l)).firstOrNull
+        : null;
+    if (own != null) return (own.prices[p.id]!, FallbackSource.customerList);
+    final general = _lists.where((l) => l.isDefault && usable(l)).firstOrNull;
+    if (general != null) {
+      return (general.prices[p.id]!, FallbackSource.defaultList);
+    }
+    return (p.basePriceKurus, FallbackSource.base);
+  }
+
+  void _checkPrice(int priceKurus) {
+    final error = PricingRules.price(priceKurus);
+    if (error != null) {
+      throw _fail(400, 'Girilen bilgiler geçersiz.', errors: {
+        'price': [error],
+      });
     }
   }
 

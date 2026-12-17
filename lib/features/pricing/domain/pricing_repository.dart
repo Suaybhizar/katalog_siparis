@@ -1,3 +1,4 @@
+import 'customer_price.dart';
 import 'price_list.dart';
 
 /// Fiyat listesi yonetimi. Okuma Admin ve Personel, yazma yalnizca Admin
@@ -32,6 +33,25 @@ abstract interface class PricingRepository {
   Future<PriceListItem> upsertItem(int listId, int productId, int priceKurus);
 
   Future<void> deleteItem(int listId, int productId);
+
+  /// Musteriye ozel fiyatlar (yalnizca admin; bayi kendi fiyatini
+  /// katalogda gorur). Musteri gorunmuyorsa 404.
+  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+    String customerId, {
+    String search = '',
+    int page = 1,
+    int pageSize = 30,
+  });
+
+  /// Ekler veya gunceller.
+  Future<CustomerPrice> upsertCustomerPrice(
+    String customerId,
+    int productId,
+    int priceKurus,
+  );
+
+  /// Silinince urun fiyati liste onceligine doner.
+  Future<void> deleteCustomerPrice(String customerId, int productId);
 
   /// Fiyat girilecek urunu arar (ad, marka, barkod; Turkce harf duyarsiz).
   Future<List<ProductOption>> searchProducts(String term);

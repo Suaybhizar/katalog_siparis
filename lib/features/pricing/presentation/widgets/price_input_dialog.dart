@@ -22,12 +22,13 @@ final class PriceRemoved extends PriceDialogResult {
 
 /// Bir urunun fiyatini (KDV haric) sorar. Tutar Turkce bicimde yazilir
 /// ("1.234,56") ve kurusa cevrilir; double kullanilmaz. [removeLabel]
-/// verilirse fiyati kaldirma dugmesi de gorunur.
+/// verilirse fiyati kaldirma dugmesi de gorunur; [basePriceKurus]
+/// verilirse urunun temel fiyati gosterilir.
 Future<PriceDialogResult?> showPriceDialog(
   BuildContext context, {
   required String productName,
   required String details,
-  required int basePriceKurus,
+  int? basePriceKurus,
   int? currentKurus,
   String? removeLabel,
 }) =>
@@ -53,7 +54,7 @@ class _PriceDialog extends StatefulWidget {
 
   final String productName;
   final String details;
-  final int basePriceKurus;
+  final int? basePriceKurus;
   final int? currentKurus;
   final String? removeLabel;
 
@@ -96,11 +97,13 @@ class _PriceDialogState extends State<_PriceDialog> {
                 widget.details,
                 style: const TextStyle(color: AppColors.inkMuted),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Temel fiyat: ${formatKurusExVat(widget.basePriceKurus)}',
-                style: const TextStyle(color: AppColors.inkMuted),
-              ),
+              if (widget.basePriceKurus case final base?) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Temel fiyat: ${formatKurusExVat(base)}',
+                  style: const TextStyle(color: AppColors.inkMuted),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _price,

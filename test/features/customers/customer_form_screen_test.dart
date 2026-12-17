@@ -37,6 +37,11 @@ GoRouter _router(String location) => GoRouter(
           builder: (_, state) =>
               CustomerFormScreen(customerId: state.pathParameters['id']!),
         ),
+        // Ozel fiyat ekrani ayri test dosyasinda; burada yalnizca rota.
+        GoRoute(
+          path: '/admin/customers/:id/prices',
+          builder: (_, __) => const Scaffold(body: Text('Özel fiyat ekranı')),
+        ),
       ],
     );
 
@@ -326,4 +331,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('ozel fiyatlar', () {
+    testWidgets('mevcut musteride satir gorunur ve /prices rotasina gider',
+        (tester) async {
+      final h = await _pump(tester, location: '/admin/customers/C001');
+
+      await tester.dragUntilVisible(
+        find.text('Özel fiyatlar'),
+        find.byType(ListView),
+        const Offset(0, -200),
+      );
+      expect(find.text('Özel fiyatlar'), findsOneWidget);
+
+      await _tapText(tester, 'Özel fiyatlar');
+
+      expect(h.path, '/admin/customers/C001/prices');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('yeni musteri formunda satir gorunmez', (tester) async {
+      await _pump(tester);
+
+      expect(find.text('Özel fiyatlar'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
