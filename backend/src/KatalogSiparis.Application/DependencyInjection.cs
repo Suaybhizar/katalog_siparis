@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<UserService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PriceListService>();
+        services.AddScoped<CustomerPriceService>();
         return services;
     }
 }

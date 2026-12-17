@@ -1,6 +1,7 @@
 using KatalogSiparis.Api.Auth;
 using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Customers;
+using KatalogSiparis.Application.Pricing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,7 +12,7 @@ namespace KatalogSiparis.Api.Controllers;
 /// görünmeyen müşteri 404 döner. Yazma: yalnızca admin.
 /// </summary>
 [Authorize]
-public sealed class CustomersController(CustomerService customers) : ApiControllerBase
+public sealed class CustomersController(CustomerService customers, CustomerPriceService customerPrices) : ApiControllerBase
 {
     /// <summary>Müşteri listesi. q: kod, unvan, şehir içinde arar; vergi numarasında yalnızca başlangıç eşleşir.</summary>
     [HttpGet]
@@ -60,6 +61,38 @@ public sealed class CustomersController(CustomerService customers) : ApiControll
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         await customers.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Müşteriye özel fiyatlar (yalnızca admin). q: ürün adı, barkod, marka. Fallback: özel fiyat olmasaydı görülecek fiyat.</summary>
+    [HttpGet("{id:int}/prices")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType<PagedResult<CustomerPriceDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<PagedResult<CustomerPriceDto>> ListPrices(
+        int id, int page = 1, int pageSize = Paging.DefaultPageSize, string? q = null,
+        CancellationToken cancellationToken = default) =>
+        customerPrices.ListAsync(id, page, pageSize, q, cancellationToken);
+
+    /// <summary>Özel fiyat ekler veya günceller (KDV hariç, en fazla 2 ondalık).</summary>
+    [HttpPut("{id:int}/prices/{productId:int}")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType<CustomerPriceDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public Task<CustomerPriceDto> UpsertPrice(
+        int id, int productId, CustomerPriceInput input, CancellationToken cancellationToken) =>
+        customerPrices.UpsertAsync(id, productId, input, cancellationToken);
+
+    /// <summary>Özel fiyatı siler; ürün fiyatı liste önceliğine döner.</summary>
+    [HttpDelete("{id:int}/prices/{productId:int}")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeletePrice(int id, int productId, CancellationToken cancellationToken)
+    {
+        await customerPrices.DeleteAsync(id, productId, cancellationToken);
         return NoContent();
     }
 }

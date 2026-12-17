@@ -80,11 +80,16 @@ internal sealed class UpdatePriceListInputValidator : AbstractValidator<UpdatePr
 
 internal sealed class PriceListItemInputValidator : AbstractValidator<PriceListItemInput>
 {
+    public PriceListItemInputValidator() => RuleFor(p => p.Price).MustBeValidPrice();
+}
+
+/// <summary>Liste kalemi ve müşteriye özel fiyat için ortak fiyat kuralı: 0 &lt; fiyat &lt;= 1.000.000, en fazla 2 ondalık.</summary>
+internal static class PriceRules
+{
     public const decimal MaxPrice = 1_000_000m;
 
-    public PriceListItemInputValidator() =>
-        RuleFor(p => p.Price)
-            .GreaterThan(0).WithMessage("Fiyat sıfırdan büyük olmalıdır.")
+    public static IRuleBuilderOptions<T, decimal> MustBeValidPrice<T>(this IRuleBuilder<T, decimal> rule) =>
+        rule.GreaterThan(0).WithMessage("Fiyat sıfırdan büyük olmalıdır.")
             .LessThanOrEqualTo(MaxPrice).WithMessage("Fiyat en fazla 1.000.000 olabilir.")
             .Must(price => decimal.Round(price, 2) == price).WithMessage("Fiyat en fazla 2 ondalık basamak olabilir.");
 }
