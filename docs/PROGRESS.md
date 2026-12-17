@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 4 (sürüyor, plan: [faz-4-plan.md](faz-4-plan.md))
+**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 5 (Faz 4 tamamlandı, plan: [faz-4-plan.md](faz-4-plan.md))
 
 ## Faz durumu
 
@@ -13,7 +13,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 1 | Backend iskeleti, DbContext, migration, seed, `/health` | ✅ Tamamlandı (2026-12-16) |
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
-| 4 | Müşteriler ve fiyatlandırma | 🟡 Backend tamam (görev 1–7); Flutter müşteri seçimi API'den (görev 8); yönetim ekranları sırada |
+| 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet (ürün özeti, sunucu fiyatı) hazır; sipariş gönderme sahte veriyle |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
 | 7 | Barkod okuma | — |
@@ -311,19 +311,82 @@ Notlar:
 - "C001 ile eşleşen müşteri yok": `/customers` ucu Faz 4'te geliyor, şimdilik beklenen davranış.
 - "Önerilen" sıralaması ve kategori yanındaki ürün sayıları kaldırıldı (sunucuda karşılığı yok).
 
+## Faz 4 — Müşteriler ve fiyatlandırma (2026-12-17)
+
+Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
+
+### Bitti tanımı
+| Madde | Kanıt |
+|---|---|
+| Fiyat önceliği birim testleriyle kanıtlandı | `PricePriorityTests` ve `LineAmountsTests` (birim). `PriceResolverTests` ve `PricingFlowTests` (entegrasyon): yönetim uçlarıyla kurulan veri katalog fiyatını sırayla değiştiriyor (özel → müşteri listesi → varsayılan → temel; süresi dolmuş liste atlanıyor; özel fiyat silinince liste fiyatına dönülüyor; bayi yalnızca kendi fiyatını görüyor). Mutasyon denemesi: `ValidTo` kuralı bozulunca test 6. adımda kırıldı. |
+| `dotnet build` / `dotnet test` | 0 uyarı, 0 hata / 405 test (169 birim + 236 entegrasyon); önceki 256 |
+| `flutter analyze` / `flutter test` | Temiz / 274 test; önceki 115 |
+| `has-pending-model-changes` / `list package --vulnerable` | Değişiklik yok / temiz |
+| Kararlar | D-035 satır iskontosu, D-036 müşteri erişim kapsamı ve tek varsayılan liste, D-037 Istanbul saati ve para girişi, D-038 yönetim ekranlarında ürün kimliği ve katalog yenileme |
+
+### Yapılanlar
+**Backend**
+1. `LineAmounts`: brüt → satır iskontosu → net → KDV, her adım 2 hane `AwayFromZero` (D-035). `OrderItems.DiscountRate` ve `LineDiscount` alanları check constraint'leriyle eklendi (migration `OrderItemDiscount`).
+2. `CustomerAccess`: müşteri görünürlüğü tek yerde (D-036). Katalogdaki müşteri fiyatı isteği de bu kuralı kullanıyor.
+3. Müşteri API'si (`/customers`):
+   - Sayfalı, Türkçe harf duyarsız arama (`ICustomerSearch`, D-034 harmanlamaları).
+   - Ayrıntı, ekleme (silinmiş kodu geri getirir, D-024), RowVersion'lı güncelleme (409) ve soft delete.
+   - Yazma yalnızca Admin'e açık; görünmeyen müşteri için 404 döner. Kişisel veri değişikliği ve ayrıntı görüntüleme AuditLogs'a yazılıyor; değerler yazılmıyor, yalnızca dolu/boş bilgisi tutuluyor.
+   - `GET /users?role=&isActive=` filtresi eklendi (temsilci seçici için).
+   - Hata düzeltmesi: temsilcisi pasif olan müşteri, temsilci değiştirilmeden düzenlenebiliyor.
+4. Fiyat listesi API'si (`/price-lists`):
+   - Okuma Admin ve Personel'e, yazma Admin'e açık.
+   - Tek varsayılan liste aynı işlemde sağlanıyor; varsayılan işaret doğrudan kaldırılamıyor.
+   - Varsayılan veya aktif müşteriye atanmış liste silinemiyor (409).
+   - Kalemler sayfalı ve aranabilir; ekle/güncelle (upsert) ve sil var.
+5. Müşteriye özel fiyat API'si (`/customers/{id}/prices`): yalnızca Admin'e açık. Her satır, özel fiyat olmasaydı geçerli olacak fiyatı ve kaynağını da (`FallbackPrice`, `FallbackSource`) döndürüyor.
+6. Katalogdaki ürün bilgisine `Id` eklendi (D-038).
+
+**Flutter**
+7. Müşteri seçimi API'den geliyor: sayfalı ve sunucuda Türkçe arama. Bayinin kendi kaydı müşteri listesinden okunuyor.
+8. Yönetim sekmesi yalnızca Admin'e görünüyor; `/admin/...` rotaları yönlendirmede korunuyor. Arayüzdeki bu gizleme yalnızca görünüm içindir; asıl kontrolü sunucu yapıyor ve yetkisiz isteğe 403 dönüyor.
+9. Müşteri yönetimi:
+   - Liste ve ekle/düzenle formu: fiyat listesi ve temsilci seçici, sunucunun alan hataları, 409 için "Kayıt değişmiş" diyaloğu, kaydet düğmesi hep görünür.
+   - Silme onayı.
+10. Fiyat listeleri:
+    - Liste ekranı ("Varsayılan" ve "Geçerli değil" etiketleri).
+    - Form: ilk ve son geçerli gün seçimi Istanbul gününe göre (D-037); ad çakışması alan altında gösteriliyor.
+    - Ürün fiyatları ekranı: arama, sonsuz kaydırma, ürün seçici, `1.234,56` biçiminde fiyat girişi.
+11. Müşteriye özel fiyatlar müşteri formundan açılıyor; her satırda "Özel fiyat olmasa: … (kaynak)" bilgisi var. Herhangi bir fiyat değişince katalog ve ürün detayı yenileniyor.
+
+### §8 güvenlik maddeleri (bu fazla ilgili olanlar)
+- [x] Her yeni uçta `[Authorize]` ve politika var; 401, 403, 400, 404 ve 409 testleri yazıldı.
+- [x] Nesne bazlı yetki sorguda uygulanıyor (`CustomerAccess`): bayi ve temsilci başkasının müşterisini göremiyor, müşterinin var olup olmadığı da sızmıyor (404).
+- [x] Flutter'daki Yönetim gizlemesi yalnızca arayüz için; sunucu 403 dönüyor (testli).
+- [x] DTO'lar yalnızca izinli alanları alıyor, girdiler FluentValidation ile doğrulanıyor, ham SQL yok. Aramada `%`, `_` ve `[` kaçışlanıyor.
+- [x] Yeni listelerde `pageSize` en fazla 100, arama metni en fazla 100 karakter.
+- [x] Fiyatı istemciden yalnızca yöneticinin yönetim ucu alıyor; sipariş toplamına girmiyor.
+- [x] KVKK: müşteri kişisel verisi değişince ve ayrıntı görüntülenince AuditLogs'a yazılıyor; değerler değil, yalnızca alanın dolu/boş bilgisi tutuluyor. Loglarda VKN ve telefon yok.
+- [x] `dotnet list package --vulnerable` temiz; yeni paket eklenmedi.
+
+### Bilinen eksikler / notlar
+- `OrderItemDiscount` migration'ı geliştirme veritabanına henüz uygulanmadı; API bir sonraki açılışta uygular.
+- Bu fazda gerçek API ile elle uçtan uca deneme yapılmadı. Aynı akış `PricingFlowTests` ile gerçek HTTP ve LocalDB test veritabanı üzerinde doğrulanıyor. Chrome'da Admin ile müşteri, fiyat listesi ve özel fiyat girip katalogda fiyat kaynağının değiştiğini görmek önerilir.
+- Varsayılan liste değiştirilirken bağlantı hatası olursa yeniden deneme 409 alabilir (D-036, kabul edilen risk).
+- Sahte modda müşteri ve fiyat listesi verileri ayrı bellekte tutuluyor. Sahte modda yeni eklenen liste, müşteri formundaki seçicide görünmez; gerçek API'de görünür. Sahte modda pasif temsilci "#99 (Pasif)" olarak görünür; gerçek API adını döndürür.
+- Personel fiyat listelerini API'den okuyabilir, ama Yönetim sekmesi şimdilik yalnızca Admin'de. Personel için salt okunur ekran gerekirse Faz 6'da eklenebilir.
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
-- İskonto satır bazında mı, sipariş bazında mı? (Faz 4)
+- İskontoyu kim, en fazla yüzde kaç verebilir? (Faz 5)
 - Sipariş bildirimi e-posta/WhatsApp ile olacak mı? (Faz 5)
 - Mevcut ürün listesinin Excel sütunları? (Faz 6)
 
-Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028).
+Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
 
 ## Sıradaki adım
-1. **Faz 4 — Müşteriler ve fiyatlandırma:**
-   - `GET /customers`: rol bazlı. Bayi yalnızca kendini, temsilci yalnızca atanmış müşterileri görür.
-   - Müşteri CRUD (Admin, Personel görüntüler).
-   - Fiyat listeleri ve müşteriye özel fiyat yönetimi.
-   - Fiyat önceliği testleri Faz 3'te kuruldu (`PricePriorityTests`, `PriceResolverTests`); Faz 4'te yönetim uçlarıyla genişletilecek.
-   - Açık soru: iskonto satır bazında mı, sipariş bazında mı?
+1. **Faz 4'ü elle doğrula (önerilen):** API'yi başlat (`OrderItemDiscount` migration'ı uygulanır), Chrome'da Admin ile:
+   - Müşteri ekle ve düzenle.
+   - Bir fiyat listesini varsayılan yap.
+   - Özel fiyat gir, katalogda fiyat kaynağının değiştiğini gör.
+   - Temsilci ve bayi hesaplarıyla Yönetim sekmesinin görünmediğini kontrol et.
+2. **Faz 5 — Sepet ve sipariş:**
+   - Sipariş API'si: sunucuda toplam ve satır iskontosu (`LineAmounts`), idempotency anahtarı, durum makinesi ve geçmiş tablosu.
+   - Flutter sipariş gönderimini API'ye bağlamak.
+   - Başta sorulacaklar: iskontoyu kim, en fazla yüzde kaç verebilir? Stok, minimum sipariş ve bildirim.

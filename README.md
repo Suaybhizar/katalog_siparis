@@ -16,10 +16,11 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [x] **Faz 3 — Katalog (API):** sayfalama, Türkçe arama, marka/kategori filtresi, görseller, sunucuda rol bazlı fiyat
   - [x] API: sayfalı ürün listesi, Türkçe harf duyarsız arama, marka ve alt kategorili filtre, sunucuda müşteriye göre fiyat ve nesne bazlı yetki, görseller
   - [x] İstemci: sonsuz kaydırma, 300 ms gecikmeli sunucu araması, API'den kategori ve marka, sepet ürün özetini tutar
-- [ ] **Faz 4 — Müşteriler ve fiyatlandırma**
+- [x] **Faz 4 — Müşteriler ve fiyatlandırma:** müşteri, fiyat listesi ve özel fiyat yönetimi; nesne bazlı müşteri erişimi; satır iskontosu
   - [x] Fiyat önceliği sunucuda (özel → müşteri listesi → varsayılan liste → temel fiyat); istemcide müşteri seçimi
   - [x] API: müşteri CRUD (rol bazlı görünürlük, KVKK denetimi), fiyat listeleri ve kalemleri, müşteriye özel fiyat, satır iskontosu alanları; fiyat önceliği uçtan uca testli
   - [x] İstemci: müşteri seçimi API'den (sayfalı, Türkçe sunucu araması)
+  - [x] Yönetim sekmesi (yalnızca admin): müşteri ekle/düzenle/sil, fiyat listeleri (varsayılan, Istanbul gününe göre geçerlilik, ürün fiyatları), müşteriye özel fiyatlar
 - [ ] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
   - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme

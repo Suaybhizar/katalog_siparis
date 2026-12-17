@@ -28,9 +28,9 @@ Görev bitince satırın başına ✅ konur.
 | ✅ 10 | Müşteri yönetim ekranları: liste (arama, sayfalama), form (ekle/düzenle; fiyat listesi ve temsilci seçici; 409 çakışma uyarısı), silme onayı. | Flutter | `lib/features/customers/presentation/admin/**` | Ana + /yeni-ozellik | 9 | telefon/tablet/web elle |
 | ✅ 11 | Fiyat listesi ekranları: liste, form (varsayılan, geçerlilik tarihleri Europe/Istanbul ↔ UTC), kalemler (ürün arama + fiyat girişi `₺1.234,56` → kuruş int → "1234.56"). Para ayrıştırıcısı `core/formatting`'e. | Flutter | `lib/features/pricing/**`, `lib/core/formatting/money_input.dart` | Ana + /yeni-ozellik | 9 | ayrıştırıcı birim testi |
 | ✅ 12 | Müşteriye özel fiyat ekranı (müşteri detayından): liste, ekle/düzenle/sil; kaynak etiketi ile katalog fiyatını gösterir. | Flutter | `lib/features/pricing/presentation/customer_prices_screen.dart` | Ana + /yeni-ozellik | 10, 11 | elle + widget test |
-| 13 | Widget testleri: 10–12 ekranları (her biri ≥1), Bayi/Personel'e Yönetim görünmez. | Flutter test | `test/features/**` | test-yazici | 10–12 | `flutter test` |
-| 14 | Analiz uyarıları | Flutter | — | analiz-duzeltici | 13 | `flutter analyze` temiz |
-| 15 | Belgeler: D-035 (satır iskontosu), D-036 (müşteri erişim kapsamı + tek varsayılan liste); PROGRESS, README Durum, CLAUDE.md §10 sorusu yanıtlandı. | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
+| ✅ 13 | Widget testleri: 10–12 ekranları (her biri ≥1), Bayi/Personel'e Yönetim görünmez. | Flutter test | `test/features/**` | test-yazici | 10–12 | `flutter test` |
+| ✅ 14 | Analiz uyarıları | Flutter | — | analiz-duzeltici | 13 | `flutter analyze` temiz |
+| ✅ 15 | Belgeler: D-035 (satır iskontosu), D-036 (müşteri erişim kapsamı + tek varsayılan liste); PROGRESS, README Durum, CLAUDE.md §10 sorusu yanıtlandı. | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
 
 Sıra: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → … → 15. Ajanlar tek tek; her dönüşte diff kontrol, commit mesajı önerisi
 (ör. `feat(pricing): satır iskontosu ve tutar hesabı`, `feat(customers): müşteri API'si ve nesne bazlı erişim`).

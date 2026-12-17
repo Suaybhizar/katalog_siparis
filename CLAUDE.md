@@ -227,7 +227,7 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi?
 - Minimum sipariş tutarı veya koli bazlı satış zorunluluğu var mı?
-- İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?
+- ~~İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?~~ **Yanıtlandı (2026-12-17):** satır bazında yüzde (D-035). Kimin, en fazla yüzde kaç verebileceği Faz 5'te sorulacak.
 - ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı (2026-12-16):** hayır, bayi yalnızca görüntüler; siparişi Admin, Personel veya Satış Temsilcisi girer (D-028).
 - Siparişler e-posta/WhatsApp ile bildirilecek mi?
 - Ürün listesi şu an hangi formatta (Excel sütunları)?

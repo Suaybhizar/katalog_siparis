@@ -211,3 +211,38 @@
 **Karar:** `Products.Name` sütununun harmanlaması `Turkish_100_CI_AI` oldu (migration `ProductNameTurkishCollation`; EF, sütundaki indeksi aynı işlem içinde düşürüp yeniden kurar). Ada göre sıralama böylece Türkçe alfabeye uyar: Cilt, Çiçek, Ilık, Işık, İnci… Şampuan, Uzun, Ürün. Arama ise sorguda `EF.Functions.Collate(..., "Latin1_General_100_CI_AI")` ile ad ve marka adında `LIKE` olarak yapılır; `%`, `_` ve `[` kaçışlanır. Sayısal terim ayrıca barkod başıyla eşleşir. Harmanlama adları SQL Server'a özgü olduğu için arama `IProductSearch` arkasında, Infrastructure katmanında.
 **Neden:** Planda arama için de `Turkish_100_CI_AI` düşünülmüştü. LocalDB'de denendi: bu harmanlama Ş, Ö, Ç, Ğ, Ü'yü ayrı harf saydığı için "sampuan" ile "Şampuan"ı, "ornek" ile "Örnek"i eşleştirmiyor. `Latin1_General_100_CI_AI` ise "sampuan" → "Şampuan", "ISIK" → "ışık", "IZMIR" → "İzmir" eşleşmelerinin hepsini yapıyor. Bu, Flutter'daki `normalizeForSearch` ile aynı davranış; kullanıcı telefonda Türkçe klavye olmadan da arayabiliyor. Baştaki `%` yüzünden indeks zaten kullanılamadığı için sorguda harmanlama değiştirmenin performans bedeli yok.
 
+
+## D-035 · İskonto sipariş satırı bazında, yüzde olarak
+**Tarih:** 2026-12-17
+**Karar:**
+- İskonto sipariş satırında yüzde olarak tutulur. `OrderItems.DiscountRate` (5,2) ve `LineDiscount` (18,2) eklendi (migration `OrderItemDiscount`). Veritabanında check constraint'ler var: oran 0–100, iskonto tutarı negatif değil.
+- Satır tutarı tek yerde hesaplanır: `LineAmounts.Calculate(birim fiyat, adet, KDV, iskonto)`. Sıra: brüt = birim × adet → iskonto = brüt × oran → net = brüt − iskonto → KDV = net × KDV oranı. Her adım 2 haneye, `AwayFromZero` yuvarlanır (D-004). Sipariş toplamı satırların toplamıdır.
+- Sipariş bazında iskonto yok. Kimin, en fazla yüzde kaç iskonto verebileceği Faz 5 başında sorulacak.
+**Neden:** Kullanıcının kararı (2026-12-17). Toptan kozmetikte iskonto ürüne ve koliye göre değişir. Satır bazında yüzde, faturadaki satır iskontosuyla birebir örtüşür. Yuvarlamanın her adımda yapılması, satırların toplamı ile sipariş toplamının kuruşu kuruşuna aynı çıkmasını sağlar.
+
+## D-036 · Müşteri erişim kapsamı tek yerde; varsayılan fiyat listesi tek
+**Tarih:** 2026-12-17
+**Karar:**
+- Hangi kullanıcının hangi müşteriyi gördüğü `CustomerAccess` ile sorguda belirlenir: Admin ve Personel tümünü, Satış Temsilcisi yalnızca kendisine atananları, Bayi yalnızca kendi kaydını görür; başka rol hiçbirini göremez. Katalogdaki müşteri fiyatı isteği (D-032) de aynı kuralı kullanır.
+- Görünmeyen müşteri için 404 döner (403 değil). Böylece müşterinin var olup olmadığı sızmaz.
+- Müşteri, fiyat listesi ve özel fiyat yazma işlemleri yalnızca Admin'e açık. Fiyat listelerini Personel de okuyabilir. Özel fiyatlar yalnızca Admin'e açık; bayi kendi fiyatını katalogda görür.
+- Her zaman tam bir varsayılan liste vardır. Veritabanında filtreli benzersiz indeks bulunur (`IsDefault = 1`). Bir liste varsayılan yapılınca eskisi aynı işlemde bırakılır (`ExecuteInTransactionAsync`, önce eskisi düşürülür, sonra kaydedilir). Varsayılan işaret doğrudan kaldırılamaz (400). Varsayılan liste veya aktif müşteriye atanmış liste silinemez (409, kaç müşteriye atandığı mesajda yazar).
+- Kabul edilen risk: bağlantı hatasında EF'in yeniden deneme stratejisi işlemi baştan çalıştırır. İlk deneme veritabanına ulaşmışsa ikinci deneme eski RowVersion yüzünden 409 alabilir. Kullanıcı formu yeniler ve tekrar kaydeder; veri bozulmaz.
+**Neden:** Nesne bazlı yetki her uçta elle yazılırsa bir uçta unutulur (OWASP API1). Tek kural, tek test seti demek. Tek varsayılan liste kuralı fiyat önceliğinin (D-032) belirsiz kalmaması için gerekli. Kural yalnızca uygulamada olsaydı eşzamanlı iki istek iki varsayılan liste bırakabilirdi; indeks bunu veritabanında da engeller.
+
+## D-037 · Istanbul saati sabit UTC+3; geçerlilik ekranda gün bazında
+**Tarih:** 2026-12-17
+**Karar:**
+- Europe/Istanbul için saat dilimi paketi kullanılmaz; `core/formatting/istanbul_time.dart` sabit UTC+3 ile hesaplar. Türkiye 2016'dan beri yaz saati uygulamıyor. Kural değişirse yalnızca bu dosya değişir.
+- Fiyat listesinin geçerliliği ekranda "ilk geçerli gün" ve "son geçerli gün" olarak seçilir, iki uç dahil. Sunucuya `ValidFrom` = ilk günün Istanbul 00:00'ı, `ValidTo` = son günden sonraki günün Istanbul 00:00'ı (hariç) olarak UTC gider. Sunucudaki kural değişmez: `ValidFrom ≤ şimdi < ValidTo`.
+- Ekranda yazılan tutar (`1.234,56`) `parseMoneyInput` ile kuruşa (`int`), API'ye `kurusToApi` ile metne (`"1234.56"`) çevrilir. Üç ondalık hane, bozuk binlik ayırıcı veya 14 ve üstü hane reddedilir; sessiz yuvarlama yapılmaz.
+**Neden:** Kullanıcı "31 Ocak'a kadar" diye düşünür; dışlayıcı bitiş saatini ona göstermek hataya açıktır. Tek bir sabit için saat dilimi veritabanı indirmek (web'de yüzlerce KB) gereksiz. Para girişinde `double` kullanmamak D-030 ve CLAUDE.md §4 ile aynı gerekçeye dayanır.
+
+## D-038 · Yönetim ekranları: ürün kimliği katalogda, fiyat değişince katalog yenilenir
+**Tarih:** 2026-12-17
+**Karar:**
+- Katalogdaki ürün bilgisine (`ProductDto`) `Id` eklendi; değişiklik geriye uyumlu. Fiyat yönetimi uçları (`/price-lists/{id}/items/{productId}`, `/customers/{id}/prices/{productId}`) ürün kimliği istiyor. Yönetim ekranındaki ürün seçici, ayrı bir uç açmak yerine katalog aramasını (`GET /products?search=`) kullanır.
+- Flutter'da fiyat listesi, liste kalemi veya özel fiyat değişince `PricingActions` ilgili listeleri yeniler: müşteri formundaki liste seçicisini, katalog listesini ve ürün detayını. Böylece yönetici değişikliği katalogda hemen görür.
+- Sayfalı yönetim listelerinin durumu (`PagedState<T>`, `PagedController`) ortak. Fiyat diyaloğu ve ürün seçici, liste kalemleriyle özel fiyatlarda aynı.
+- Bayinin kendi müşteri kaydı, ayrıntı ucu yerine müşteri listesinden (`GET /customers`, sunucu ona yalnızca kendini döndürür) okunur. Ayrıntı görüntüleme KVKK için denetim kaydına yazılır (D-024); her açılışta bayi için kayıt üretmek gereksiz olurdu.
+**Neden:** Barkod iş anahtarıdır (CLAUDE.md §4), ama yönetim uçları veritabanı kimliğiyle çalışıyor; kimliği katalogda vermek en az değişiklikti. Fiyat sunucuda çözüldüğü için (D-032) istemci kendi önbelleğini bilinçli olarak tazelemek zorunda.
