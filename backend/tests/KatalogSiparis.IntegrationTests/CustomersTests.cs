@@ -312,6 +312,33 @@ public sealed class CustomersTests(ApiFactory factory)
         }
     }
 
+    [Fact]
+    public async Task Customer_stays_editable_after_its_sales_rep_is_deactivated()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var rep = await factory.CreateUserAsync(TestAuth.NewPassword(), UserRole.SalesRep);
+        var customer = await CreateAsync(admin, NewCode(), "Eski Temsilci", salesRepUserId: rep.Id);
+
+        var repDto = (await admin.GetFromJsonAsync<UserDto>($"{UsersPath}/{rep.Id}"))!;
+        (await admin.PutAsJsonAsync($"{UsersPath}/{rep.Id}",
+            new { fullName = repDto.FullName, role = "SalesRep", isActive = false, rowVersion = repDto.RowVersion }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Aynı (artık pasif) temsilci kalırken başka alan düzenlenebilir.
+        var update = await admin.PutAsJsonAsync($"{Path}/{customer.Id}",
+            UpdateBody("Yeni Unvan", Convert.ToBase64String(customer.RowVersion), salesRepUserId: rep.Id));
+        update.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = (await update.Content.ReadFromJsonAsync<CustomerDto>())!;
+        updated.Title.Should().Be("Yeni Unvan");
+        updated.SalesRepUserId.Should().Be(rep.Id);
+
+        // Ama pasif temsilci başka bir müşteriye yeni atanamaz.
+        var other = await CreateAsync(admin, NewCode(), "Başka Müşteri");
+        (await admin.PutAsJsonAsync($"{Path}/{other.Id}",
+            UpdateBody("Başka Müşteri", Convert.ToBase64String(other.RowVersion), salesRepUserId: rep.Id)))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     // ---------- Güncelleme ----------
 
     [Fact]

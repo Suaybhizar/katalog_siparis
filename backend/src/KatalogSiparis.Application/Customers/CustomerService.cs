@@ -100,7 +100,8 @@ public sealed class CustomerService(
         await RegistrationSupport.ValidateAsync(updateValidator, input, cancellationToken);
 
         var customer = await LoadVisibleForWriteAsync(id, cancellationToken);
-        await CustomerSupport.EnsureReferencesAsync(db, input.PriceListId, input.SalesRepUserId, cancellationToken);
+        await CustomerSupport.EnsureReferencesAsync(
+            db, input.PriceListId, input.SalesRepUserId, cancellationToken, currentSalesRepUserId: customer.SalesRepUserId);
 
         // Okunan sürüm eskiyse (hiçbir alan değişmese bile) çakışma.
         if (!customer.RowVersion.AsSpan().SequenceEqual(input.RowVersion))

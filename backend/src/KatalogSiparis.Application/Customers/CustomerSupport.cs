@@ -14,16 +14,22 @@ internal static class CustomerSupport
 
     public static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Fiyat listesi var olmalı; temsilci varsa rolü SalesRep ve aktif olmalı (yoksa 400).</summary>
+    /// <summary>
+    /// Fiyat listesi var olmalı; temsilci varsa rolü SalesRep olmalı (yoksa 400).
+    /// Yeni atanan temsilci aktif olmalı. Müşterinin mevcut temsilcisi sonradan pasif yapıldıysa ve değişmiyorsa
+    /// düzenleme engellenmez (<paramref name="currentSalesRepUserId"/>).
+    /// </summary>
     public static async Task EnsureReferencesAsync(
-        IAppDbContext db, int? priceListId, int? salesRepUserId, CancellationToken cancellationToken)
+        IAppDbContext db, int? priceListId, int? salesRepUserId, CancellationToken cancellationToken,
+        int? currentSalesRepUserId = null)
     {
         if (priceListId is { } listId && !await db.PriceLists.AnyAsync(p => p.Id == listId, cancellationToken))
         {
             throw RegistrationSupport.Invalid(nameof(CustomerInput.PriceListId), PriceListNotFoundMessage);
         }
+        var mustBeActive = salesRepUserId != currentSalesRepUserId;
         if (salesRepUserId is { } repId
-            && !await db.Users.AnyAsync(u => u.Id == repId && u.Role == UserRole.SalesRep && u.IsActive, cancellationToken))
+            && !await db.Users.AnyAsync(u => u.Id == repId && u.Role == UserRole.SalesRep && (u.IsActive || !mustBeActive), cancellationToken))
         {
             throw RegistrationSupport.Invalid(nameof(CustomerInput.SalesRepUserId), SalesRepNotFoundMessage);
         }
