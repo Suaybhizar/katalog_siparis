@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze:*)",
+      "Bash(flutter test:*)",
+      "Bash(flutter pub get)",
+      "Bash(dart format:*)",
+      "Bash(dart fix --apply)",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet test:*)"
+    ],
+    "deny": [
+      "Read(./build/**)",
+      "Read(./.dart_tool/**)",
+      "Read(./.idea/**)",
+      "Read(./android/.gradle/**)",
+      "Read(./android/app/build/**)",
+      "Read(./web/canvaskit/**)",
+      "Read(./pubspec.lock)",
+      "Read(./backend/**/bin/**)",
+      "Read(./backend/**/obj/**)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "dart tool/hooks/format_edited.dart",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

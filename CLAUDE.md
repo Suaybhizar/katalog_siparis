@@ -296,3 +296,14 @@ dotnet list package --vulnerable
 Flutter'ı API'ye bağlamak:
 `flutter run -d chrome --dart-define=API_BASE_URL=https://localhost:7001/api/v1`
 (Android emülatörde localhost yerine `10.0.2.2` kullan.)
+
+---
+
+## 14. Token tasarrufu
+
+- İşe başlamadan önce yalnızca görevle ilgili özellik klasörünü oku; tüm `lib/` veya `backend/` klasörünü tarama.
+- `docs/PROGRESS.md` uzun: oturum başında sadece en üstteki durum ve "sıradaki adım" kısmını oku, tamamını okuma.
+- Dart biçimlendirmesi otomatik (`tool/hooks/format_edited.dart` hook'u). Kodu elle biçimlendirmeye uğraşma.
+- Lint düzeltmeleri için `analiz-duzeltici`, Flutter widget testleri için `test-yazici` alt ajanlarını kullan (ucuz model).
+- Komut çıktısında sadece hata satırlarını özetle; uzun logu tekrar yazma.
+- Değişiklik sonunda `/kontrol` çalıştır. Yeni Flutter özelliği için `/yeni-ozellik` kullan.
