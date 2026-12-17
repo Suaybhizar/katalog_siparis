@@ -8,8 +8,8 @@ void main() {
     test('release derlemede sahte mod acilmaz', () {
       expect(
         () => ensureSafeConfig(releaseMode: true, useFakeApi: true),
-        throwsA(isA<StateError>().having(
-            (e) => e.message, 'message', contains('USE_FAKE_API'))),
+        throwsA(isA<StateError>()
+            .having((e) => e.message, 'message', contains('USE_FAKE_API'))),
       );
     });
 

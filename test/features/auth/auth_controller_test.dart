@@ -184,8 +184,8 @@ void main() {
 
       expect(token, 'sekme2-access');
       expect(repository.refreshCalls, 0);
-      expect(c.read(authControllerProvider).value!.refreshToken,
-          'sekme2-refresh');
+      expect(
+          c.read(authControllerProvider).value!.refreshToken, 'sekme2-refresh');
     });
 
     test('401 sonrasi depoda daha yeni token varsa cikis yapilmaz', () async {
@@ -301,10 +301,9 @@ class _OnlyTokenServer implements HttpClientAdapter {
       Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     seenAuth.add(options.headers['Authorization']);
     final ok = options.headers['Authorization'] == 'Bearer $token';
-    return ResponseBody.fromString('{}', ok ? 200 : 401,
-        headers: {
-          Headers.contentTypeHeader: [Headers.jsonContentType]
-        });
+    return ResponseBody.fromString('{}', ok ? 200 : 401, headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType]
+    });
   }
 
   @override

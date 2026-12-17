@@ -25,8 +25,7 @@ abstract final class Env {
 /// `main` bunu `runApp`'tan once cagirir; hata firlarsa uygulama acilmaz.
 void ensureSafeConfig({required bool releaseMode, required bool useFakeApi}) {
   if (releaseMode && useFakeApi) {
-    throw StateError(
-        'Release derlemede USE_FAKE_API açık olamaz. '
+    throw StateError('Release derlemede USE_FAKE_API açık olamaz. '
         '--dart-define=USE_FAKE_API=false ile derleyin.');
   }
 }
