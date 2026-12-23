@@ -77,8 +77,7 @@ class _Server implements HttpClientAdapter {
 }
 
 ApiOrderRepository _api(_Server server) => ApiOrderRepository(
-    Dio(BaseOptions(baseUrl: 'https://api.test'))
-      ..httpClientAdapter = server);
+    Dio(BaseOptions(baseUrl: 'https://api.test'))..httpClientAdapter = server);
 
 /// Ilk gonderimi ag hatasiyla dusuren, sonrakileri gecen sahte depo.
 class _FlakyOrders extends FakeOrderRepository {

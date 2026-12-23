@@ -23,6 +23,10 @@ enum UserRole {
   /// Yonetim ekranlari (musteri, fiyat listesi, ozel fiyat) yalnizca admin.
   bool get isAdmin => this == admin;
 
+  /// Raporlar (sipariş özeti) Admin ve Personel. Personel Yönetim sekmesinde
+  /// yalnızca raporları görür.
+  bool get canViewReports => this == admin || this == staff;
+
   static UserRole fromApi(String value) => UserRole.values.firstWhere(
         (r) => r.apiName == value,
         orElse: () => throw FormatException('Bilinmeyen rol: $value'),

@@ -1,18 +1,22 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../auth/presentation/widgets/user_menu_button.dart';
 
-/// Yonetim bolumu. Yalnizca admin gorur (sekme ve /admin korumasi);
-/// bu yalnizca gorunum icindir, asil yetki sunucudadir (403).
+/// Yonetim bolumu. Admin hepsini, Personel yalnizca [adminOnly] olmayanlari
+/// gorur (sekme ve /admin korumasi); bu yalnizca gorunum icindir, asil yetki
+/// sunucudadir (403).
 class AdminSection {
   const AdminSection({
     required this.title,
     required this.description,
     required this.icon,
     this.path,
+    this.adminOnly = true,
   });
 
   final String title;
@@ -21,9 +25,20 @@ class AdminSection {
 
   /// Ekran henuz yoksa null: kart "Yakında" olarak pasif gorunur.
   final String? path;
+
+  /// false ise Personel de gorur (raporlar).
+  final bool adminOnly;
 }
 
 const adminSections = [
+  AdminSection(
+    title: 'Sipariş özeti',
+    description: 'Seçtiğin tarih aralığında gün gün sipariş sayısı ve KDV '
+        'dahil toplam.',
+    icon: Icons.insights_outlined,
+    path: '/admin/reports/order-summary',
+    adminOnly: false,
+  ),
   AdminSection(
     title: 'Müşteriler',
     description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
@@ -40,13 +55,18 @@ const adminSections = [
   ),
 ];
 
-class AdminHomeScreen extends StatelessWidget {
+class AdminHomeScreen extends ConsumerWidget {
   const AdminHomeScreen({super.key, this.sections = adminSections});
 
   final List<AdminSection> sections;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAdmin = ref.watch(currentUserProvider)?.role.isAdmin ?? false;
+    final visible = [
+      for (final s in sections)
+        if (isAdmin || !s.adminOnly) s,
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Yönetim'),
@@ -76,7 +96,7 @@ class AdminHomeScreen extends StatelessWidget {
                     spacing: gap,
                     runSpacing: gap,
                     children: [
-                      for (final s in sections)
+                      for (final s in visible)
                         SizedBox(
                           width: cardWidth,
                           child: _SectionCard(section: s),

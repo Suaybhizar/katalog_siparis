@@ -31,6 +31,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
+  - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç)
 - [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).

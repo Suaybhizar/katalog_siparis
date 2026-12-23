@@ -1,0 +1,170 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/features/auth/domain/user_role.dart';
+import 'package:katalog_siparis/features/reports/application/report_providers.dart';
+import 'package:katalog_siparis/features/reports/domain/order_summary_report.dart';
+import 'package:katalog_siparis/features/reports/domain/report_repository.dart';
+import 'package:katalog_siparis/features/reports/presentation/order_summary_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/auth_overrides.dart';
+
+const _phone = Size(400, 800);
+const _wide = Size(1280, 800);
+
+/// 23.12.2026 Istanbul 12:00.
+DateTime _now() => DateTime.utc(2026, 12, 23, 9);
+
+/// İstekleri kaydeder; boş gün listesi veya hata istenebilir.
+class _Repo implements ReportRepository {
+  _Repo({this.empty = false, this.fail = false});
+
+  final bool empty;
+  bool fail;
+  final requests = <ReportDateRange>[];
+
+  @override
+  Future<OrderSummaryReport> getOrderSummary(ReportDateRange range) async {
+    requests.add(range);
+    if (fail) throw Exception('ağ');
+    final days = empty
+        ? const <DailyOrderTotal>[]
+        : [
+            DailyOrderTotal(
+                day: DateTime.utc(2026, 12, 21),
+                orderCount: 2,
+                grandTotalKurus: 123456),
+            DailyOrderTotal(
+                day: DateTime.utc(2026, 12, 23),
+                orderCount: 1,
+                grandTotalKurus: 50000),
+          ];
+    return OrderSummaryReport(
+      from: range.from,
+      to: range.to,
+      days: days,
+      totalOrderCount: empty ? 0 : 3,
+      totalGrandTotalKurus: empty ? 0 : 173456,
+    );
+  }
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  ReportRepository repo, {
+  Size size = _phone,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      ...signedInAs(UserRole.staff),
+      reportRepositoryProvider.overrideWithValue(repo),
+      reportClockProvider.overrideWithValue(_now),
+    ],
+    child: MaterialApp(
+      locale: const Locale('tr', 'TR'),
+      supportedLocales: const [Locale('tr', 'TR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      home: const OrderSummaryScreen(),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('varsayilan son 7 gun: gun gun tablo ve genel toplam',
+      (tester) async {
+    final repo = _Repo();
+    await _pump(tester, repo);
+
+    expect(
+        repo.requests.single,
+        ReportDateRange(
+            from: DateTime.utc(2026, 12, 17), to: DateTime.utc(2026, 12, 23)));
+    expect(find.text('17.12.2026 – 23.12.2026'), findsOneWidget);
+    expect(find.text('21.12.2026 Pzt'), findsOneWidget);
+    expect(find.text('23.12.2026 Çar'), findsOneWidget);
+    expect(find.textContaining('1.234,56'), findsOneWidget);
+
+    final total = find.byKey(const Key('order-summary-total'));
+    expect(find.descendant(of: total, matching: find.text('Genel toplam')),
+        findsOneWidget);
+    expect(
+        find.descendant(of: total, matching: find.text('3')), findsOneWidget);
+    expect(
+        find.descendant(of: total, matching: find.textContaining('1.734,56')),
+        findsOneWidget);
+    final selected =
+        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Son 7 gün'));
+    expect(selected.selected, isTrue);
+  });
+
+  testWidgets('hazir aralik secilince rapor yeniden istenir', (tester) async {
+    final repo = _Repo();
+    await _pump(tester, repo);
+
+    await tester.tap(find.text('Bu ay'));
+    await tester.pumpAndSettle();
+
+    expect(
+        repo.requests.last,
+        ReportDateRange(
+            from: DateTime.utc(2026, 12, 1), to: DateTime.utc(2026, 12, 23)));
+    expect(find.text('01.12.2026 – 23.12.2026'), findsOneWidget);
+  });
+
+  testWidgets('tarih araligi secicisi acilir', (tester) async {
+    await _pump(tester, _Repo());
+
+    await tester.tap(find.byIcon(Icons.date_range_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tarih aralığı'), findsOneWidget);
+    expect(find.text('Uygula'), findsOneWidget);
+    // Telefonda tam ekran secici: kapatma simgesiyle cikilir.
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderSummaryScreen), findsOneWidget);
+  });
+
+  testWidgets('siparis yoksa bos durum', (tester) async {
+    await _pump(tester, _Repo(empty: true));
+
+    expect(find.text('Bu aralıkta sipariş yok'), findsOneWidget);
+    expect(find.byKey(const Key('order-summary-total')), findsNothing);
+  });
+
+  testWidgets('hata ve tekrar dene', (tester) async {
+    final repo = _Repo(fail: true);
+    await _pump(tester, repo);
+
+    expect(find.text('Rapor yüklenemedi'), findsOneWidget);
+
+    repo.fail = false;
+    await tester.tap(find.text('Tekrar dene'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('order-summary-total')), findsOneWidget);
+  });
+
+  for (final size in const [_phone, _wide]) {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('${size.width.toInt()} px, yazi olcegi $scale: tasma yok',
+          (tester) async {
+        await _pump(tester, _Repo(), size: size, textScale: scale);
+
+        expect(find.text('Genel toplam'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+}

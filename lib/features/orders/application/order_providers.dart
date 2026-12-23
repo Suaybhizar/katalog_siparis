@@ -3,7 +3,8 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
-import '../../catalog/application/catalog_providers.dart' show catalogSessionProvider;
+import '../../catalog/application/catalog_providers.dart'
+    show catalogSessionProvider;
 import '../../customers/application/customer_providers.dart';
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';

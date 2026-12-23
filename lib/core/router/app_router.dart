@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/admin/presentation/admin_home_screen.dart';
+import '../../features/reports/presentation/order_summary_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
 import '../../features/pricing/presentation/customer_prices_screen.dart';
@@ -35,7 +36,8 @@ import 'auth_redirect.dart';
 ///   /orders                Siparisler         (sekme 3)
 ///   /orders/:id            Siparis detayi
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
-///   /admin                 Yonetim (sekme 4, yalnizca admin)
+///   /admin                 Yonetim (sekme 4, admin; Personel yalnizca raporlar)
+///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
 ///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
@@ -153,13 +155,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          // Yonetim (yalnizca admin; /admin korumasi auth_redirect'te).
+          // Yonetim (admin; Personel yalnizca raporlar; koruma auth_redirect'te).
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/admin',
                 builder: (context, state) => const AdminHomeScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'reports/order-summary',
+                    builder: (context, state) => const OrderSummaryScreen(),
+                  ),
                   GoRoute(
                     path: 'customers',
                     builder: (context, state) =>

@@ -240,7 +240,8 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
     if (order == null) {
       final error = ref.read(orderSubmitProvider).error;
       messenger.showSnackBar(
-        SnackBar(content: Text(orderActionErrorMessage(error ?? 'Bilinmeyen hata'))),
+        SnackBar(
+            content: Text(orderActionErrorMessage(error ?? 'Bilinmeyen hata'))),
       );
       return;
     }

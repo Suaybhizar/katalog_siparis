@@ -11,6 +11,9 @@ import 'package:katalog_siparis/features/customers/application/customer_provider
 import 'package:katalog_siparis/features/customers/data/fake_customer_repository.dart';
 import 'package:katalog_siparis/features/orders/application/order_providers.dart';
 import 'package:katalog_siparis/features/orders/data/fake_order_repository.dart';
+import 'package:katalog_siparis/features/reports/application/report_providers.dart';
+import 'package:katalog_siparis/features/reports/data/fake_report_repository.dart';
+import 'package:katalog_siparis/features/reports/presentation/order_summary_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/auth_overrides.dart';
@@ -35,6 +38,7 @@ Future<GoRouter> _pump(
       productRepositoryProvider.overrideWithValue(FakeProductRepository()),
       customerRepositoryProvider.overrideWithValue(FakeCustomerRepository()),
       orderRepositoryProvider.overrideWithValue(FakeOrderRepository()),
+      reportRepositoryProvider.overrideWithValue(FakeReportRepository()),
     ],
     child: const App(),
   ));
@@ -69,8 +73,34 @@ void main() {
     });
   }
 
+  for (final size in const [_phone, _wide]) {
+    final layout = size == _phone ? 'telefon' : 'geniş ekran';
+
+    testWidgets('Personel: Yönetim sekmesinde yalnizca Sipariş özeti ($layout)',
+        (tester) async {
+      final router = await _pump(tester, UserRole.staff, size: size);
+
+      await tester.tap(find.text('Yönetim'));
+      await tester.pumpAndSettle();
+
+      expect(_location(router), '/admin');
+      expect(find.text('Sipariş özeti'), findsOneWidget);
+      expect(find.text('Müşteriler'), findsNothing);
+      expect(find.text('Fiyat listeleri'), findsNothing);
+
+      await tester.tap(find.text('Sipariş özeti'));
+      await tester.pumpAndSettle();
+      expect(_location(router), '/admin/reports/order-summary');
+      expect(find.byType(OrderSummaryScreen), findsOneWidget);
+
+      router.go('/admin/customers');
+      await tester.pumpAndSettle();
+      expect(_location(router), '/');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final role in const [
-    UserRole.staff,
     UserRole.salesRep,
     UserRole.dealer,
   ]) {

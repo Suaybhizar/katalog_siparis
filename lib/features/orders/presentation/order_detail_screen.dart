@@ -160,8 +160,9 @@ class _OrderSummary extends StatelessWidget {
     );
   }
 
-  static String _rate(double r) =>
-      r == r.truncateToDouble() ? r.toInt().toString() : r.toString().replaceAll('.', ',');
+  static String _rate(double r) => r == r.truncateToDouble()
+      ? r.toInt().toString()
+      : r.toString().replaceAll('.', ',');
 
   Widget _row(String label, String value, {TextStyle? style}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),

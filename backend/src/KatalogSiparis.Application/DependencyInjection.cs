@@ -5,6 +5,7 @@ using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Orders;
 using KatalogSiparis.Application.Pricing;
 using KatalogSiparis.Application.Products;
+using KatalogSiparis.Application.Reports;
 using KatalogSiparis.Application.Users;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<CustomerPriceService>();
         services.AddScoped<OrderService>();
         services.AddScoped<OrderCreationService>();
+        services.AddScoped<ReportService>();
         return services;
     }
 }

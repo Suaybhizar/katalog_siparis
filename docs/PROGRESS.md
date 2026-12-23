@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (Faz 5 tamamlandı)
+**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (Faz 5 tamamlandı; sipariş özeti raporu Faz 9'dan öne alındı)
 
 ## Faz durumu
 
@@ -18,7 +18,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Kısmen: görsel yükleme tamam (2026-12-23) |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
-| 9 | Raporlar | — |
+| 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
 
 🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
@@ -442,8 +442,15 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
 
+## Sipariş özeti raporu (2026-12-23, Faz 9'dan öne alındı)
+- Sunucu: `GET /api/v1/reports/order-summary?from=yyyy-MM-dd&to=yyyy-MM-dd`, yalnızca Admin ve Personel (`StaffOrAdmin`). Günler Europe/Istanbul'a göre gruplanır, iki uç dahil, en fazla 366 gün. İptal edilen siparişler hariç. Ayrıntı: D-042.
+- Uygulama: `features/reports` (Fake + Api repository). Yönetim → "Sipariş özeti": tarih aralığı seçici, hazır aralıklar (Son 7 gün, Son 30 gün, Bu ay), gün gün tablo ve genel toplam.
+- Personel artık Yönetim sekmesini görüyor ama yalnızca raporları açabiliyor (`/admin` ve `/admin/reports/...`).
+- Testler: birim testleri (Istanbul günü sınırı, gruplama), entegrasyon testleri (401, 403, 400, 200, iptal hariç), widget ve veri testleri. Flutter 348 ve backend 229 + 323 test geçiyor.
+
 ## Sıradaki adım
 1. **Faz 5'i elle doğrula (önerilen):** API'yi başlat, Chrome'da temsilciyle müşteri seç, ürün ekle, siparişi gönder; Siparişler'de numaralı siparişi aç, durumu ilerlet. Aynı anda iki sekmeden gönderimde tek sipariş oluştuğunu gör.
 2. **`integration_test`'i cihazda çalıştır:** Android cihaz/emülatör bağla, `flutter test integration_test -d <id>`.
 3. **Faz 6 — kalanlar:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu, 5 MB sınırı). Görsel yüklemeyi Chrome ve Android'de elle dene. Başta sorulacak: mevcut ürün listesinin Excel sütunları.
-4. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
+4. **Sipariş özetini elle dene:** API'yi başlat, Admin ve Personel ile Chrome'da Yönetim → Sipariş özeti ekranını aç. Gece yarısına yakın verilen bir siparişin doğru güne düştüğünü kontrol et.
+5. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.

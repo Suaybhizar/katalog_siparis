@@ -64,18 +64,29 @@ void main() {
       expect(redirect('/product/8690000000011', role: UserRole.dealer), isNull);
     });
 
-    test('yonetim ekranlarini yalnizca admin acar', () {
+    test('yonetim ekranlarini admin acar; Personel yalnizca raporlari', () {
       expect(redirect('/admin', role: UserRole.admin), isNull);
       expect(redirect('/admin/customers/5', role: UserRole.admin), isNull);
       expect(
           redirect('/admin/customers/5/prices', role: UserRole.admin), isNull);
+      expect(redirect('/admin/reports/order-summary', role: UserRole.admin),
+          isNull);
       for (final role in [UserRole.staff, UserRole.salesRep, UserRole.dealer]) {
-        expect(redirect('/admin', role: role), '/');
         expect(redirect('/admin/price-lists', role: role), '/');
         expect(redirect('/admin/price-lists/1/edit', role: role), '/');
         expect(redirect('/admin/customers/5/prices', role: role), '/');
+        // "/admin/reportsx" rapor sayilmaz.
+        expect(redirect('/admin/reportsx', role: role), '/');
+      }
+      for (final role in [UserRole.salesRep, UserRole.dealer]) {
+        expect(redirect('/admin', role: role), '/');
+        expect(redirect('/admin/reports/order-summary', role: role), '/');
         expect(redirect('/login?from=%2Fadmin', role: role), '/');
       }
+      expect(redirect('/admin', role: UserRole.staff), isNull);
+      expect(redirect('/admin/reports/order-summary', role: UserRole.staff),
+          isNull);
+      expect(redirect('/login?from=%2Fadmin', role: UserRole.staff), '/admin');
       expect(redirect('/login?from=%2Fadmin', role: UserRole.admin), '/admin');
       // "/administration" gibi benzer adresler yonetim sayilmaz.
       expect(redirect('/adminx', role: UserRole.staff), isNull);

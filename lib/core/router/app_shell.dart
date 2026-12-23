@@ -9,7 +9,7 @@ import '../theme/app_tokens.dart';
 
 /// Uygulama kabugu: Katalog, Sepet, Siparisler ve Yonetim sekmeleri.
 /// Bayi siparis vermedigi icin Sepet sekmesini gormez (D-028); Yonetim
-/// sekmesini yalnizca admin gorur.
+/// sekmesini admin ve Personel gorur (Personel yalnizca raporlari).
 ///
 /// - Telefon (< 600 px): alt menu (NavigationBar).
 /// - Tablet ve web (>= 600 px): sol yan menu (NavigationRail); genis
@@ -42,7 +42,8 @@ class AppShell extends ConsumerWidget {
 
     final role = ref.watch(currentUserProvider)?.role;
     final canOrder = role?.canPlaceOrders ?? false;
-    final isAdmin = role?.isAdmin ?? false;
+    final showAdmin =
+        (role?.isAdmin ?? false) || (role?.canViewReports ?? false);
     final destinations = [
       (
         branch: 0,
@@ -63,7 +64,7 @@ class AppShell extends ConsumerWidget {
         selected: const Icon(Icons.receipt_long_rounded),
         label: 'Siparişler',
       ),
-      if (isAdmin)
+      if (showAdmin)
         (
           branch: 3,
           icon: const Icon(Icons.admin_panel_settings_outlined),

@@ -33,6 +33,7 @@ Future<GoRouter> _pump(
   Size size = _phone,
   double textScale = 1,
   List<AdminSection>? sections,
+  UserRole role = UserRole.admin,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -40,7 +41,7 @@ Future<GoRouter> _pump(
 
   final router = _router(sections: sections);
   await tester.pumpWidget(ProviderScope(
-    overrides: signedInAs(UserRole.admin),
+    overrides: signedInAs(role),
     child: MaterialApp.router(
       routerConfig: router,
       builder: (context, child) => MediaQuery(
@@ -79,6 +80,17 @@ void main() {
     _expectDefaultSectionTitles();
     expect(find.text('Müşteriler'), findsOneWidget, reason: 'görev 10');
     expect(find.byType(UserMenuButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Personel yalnizca adminOnly olmayan bolumleri gorur',
+      (tester) async {
+    await _pump(tester, role: UserRole.staff);
+
+    expect(find.text('Sipariş özeti'), findsOneWidget);
+    for (final s in adminSections.where((s) => s.adminOnly)) {
+      expect(find.text(s.title), findsNothing);
+    }
     expect(tester.takeException(), isNull);
   });
 

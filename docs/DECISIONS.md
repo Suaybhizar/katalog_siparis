@@ -285,3 +285,13 @@
 - Dosya diskte varsa `imageUrl` sonuna `?v={değişme zamanı}` eklenir; yoksa adres eskisi gibidir.
 - Kabul edilen risk: dosya taşındıktan sonra veritabanı onayı (commit) kalıcı olarak başarısız olursa yeni dosya klasörde kalır. Tür aynıysa eski görselin yerini almış olur; tekrar yükleme durumu düzeltir.
 **Neden:** Uzantı ve Content-Type istemcinin beyanıdır, tek başına güvenilmez. Dosya adını sunucunun üretmesi klasör dışına yazmayı ve kişisel bilgi içeren adların sızmasını önler. Görseller bir gün önbellekte kaldığı için (D-031) aynı adlı yeni görsel ancak farklı adresle hemen görünür. Görsel küçültme bu karara dahil değil; ücretsiz lisanslı bir kütüphane ayrıca seçilecek.
+
+## D-042 · Sipariş özeti raporu: Istanbul günü, iptal hariç, gruplama bellekte
+**Tarih:** 2026-12-23
+**Karar:**
+- `GET /api/v1/reports/order-summary?from&to` (iki uç dahil, Istanbul takvim günü, en fazla 366 gün). Yalnızca Admin ve Personel erişebilir. Sorgu yine de `OrderAccess` ile daraltılır.
+- Gün, siparişin `CreatedAt` değerinin Europe/Istanbul karşılığıdır. Siparişler doğrudan Gönderildi durumunda oluştuğu için bu, gönderim günüyle aynıdır (D-040). Yalnızca İptal hariç tutulur.
+- Aralık sınırları `TimeZoneInfo("Europe/Istanbul")` ile UTC'ye çevrilir. Veritabanından yalnızca `CreatedAt` ve `GrandTotal` okunur, gruplama bellekte yapılır.
+- Yanıtta yalnızca siparişi olan günler bulunur. Tutarlar metin olarak döner (D-030).
+- Arayüzde Personel Yönetim sekmesini görür, ama yalnızca `adminOnly: false` olan bölümleri (raporları) açabilir.
+**Neden:** Saat dilimi kuralı SQL'e taşınmayınca tek yerde kalır ve birim testiyle kanıtlanır. Aralık sınırlı olduğundan bellekte gruplamanın maliyeti düşüktür. Rapor yeni bir sekme açmak yerine Yönetim'in altında durur; böylece ileride eklenecek raporlar (Faz 9) aynı yere girer.
