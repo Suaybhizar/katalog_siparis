@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (Faz 5 tamamlandı; sipariş özeti raporu Faz 9'dan öne alındı)
+**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (5B tamamlandı; Faz 6 kısmen yapıldı; sipariş özeti raporu Faz 9'dan öne alındı)
 
 ## Faz durumu
 
@@ -15,11 +15,13 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
+| 5B | Sipariş düzeltmeleri: bayi sepeti, adet bazlı miktar, bayinin onaydan önce iptali | ✅ Tamamlandı (2026-12-23) |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Kısmen: görsel yükleme tamam (2026-12-23) |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
 | 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
+| 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | — (2026-12-23'te eklendi; biçimi bu fazda kararlaştırılacak) |
 
 🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
 
@@ -435,12 +437,13 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
-- Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
+- Minimum sipariş tutarı? (Koli zorunluluğu yok, adet bazında: D-044.)
+- Personel/Satış Temsilcisi müdahalesinde "yönetici izni" nasıl işleyecek: kalıcı yetki mi, her müdahalede Admin onayı mı? (Faz 11 başında)
 - İskontoyu kim, en fazla yüzde kaç verebilir? (Faz 5)
 - Sipariş bildirimi e-posta/WhatsApp ile olacak mı? (Faz 5)
 - Mevcut ürün listesinin Excel sütunları? (Faz 6)
 
-Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
+Yanıtlanan: Bayi sepetle kendi adına sipariş verir; satış adet bazında (2026-12-23, D-044; D-028'in yerine). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
 
 ## Sipariş özeti raporu (2026-12-23, Faz 9'dan öne alındı)
 - Sunucu: `GET /api/v1/reports/order-summary?from=yyyy-MM-dd&to=yyyy-MM-dd`, yalnızca Admin ve Personel (`StaffOrAdmin`). Günler Europe/Istanbul'a göre gruplanır, iki uç dahil, en fazla 366 gün. İptal edilen siparişler hariç. Ayrıntı: D-042.
@@ -448,8 +451,45 @@ Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028
 - Personel artık Yönetim sekmesini görüyor ama yalnızca raporları açabiliyor (`/admin` ve `/admin/reports/...`).
 - Testler: birim testleri (Istanbul günü sınırı, gruplama), entegrasyon testleri (401, 403, 400, 200, iptal hariç), widget ve veri testleri. Flutter 348 ve backend 229 + 323 test geçiyor.
 
+## Geliştirme veritabanı SQL Server'a taşındı (2026-12-23)
+- Bağlantı dizesi `Server=SUAYB` (SQL Server 2025 Developer, Windows kimlik doğrulaması, SSMS 22) oldu. Testler LocalDB'de kaldı. Ayrıntı: D-043.
+- API açılışta 4 migration'ı uyguladı ve seed'i yükledi: 15 tablo, 30 ürün, 5 müşteri, 4 kullanıcı. `/health` 200 döndü.
+- LocalDB'deki eski `KatalogSiparis` veritabanı silinmedi.
+
+## Kullanıcı geri bildirimi ve Faz 5B (2026-12-23)
+- Kullanıcı, elle denediği diğer özelliklerin çalıştığını bildirdi. Eksik bulunanlar: bayide sepet yok, sepet koli bazında.
+- Yeni istekler Faz 5B olarak eklendi (D-044): bayiye sepet ve sipariş verme, miktar adet bazında, bayi kendi siparişini Gönderildi durumundayken iptal edebilir. Bayinin durumu izlemesi zaten çalışıyor.
+- Personel ve Satış Temsilcisinin yönetici izniyle müdahalesi kullanıcı isteğiyle en sona, Faz 11'e alındı; biçimi o zaman kararlaştırılacak. O zamana kadar mevcut kural (D-039) geçerli.
+
+## Faz 5B — Sipariş düzeltmeleri (2026-12-23)
+Plan: [faz-5B-plan.md](faz-5B-plan.md). Kararlar: D-044. Migration ve yeni paket yok.
+
+### Bitti tanımı
+- [x] Bayi kendi adına sipariş veriyor; müşterisi sunucuda kullanıcısından alınıyor (`OrderCreateTests`, `dealer_order_flow_test`).
+- [x] Bayi başka müşteri adına veremiyor: 403, kayıt oluşmuyor.
+- [x] Bayi Gönderildi durumundaki kendi siparişini iptal edebiliyor; siparişi firma girmiş olsa da (`OrderStatusTests`).
+- [x] Başka geçiş (403/409) ve başkasının siparişi (404) reddediliyor; bütün geçiş matrisi birim testinde.
+- [x] Sepette miktar adet bazında; koli içi yalnızca bilgi.
+
+Testler (faz kapanışı): Flutter 355, backend 229 birim + 333 entegrasyon geçti. `flutter analyze` temiz, derleme uyarısız.
+
+### Güvenlik (Bölüm 8)
+- [x] Nesne bazlı yetki sunucuda, sorgu ve serviste; başka müşteri isteğinde müşterinin varlığı sızmıyor.
+- [x] Fiyat ve toplam istemciden alınmıyor; bayi iskontosu 400 ile reddediliyor.
+- [x] Açığı bilinen NuGet paketi yok.
+
+### Bilinen eksik
+- Kullanıcı bayi siparişini ve iptalini örnek veri modunda denedi, çalışıyor. Gerçek API ile henüz denenmedi.
+
+### Elle denemede bulunan (düzeltildi)
+- "Sipariş yöneticiye düşmüyor": uygulama düz `flutter run` ile örnek veri modunda açılmıştı; bu modda siparişler yalnızca o pencerenin belleğinde. Ayrıca sipariş listesi bir kez yükleniyor, yeni siparişi göstermiyordu. Artık Siparişler sekmesine dokununca yenileniyor ve üstte "Yenile" düğmesi var (testli).
+- "İptal edilen sipariş özette kalıyor": rapor ekranı sekme değişince açık kalıyor ve eski veriyi gösteriyordu. Yönetim sekmesine dokununca yenileniyor; rapora durumlara göre dağılım eklendi (D-045).
+- Siparişler listesine durum filtresi eklendi (Tümü, Onay bekleyen, Onaylanan, Hazırlanan, Sevk edilen, Teslim edilen, İptal edilen); süzme sunucuda, sonraki sayfalar da aynı filtreyle gelir.
+- Son durum: Flutter 365, backend 230 birim testi geçiyor. Entegrasyonda 333 testin 332'si geçti; kalan `Kestrel_request_limit_is_reported_as_400`, geliştirme API'si açıkken 5000 portu dolu olduğu için kalıyor. API kapalıyken yeniden çalıştırılmalı.
+- `Same_format_replaces_content_and_changes_version` (görsel yükleme) bir çalıştırmada kaldı, sonraki 5 çalıştırmada geçti; nedeni araştırılmadı.
+
 ## Sıradaki adım
-1. **Faz 5'i elle doğrula (önerilen):** API'yi başlat, Chrome'da temsilciyle müşteri seç, ürün ekle, siparişi gönder; Siparişler'de numaralı siparişi aç, durumu ilerlet. Aynı anda iki sekmeden gönderimde tek sipariş oluştuğunu gör.
+1. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
 2. **`integration_test`'i cihazda çalıştır:** Android cihaz/emülatör bağla, `flutter test integration_test -d <id>`.
 3. **Faz 6 — kalanlar:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu, 5 MB sınırı). Görsel yüklemeyi Chrome ve Android'de elle dene. Başta sorulacak: mevcut ürün listesinin Excel sütunları.
 4. **Sipariş özetini elle dene:** API'yi başlat, Admin ve Personel ile Chrome'da Yönetim → Sipariş özeti ekranını aç. Gece yarısına yakın verilen bir siparişin doğru güne düştüğünü kontrol et.

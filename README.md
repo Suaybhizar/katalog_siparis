@@ -22,16 +22,17 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] İstemci: müşteri seçimi API'den (sayfalı, Türkçe sunucu araması)
   - [x] Yönetim sekmesi (yalnızca admin): müşteri ekle/düzenle/sil, fiyat listeleri (varsayılan, Istanbul gününe göre geçerlilik, ürün fiyatları), müşteriye özel fiyatlar
 - [x] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
-  - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
+  - [x] İstemci: adet bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
   - [x] Durum akışı: sunucuda geçiş kuralları (geçersiz geçiş 409), rol/sahiplik yetkisi, durum geçmişi tablosu; detay ekranında sonraki adım düğmeleri ve geçmiş
-  - [x] Sipariş oluşturma ve listeleme API'si, idempotency
+  - [x] Sipariş oluşturma ve listeleme API'si, idempotency; listede durum filtresi
   - [x] `integration_test` akışı: giriş → katalog → sepet → sipariş → liste → detay
+- [x] **Faz 5B — Sipariş düzeltmeleri:** bayi sepetle kendi adına sipariş verir, miktar adet bazında, bayi onaydan önce iptal edebilir
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
   - [x] Görsel yükleme: API (yalnızca admin, JPG/PNG/WebP, en fazla 2 MB) ve ürün detayında "Görsel yükle" düğmesi
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
-  - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç)
+  - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım
 - [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).
@@ -58,7 +59,13 @@ backend/
     KatalogSiparis.IntegrationTests/  WebApplicationFactory + ayrı LocalDB test veritabanı
 ```
 
-**Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server LocalDB. Docker gerekmez.
+**Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server (geliştirme veritabanı) ve SQL Server LocalDB (entegrasyon testleri). Docker gerekmez.
+
+Geliştirme veritabanı `appsettings.json` içinde `Server=SUAYB` (Windows kimlik doğrulaması) olarak ayarlı. Başka bir bilgisayarda kendi sunucunu yazman gerekir; bunu repodaki dosyayı değiştirmeden yapabilirsin:
+
+```
+dotnet user-secrets set "ConnectionStrings:Default" "Server=<sunucu>;Database=KatalogSiparis;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True" --project src/KatalogSiparis.Api
+```
 
 ```
 cd backend
@@ -121,11 +128,11 @@ test/
   features/catalog/product_dto_test.dart         API JSON → domain modeli
   features/catalog/catalog_layout_test.dart      Telefon/geniş ekran yerleşimi, sıralama, Türkçe alfabe
   features/customers/customer_pricing_test.dart  Fiyat sırası: özel → liste → genel
-  features/orders/order_line_test.dart           Koli × adet, satır KDV'si, yuvarlama
+  features/orders/order_line_test.dart           Adet × birim fiyat, satır KDV'si, yuvarlama
   features/orders/cart_controller_test.dart      Sepet işlemleri, müşteri değişince fiyat, sipariş gönderme
   features/orders/order_flow_test.dart           Uçtan uca: müşteri seç → sepete ekle → gönder (telefon ve geniş ekran)
   core/auth_interceptor_test.dart                Bearer başlığı, 401'de tek yenileme, sonsuz döngü yok
-  features/auth/auth_redirect_test.dart          Router koruması: girişsiz → /login, bayi sepete giremez, dış yönlendirme yok
+  features/auth/auth_redirect_test.dart          Router koruması: girişsiz → /login, bayi müşteri seçimine giremez, dış yönlendirme yok
   features/auth/auth_controller_test.dart        Oturum yükleme/saklama, giriş/çıkış, eşzamanlı yenileme
   features/auth/login_flow_test.dart             Giriş ekranı, hata mesajı, buton kilidi, bayi arayüzü, çıkış
 ```
@@ -159,10 +166,10 @@ lib/
       application/           Müşteri listesi, arama, seçili müşteri, müşteri fiyatları
       presentation/          Müşteri seçimi, başlıktaki müşteri düğmesi
     orders/
-      domain/                Order, OrderLine (koli, KDV), OrderStatus, OrderRepository
+      domain/                Order, OrderLine (adet, KDV), OrderStatus, OrderRepository
       data/                  Fake ve Api repository
       application/           CartController (sepet), sepet satırları ve toplamlar, sipariş gönderme
-      presentation/          Sepet, siparişler, sipariş detayı; sepete ekle, koli seçici, müşteri fiyatı
+      presentation/          Sepet, siparişler, sipariş detayı; sepete ekle, adet seçici, müşteri fiyatı
 ```
 
 Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
@@ -183,9 +190,9 @@ Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
 - **DTO data katmanında:** API alan adları değişirse yalnızca `product_dto.dart` değişir, domain modeli ve ekranlar etkilenmez.
 - **Kuruş cinsinden int:** `double` ile para tutmak yuvarlama hatası üretir (0,1 + 0,2 ≠ 0,3). Sepet ve sipariş toplamları kuruşla tam hesaplanır.
 - **Fiyat sırası saf Dart'ta:** `CustomerPricing.resolve` müşteriye özel fiyat → müşterinin fiyat listesi → genel fiyat sırasını uygular. Flutter'a bağlı olmadığı için arayüz olmadan test edilir; API geldiğinde aynı kural sunucuda da uygulanmalı.
-- **Sepet yalnızca barkod → koli sayısı tutar:** Fiyat sepette saklanmaz, seçili müşteriye göre `cartLinesProvider` içinde hesaplanır. Müşteri değişince sepet fiyatları kendiliğinden güncellenir.
+- **Sepet ürün özetini ve adedi tutar:** Fiyatı sunucu çözer. Müşteri değişince sepetteki fiyatlar tek istekte yenilenir; yenilenene kadar sipariş gönderilemez.
 - **Fiyat siparişe kopyalanır:** Gönderilen siparişin satırında birim fiyat ve müşteri adı saklanır; fiyat listesi sonradan değişse de eski siparişin tutarı değişmez.
-- **Koli bazında giriş:** Toptan satış koli ile yapılır; adet = koli × koli içi. Koli bilgisi olmayan ürün 1 adetlik koli sayılır.
+- **Adet bazında giriş:** Satış adet bazındadır, koli zorunluluğu yoktur. Koli içi adet ve koli fiyatı yalnızca bilgi olarak gösterilir.
 - **KDV satır bazında:** Her satırın KDV'si ayrı hesaplanıp yarım kuruş yukarı yuvarlanır, sonra toplanır; faturadaki satırlarla aynı sonucu verir.
 - **Riverpod `Notifier` sepette:** Ekle, azalt, sil, adet gir işlemleri tek sınıfta toplanır ve `ProviderContainer` ile arayüzsüz test edilir.
 - **`StatefulShellRoute`:** Her sekme kendi gezinme geçmişini korur; web'de her ekranın adresi vardır (`/cart`, `/orders/S-00001`).

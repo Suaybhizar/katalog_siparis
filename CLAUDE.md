@@ -12,7 +12,7 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 - **İstemci:** Flutter uygulaması. Android telefon, Android tablet ve web'de çalışır.
 - **Yönetim:** Ayrı uygulama yok. Yönetim ekranları aynı uygulamanın içinde, yönetici rolüyle açılır.
 - **Sunucu:** ASP.NET Core 10 Web API (`net10.0`, LTS; bkz. `docs/DECISIONS.md` D-016). İleride şirket web sitesi de aynı API'yi kullanacak.
-- **Veritabanı:** SQL Server (geliştirmede LocalDB veya Express, ikisi de ücretsiz). EF Core ile.
+- **Veritabanı:** SQL Server, EF Core ile. Geliştirme veritabanı bilgisayardaki SQL Server 2025 Developer sunucusunda (`SUAYB`, SSMS 22 ile yönetilir); entegrasyon testleri LocalDB'de (D-043).
 - **Amaç:** Gerçekten kullanılacak bir ürün + kullanıcının CV'sinde gösterilecek profesyonel bir proje.
 - **Maliyet kuralı: her şey ücretsiz olmalı.** Projede kullanılan her paket, kütüphane, araç, servis, API ve barındırma ücretsiz olmalı (tercihen açık kaynak, ticari kullanıma uygun lisanslı: MIT, Apache 2.0, BSD vb.). Ücretli, deneme süreli, ticari kullanımda lisans ücreti isteyen veya ileride ücretliye dönebilecek bir şey önerme ya da ekleme. Bir paketin lisansı değişip ücretli olursa ücretsiz alternatifine geç (örnek: D-018). Ücretsiz seçenek gerçekten yoksa önce kullanıcıya sor.
 
@@ -23,7 +23,7 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 - Windows 11, Flutter 3.50.x stable, Dart 3.14.x. SDK: `C:\Users\Suayb\develop\flutter`
 - Proje kökü: `C:\Users\Suayb\OneDrive\Masaüstü\katalog_siparis` (Flutter uygulaması kökte)
 - Sunucu kodu: `backend/` klasörü (yoksa Faz 1'de oluştur)
-- .NET SDK 11 (`net10.0` hedefini derler) + .NET 10 çalışma zamanı, SQL Server LocalDB (`MSSQLLocalDB`), Git, VS Code
+- .NET SDK 11 (`net10.0` hedefini derler) + .NET 10 çalışma zamanı, SQL Server 2025 Developer (`SUAYB`, Windows kimlik doğrulaması, SSMS 22), SQL Server LocalDB (`MSSQLLocalDB`, yalnızca testler), Git, VS Code
 - Bilgisayar: 8 GB RAM. **Docker kullanma**, aynı anda ağır süreçler başlatma.
 - Proje OneDrive içinde: `build/`, `bin/`, `obj/`, `.dart_tool/` klasörleri `.gitignore`'da olmalı. Dosya kilit hatası alırsan OneDrive senkronizasyonunu sebep olarak düşün.
 - Komutları kendin çalıştır (`flutter`, `dart`, `dotnet`, `git`). Uzun süren veya sistem genelini değiştiren komutlardan önce ne yapacağını söyle.
@@ -93,9 +93,9 @@ backend/
 - Sipariş numarası okunabilir olmalı: `SP-2026-000123`.
 - Roller: **Admin, Personel, Satış Temsilcisi, Bayi.**
   - Admin: her şey.
-  - Personel: ürün, sipariş durumu, müşteri görüntüleme.
-  - Satış Temsilcisi: kendi atanmış müşterileri adına sipariş.
-  - Bayi: sadece kendi siparişleri ve kendi fiyatları.
+  - Personel: ürün, müşteri görüntüleme; tüm siparişleri izler. Sipariş durumunu değiştirir; ileride **yönetici izniyle** sınırlanacak (Faz 11).
+  - Satış Temsilcisi: kendi atanmış müşterileri adına sipariş; o müşterilerin siparişlerini izler. Durum müdahalesi ileride **yönetici izniyle** (Faz 11).
+  - Bayi: sadece kendi siparişleri ve kendi fiyatları. **Sepetle kendi adına sipariş verir**, sipariş durumunu izler ama **müdahale edemez**; tek istisna: kendi siparişini **Gönderildi** durumundayken (firma onaylamadan) iptal edebilir. "Kendi siparişi" bayinin müşteri kaydına ait her sipariştir; kimin girdiği önemli değildir. Bayi iskonto giremez (D-044).
 - Tarihler veritabanında **UTC**, ekranda Europe/Istanbul.
 - Silme işlemleri ürün, müşteri ve siparişte **soft delete** (`IsDeleted`, `DeletedAt`).
 
@@ -140,11 +140,13 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 | 3 | Katalog: ürün listesi, arama, marka/kategori filtresi, sayfalama, ürün detayı, görseller | Flutter katalog API'den geliyor, telefon/tablet/web yerleşimi doğru |
 | 4 | Müşteriler ve fiyatlandırma: müşteri CRUD, fiyat listeleri, müşteriye özel fiyat, fiyat çözümleme servisi | Fiyat önceliği birim testleriyle kanıtlandı |
 | 5 | Sepet ve sipariş: sepet, sipariş oluşturma, idempotency, durum akışı, sipariş geçmişi | Çift gönderimde tek sipariş oluşuyor, geçersiz durum geçişi reddediliyor |
+| 5B | Sipariş düzeltmeleri: bayiye sepet ve sipariş verme, sepette miktar **adet bazında** (koli zorunluluğu yok), bayi kendi siparişini onaydan önce iptal edebilir | Bayi kendi adına sipariş veriyor, başka müşteri adına veremiyor; bayi Gönderildi durumundaki kendi siparişini iptal edebiliyor, başka geçiş ve başkasının siparişi reddediliyor (testli) |
 | 6 | Yönetim: ürün/fiyat yönetimi, Excel ile toplu ürün ve fiyat aktarımı (hata raporlu), görsel yükleme | Hatalı satırlı Excel'de rapor üretiliyor, geçerli satırlar aktarılıyor |
 | 7 | Barkod okuma (mobile_scanner) ile ürün bulma ve sepete ekleme | Kamera izni yönetiliyor, web'de manuel giriş var |
 | 8 | Çevrimdışı katalog (drift), senkronizasyon | İnternet yokken katalog açılıyor, sipariş kuyruğa alınıyor |
 | 9 | Raporlar: günlük/aylık sipariş, müşteri bazlı satış, en çok satanlar | Yönetici panelinde grafikler |
 | 10 | Sağlamlaştırma: güvenlik denetimi (Bölüm 8), performans, CI, Android release, README ve CV metni | Bölüm 8'deki tüm maddeler işaretli |
+| 11 | Yönetici izniyle müdahale: Personel ve Satış Temsilcisinin sipariş durumu değişikliği yönetici iznine bağlanır (biçimi bu fazın başında kararlaştırılır: kalıcı yetki veya her değişiklikte Admin onayı) | İzinsiz müdahale reddediliyor, izinli müdahale ve izni veren yönetici geçmişe yazılıyor (testli) |
 
 ---
 
@@ -226,9 +228,10 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 ## 10. Açık sorular (ilgili faza gelince kullanıcıya sor)
 
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi?
-- Minimum sipariş tutarı veya koli bazlı satış zorunluluğu var mı?
+- Minimum sipariş tutarı var mı? (Koli zorunluluğu **yok**, satış adet bazında: 2026-12-23, D-044.)
+- Personel ve Satış Temsilcisinin durum müdahalesi için "yönetici izni" nasıl işleyecek: Admin kullanıcıya kalıcı yetki mi verir, her müdahale Admin onayına mı düşer? (Faz 11 başında sor.)
 - ~~İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?~~ **Yanıtlandı (2026-12-17):** satır bazında yüzde (D-035). Kimin, en fazla yüzde kaç verebileceği Faz 5'te sorulacak.
-- ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı (2026-12-16):** hayır, bayi yalnızca görüntüler; siparişi Admin, Personel veya Satış Temsilcisi girer (D-028).
+- ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı, sonra değişti (2026-12-23):** evet, bayi sepetle kendi adına sipariş verir (D-044, D-028'in yerine).
 - Siparişler e-posta/WhatsApp ile bildirilecek mi?
 - Ürün listesi şu an hangi formatta (Excel sütunları)?
 

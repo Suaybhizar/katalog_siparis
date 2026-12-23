@@ -155,6 +155,7 @@
 **Neden:** Faz 2'nin konusu kimlik doğrulama; yönetim ekranları (ürün, fiyat, kullanıcı) aynı tablo/form bileşenlerini paylaşacağı için birlikte yapmak tekrar etmeyi önler. Admin kendini pasif yapamaz ve rolünü değiştiremez; böylece sistem yöneticisiz kalamaz.
 
 ## D-028 · Bayi sipariş vermez, yalnızca görüntüler
+> **Geçersiz (2026-12-23):** yerine D-044 geçti; bayi artık kendi adına sipariş verir.
 **Tarih:** 2026-12-16
 **Karar:** Bayi katalogu, kendi fiyatlarını ve kendi siparişlerini görür; sipariş vermez. Siparişi Admin, Personel veya Satış Temsilcisi girer (`CanPlaceOrders` politikası). Flutter'da bayiye Sepet sekmesi, müşteri seçimi ve "sepete ekle" gösterilmez; müşterisi kendi kaydına sabitlenir. (CLAUDE.md §10'daki açık soru, kullanıcı kararı.)
 **Neden:** Kullanıcı kararı. Arayüzdeki gizleme yalnızca görünüm içindir; Faz 5'te sipariş uçları `CanPlaceOrders` politikasıyla, bayinin yalnızca kendi kayıtlarını görmesi ise sorgu içinde (nesne bazlı yetki) sunucuda uygulanacak.
@@ -248,6 +249,7 @@
 **Neden:** Barkod iş anahtarıdır (CLAUDE.md §4), ama yönetim uçları veritabanı kimliğiyle çalışıyor; kimliği katalogda vermek en az değişiklikti. Fiyat sunucuda çözüldüğü için (D-032) istemci kendi önbelleğini bilinçli olarak tazelemek zorunda.
 
 ## D-039 · Sipariş durum makinesi ve geçiş yetkisi tek yerde
+> **Kısmen değişti (2026-12-23):** bayi, Gönderildi durumundaki kendi siparişini iptal edebilir; "bayi → 403" ön kontrolü kalktı (D-044).
 **Tarih:** 2026-12-23
 **Karar:**
 - Geçiş kuralları Domain'de, `OrderWorkflow` içinde. Akış: Taslak → Gönderildi → Onaylandı → Hazırlanıyor → Sevk edildi → Teslim edildi. Teslim edilmeden önceki her aşamadan İptal'e geçilebilir. Teslim edildi ve İptal son durumdur. Aynı duruma "geçiş" de geçersizdir.
@@ -262,6 +264,7 @@
 **Neden:** Durum kuralı birden çok uçta (ileride toplu işlem, Excel, rapor) elle yazılırsa bir yerde bozulur. Tek saf sınıf birim testle bütün matris üzerinden kanıtlanabilir. 409 ile 403'ün ayrılması kullanıcıya doğru mesajı verir: "bu adım artık yapılamaz" ile "bu adımı siz yapamazsınız" farklı şeylerdir. Düğmeleri sunucunun belirlemesi, istemci ile sunucu kurallarının ayrışma riskini azaltır.
 
 ## D-040 · Sipariş oluşturma: doğrudan Gönderildi, Id'den numara, kullanıcıya bağlı idempotency
+> **Kısmen değişti (2026-12-23):** bayi de sipariş verir, yalnızca kendi müşterisi adına ve iskontosuz (D-044).
 **Tarih:** 2026-12-23
 **Karar:**
 - `POST /api/v1/orders` gövdesi yalnızca `customerId`, `note`, `idempotencyKey` ve `items[{barcode, quantity, discountRate}]` alanlarını okur. Fiyat ve toplam alanı yoktur. Gönderilse de yok sayılır. Birim fiyat `PriceResolver` ile çözülür (D-032), satır tutarları `LineAmounts` ile hesaplanır (D-035). Sipariş toplamı satırların toplamıdır.
@@ -295,3 +298,36 @@
 - Yanıtta yalnızca siparişi olan günler bulunur. Tutarlar metin olarak döner (D-030).
 - Arayüzde Personel Yönetim sekmesini görür, ama yalnızca `adminOnly: false` olan bölümleri (raporları) açabilir.
 **Neden:** Saat dilimi kuralı SQL'e taşınmayınca tek yerde kalır ve birim testiyle kanıtlanır. Aralık sınırlı olduğundan bellekte gruplamanın maliyeti düşüktür. Rapor yeni bir sekme açmak yerine Yönetim'in altında durur; böylece ileride eklenecek raporlar (Faz 9) aynı yere girer.
+
+## D-043 · Geliştirme veritabanı bilgisayardaki SQL Server'da, testler LocalDB'de
+**Tarih:** 2026-12-23
+**Karar:**
+- Geliştirme veritabanı `KatalogSiparis`, bilgisayardaki SQL Server 2025 Developer sunucusunda (`SUAYB`) durur ve SSMS 22 ile yönetilir. Bağlantı Windows kimlik doğrulamasıyla, şifreli (`Encrypt=True`, `TrustServerCertificate=True`) kurulur. Bağlantı dizesi `appsettings.json` içindedir; içinde şifre yoktur.
+- Entegrasyon testleri LocalDB'deki `KatalogSiparis_Test` veritabanında kalır (`KATALOG_TEST_CONNECTION` ile değiştirilebilir).
+- Başka bir bilgisayarda bağlantı dizesi `dotnet user-secrets` ile ezilir.
+- Eski LocalDB `KatalogSiparis` veritabanı silinmedi. İçinde yalnızca seed ve deneme verisi vardı, taşınmadı.
+**Neden:** Kullanıcı veritabanını SSMS'te kendi sunucusunda görmek ve yönetmek istedi. Testler her çalışmada test veritabanını silip yeniden kurduğu için asıl sunucudan ayrı tutuldu. Developer Edition geliştirme için ücretsizdir; canlı ortamda kullanılamaz, canlı ortam Faz 10'da ayrıca seçilecek.
+
+## D-044 · Bayi sepetle kendi adına sipariş verir; satış adet bazında
+**Tarih:** 2026-12-23
+**Karar:** (Kullanıcı kararı; D-028'in yerine geçer.)
+- Bayi katalogdan sepete ürün ekler ve **yalnızca kendi müşteri kaydı adına** sipariş verir. Müşteri seçemez, müşterisi sunucuda kullanıcısından alınır. Başka bir müşteri adına istek 403 alır.
+- Sepette miktar **adet** olarak girilir. Koli zorunluluğu yoktur; koli içi adet yalnızca bilgi olarak gösterilir. Sunucu zaten adet tutuyor; değişiklik Flutter sepetinde.
+- Bayi siparişlerinin durumunu ve geçmişini izler. Tek müdahalesi: kendi siparişini **Gönderildi** durumundayken (firma onaylamadan) **iptal** edebilir. Onaylandıktan sonra iptal edemez; başka hiçbir geçişi yapamaz. Bu, D-039'daki "bayi hiçbir durumu değiştiremez" kuralını bu tek geçiş için genişletir.
+- "Kendi siparişi", bayinin müşteri kaydına ait her sipariştir. Firmanın onun adına girdiği siparişi ve aynı firmanın başka bayi kullanıcısının siparişini de iptal edebilir (kullanıcı kararı).
+- Gövdede `customerId` boş olabilir. Başka bir müşteri verilirse, müşteri var olsun olmasın aynı 403 döner; müşterinin varlığı sızmaz.
+- Bayi iskonto giremez: 0'dan büyük oran 400 alır. Aksi halde bayi API'yi doğrudan çağırıp kendine iskonto yazabilirdi.
+- Durum değiştirmede hata sırası artık bütün rollerde aynı: görünmüyor → 404, geçersiz geçiş → 409, yetkisiz → 403. Onaylanmış siparişi iptal etmek isteyen bayiye 403 ile nedeni söylenir. Flutter hatadan sonra siparişi yeniler, böylece eski düğme ekranda kalmaz.
+- Sepette bir satır en fazla 99.999 adettir (sunucu sınırı 100.000). "Sepete ekle" 1 adet ekler.
+- Bayinin müşteri kaydı yüklenemezse sipariş gönderilemez; sepet "Tekrar dene" gösterir.
+- Personel tüm siparişleri, Satış Temsilcisi atanmış müşterilerinin siparişlerini izler. Bu ikisinin durum müdahalesinin **yönetici iznine** bağlanması kullanıcı isteğiyle en sona, Faz 11'e alındı. İznin biçimi o fazda kararlaştırılacak. O zamana kadar D-039'daki kural geçerli.
+**Neden:** Kullanıcı kararı: bayiler siparişlerini kendileri verecek ve vazgeçtiklerinde iptal edebilecek, satış koli yerine adet bazında yapılıyor. İptalin onaydan önceyle sınırlanması, hazırlanmaya başlamış bir siparişin bayi tarafından bozulmasını önler. Durum değişikliği sevkiyatı ve faturayı etkilediği için Admin dışındaki rollerin müdahalesi kontrol altında tutuluyor.
+
+## D-045 · Sipariş özetinde durum dağılımı; iptal ayrı satırda, toplam dışında
+**Tarih:** 2026-12-23
+**Karar:** (Kullanıcı isteği; D-042'yi genişletir.)
+- `GET /reports/order-summary` yanıtına `byStatus` eklendi: seçilen aralıkta her durumun sipariş sayısı ve KDV dahil tutarı, akış sırasıyla. İptal edilenler de burada görünür.
+- Günlük tablo ve genel toplam eskisi gibi iptalleri içermez. Ekranda Gönderildi durumu "Onay bekleyen (Gönderildi)", iptal satırı "İptal (toplama girmez)" olarak yazılır.
+- Durum, siparişin şu anki durumudur; gün, siparişin oluşturulduğu gündür. Bugün iptal edilen eski bir sipariş, verildiği günün aralığında görünür.
+- Siparişler ve Yönetim sekmesine dokununca açık liste ve rapor yeniden yüklenir; iki ekranda da "Yenile" düğmesi vardır.
+**Neden:** İptaller toplamdan sessizce düşünce kullanıcı siparişin nereye gittiğini göremiyordu. Ayrı satır, ciroyu bozmadan iptalleri ve onay bekleyen işi gösterir. Sekmeler durumunu koruduğu için ekranlar eski veriyle açık kalıyordu.
