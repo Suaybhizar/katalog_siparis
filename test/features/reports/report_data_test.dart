@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/features/orders/domain/order_status.dart';
 import 'package:katalog_siparis/features/reports/data/api_report_repository.dart';
 import 'package:katalog_siparis/features/reports/data/fake_report_repository.dart';
 import 'package:katalog_siparis/features/reports/domain/order_summary_report.dart';
@@ -44,6 +45,10 @@ void main() {
       ],
       'totalOrderCount': 3,
       'totalGrandTotal': '125.35',
+      'byStatus': [
+        {'status': 'Submitted', 'orderCount': 3, 'grandTotal': '125.35'},
+        {'status': 'Cancelled', 'orderCount': 1, 'grandTotal': '9.90'},
+      ],
     });
 
     expect(report.from, DateTime.utc(2026, 12, 1));
@@ -54,6 +59,9 @@ void main() {
     expect(report.days.first.grandTotalKurus, 12010);
     expect(report.totalOrderCount, 3);
     expect(report.totalGrandTotalKurus, 12535);
+    expect(
+        report.byStatus.map((s) => (s.status, s.orderCount, s.grandTotalKurus)),
+        [(OrderStatus.submitted, 3, 12535), (OrderStatus.cancelled, 1, 990)]);
   });
 
   test('API tarih bicimi', () {
@@ -86,6 +94,10 @@ void main() {
       expect(a.totalOrderCount, a.days.fold(0, (s, d) => s + d.orderCount));
       expect(a.totalGrandTotalKurus,
           a.days.fold(0, (s, d) => s + d.grandTotalKurus));
+      final active = a.byStatus.where((s) => s.status != OrderStatus.cancelled);
+      expect(active.fold(0, (s, x) => s + x.orderCount), a.totalOrderCount);
+      expect(active.fold(0, (s, x) => s + x.grandTotalKurus),
+          a.totalGrandTotalKurus);
     });
 
     test('gecersiz araligi reddeder', () {

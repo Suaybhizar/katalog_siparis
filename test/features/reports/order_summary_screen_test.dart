@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
+import 'package:katalog_siparis/features/orders/domain/order_status.dart';
 import 'package:katalog_siparis/features/reports/application/report_providers.dart';
 import 'package:katalog_siparis/features/reports/domain/order_summary_report.dart';
 import 'package:katalog_siparis/features/reports/domain/report_repository.dart';
@@ -17,9 +18,21 @@ DateTime _now() => DateTime.utc(2026, 12, 23, 9);
 
 /// İstekleri kaydeder; boş gün listesi veya hata istenebilir.
 class _Repo implements ReportRepository {
-  _Repo({this.empty = false, this.fail = false});
+  _Repo({
+    this.empty = false,
+    this.fail = false,
+    this.byStatus = const [
+      StatusOrderTotal(
+          status: OrderStatus.submitted, orderCount: 2, grandTotalKurus: 73456),
+      StatusOrderTotal(
+          status: OrderStatus.approved, orderCount: 1, grandTotalKurus: 100000),
+      StatusOrderTotal(
+          status: OrderStatus.cancelled, orderCount: 4, grandTotalKurus: 99900),
+    ],
+  });
 
   final bool empty;
+  List<StatusOrderTotal> byStatus;
   bool fail;
   final requests = <ReportDateRange>[];
 
@@ -45,6 +58,7 @@ class _Repo implements ReportRepository {
       days: days,
       totalOrderCount: empty ? 0 : 3,
       totalGrandTotalKurus: empty ? 0 : 173456,
+      byStatus: byStatus,
     );
   }
 }
@@ -136,8 +150,51 @@ void main() {
     expect(find.byType(OrderSummaryScreen), findsOneWidget);
   });
 
+  testWidgets('durumlar ayri satirda; iptal toplama girmez', (tester) async {
+    await _pump(tester, _Repo());
+
+    void expectRow(String status, String label, String count, String amount) {
+      final row = find.byKey(Key('order-summary-status-$status'));
+      for (final text in [label, count]) {
+        expect(find.descendant(of: row, matching: find.text(text)),
+            findsOneWidget);
+      }
+      expect(find.descendant(of: row, matching: find.textContaining(amount)),
+          findsOneWidget);
+    }
+
+    expectRow('submitted', 'Onay bekleyen (Gönderildi)', '2', '734,56');
+    expectRow('approved', 'Onaylandı', '1', '1.000,00');
+    expectRow('cancelled', 'İptal (toplama girmez)', '4', '999,00');
+    expect(find.text('Teslim edildi'), findsNothing);
+  });
+
+  testWidgets('yalnizca iptal varsa dagilim gorunur, gun tablosu yok',
+      (tester) async {
+    await _pump(
+        tester,
+        _Repo(empty: true, byStatus: const [
+          StatusOrderTotal(
+              status: OrderStatus.cancelled,
+              orderCount: 1,
+              grandTotalKurus: 5000),
+        ]));
+
+    expect(find.text('İptal (toplama girmez)'), findsOneWidget);
+    expect(find.text('Bu aralıkta sipariş yok'), findsNothing);
+    expect(find.byKey(const Key('order-summary-total')), findsNothing);
+  });
+
+  testWidgets('Yenile dugmesi raporu yeniden ister', (tester) async {
+    final repo = _Repo();
+    await _pump(tester, repo);
+    await tester.tap(find.byTooltip('Yenile'));
+    await tester.pumpAndSettle();
+    expect(repo.requests, hasLength(2));
+  });
+
   testWidgets('siparis yoksa bos durum', (tester) async {
-    await _pump(tester, _Repo(empty: true));
+    await _pump(tester, _Repo(empty: true, byStatus: const []));
 
     expect(find.text('Bu aralıkta sipariş yok'), findsOneWidget);
     expect(find.byKey(const Key('order-summary-total')), findsNothing);

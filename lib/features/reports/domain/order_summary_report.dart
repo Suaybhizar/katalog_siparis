@@ -1,6 +1,9 @@
+import '../../orders/domain/order_status.dart';
+
 /// Sipariş özeti raporu: tarih aralığında Istanbul gününe göre sipariş
-/// sayısı ve KDV dahil toplam (kuruş). İptal edilen siparişler hariç; yalnızca
-/// siparişi olan günler, eskiden yeniye. Günler `DateTime.utc(y, m, d)`.
+/// sayısı ve KDV dahil toplam (kuruş). Günler ve toplamlar iptalleri içermez;
+/// [byStatus] iptaller dahil durum dağılımıdır (D-045). Yalnızca siparişi
+/// olan günler ve durumlar bulunur. Günler `DateTime.utc(y, m, d)`.
 class OrderSummaryReport {
   const OrderSummaryReport({
     required this.from,
@@ -8,6 +11,7 @@ class OrderSummaryReport {
     required this.days,
     required this.totalOrderCount,
     required this.totalGrandTotalKurus,
+    this.byStatus = const [],
   });
 
   final DateTime from;
@@ -15,6 +19,21 @@ class OrderSummaryReport {
   final List<DailyOrderTotal> days;
   final int totalOrderCount;
   final int totalGrandTotalKurus;
+
+  /// Akış sırasıyla.
+  final List<StatusOrderTotal> byStatus;
+}
+
+class StatusOrderTotal {
+  const StatusOrderTotal({
+    required this.status,
+    required this.orderCount,
+    required this.grandTotalKurus,
+  });
+
+  final OrderStatus status;
+  final int orderCount;
+  final int grandTotalKurus;
 }
 
 class DailyOrderTotal {

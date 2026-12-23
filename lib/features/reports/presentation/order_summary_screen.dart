@@ -8,11 +8,13 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_view.dart';
+import '../../orders/domain/order_status.dart';
 import '../application/report_providers.dart';
 import '../domain/order_summary_report.dart';
 
 /// Sipariş özeti (Admin ve Personel): seçilen aralıkta gün gün sipariş
-/// sayısı ve KDV dahil toplam, en altta genel toplam. İptaller hariç.
+/// sayısı ve KDV dahil toplam, genel toplam ve durumlara göre dağılım. İptaller toplama girmez,
+/// dağılımda ayrı satırda görünür.
 class OrderSummaryScreen extends ConsumerWidget {
   const OrderSummaryScreen({super.key});
 
@@ -22,7 +24,18 @@ class OrderSummaryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final report = ref.watch(orderSummaryProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Sipariş özeti')),
+      appBar: AppBar(
+        title: const Text('Sipariş özeti'),
+        actions: [
+          IconButton(
+            tooltip: 'Yenile',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: report.isLoading
+                ? null
+                : () => ref.invalidate(orderSummaryProvider),
+          ),
+        ],
+      ),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final padding = constraints.maxWidth >= Breakpoints.medium
@@ -57,14 +70,14 @@ class OrderSummaryScreen extends ConsumerWidget {
                             onAction: () =>
                                 ref.invalidate(orderSummaryProvider),
                           ),
-                          data: (data) => data.days.isEmpty
+                          data: (data) => data.days.isEmpty &&
+                                  data.byStatus.isEmpty
                               ? const StatusView(
                                   icon: Icons.event_busy_outlined,
                                   title: 'Bu aralıkta sipariş yok',
-                                  message: 'İptal edilen siparişler rapora '
-                                      'girmez. Farklı bir tarih aralığı seçin.',
+                                  message: 'Farklı bir tarih aralığı seçin.',
                                 )
-                              : _ReportTable(report: data),
+                              : _ReportBody(report: data),
                         ),
                       ],
                     ),
@@ -160,6 +173,98 @@ class _RangePicker extends ConsumerWidget {
   }
 }
 
+class _ReportBody extends StatelessWidget {
+  const _ReportBody({required this.report});
+
+  final OrderSummaryReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = Theme.of(context).textTheme.titleMedium;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (report.byStatus.isNotEmpty) ...[
+          Text('Durumlara göre', style: heading),
+          const SizedBox(height: AppSpace.sm),
+          _StatusTable(rows: report.byStatus),
+          const SizedBox(height: AppSpace.xl),
+        ],
+        if (report.days.isNotEmpty) ...[
+          Text('Günlere göre (iptaller hariç)', style: heading),
+          const SizedBox(height: AppSpace.sm),
+          _ReportTable(report: report),
+        ],
+      ],
+    );
+  }
+}
+
+/// Her durumun sipariş sayısı ve tutarı; iptal kırmızı ve toplam dışı.
+class _StatusTable extends StatelessWidget {
+  const _StatusTable({required this.rows});
+
+  final List<StatusOrderTotal> rows;
+
+  static String _label(OrderStatus status) => switch (status) {
+        OrderStatus.submitted => 'Onay bekleyen (Gönderildi)',
+        OrderStatus.cancelled => 'İptal (toplama girmez)',
+        _ => status.label,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final body = theme.textTheme.bodyLarge
+        ?.copyWith(fontFeatures: AppTheme.tabularFigures);
+    return _TableCard(
+      children: [
+        _TableRow(
+          cells: const ['Durum', 'Sipariş', 'Toplam (KDV dahil)'],
+          style:
+              theme.textTheme.labelLarge?.copyWith(color: AppColors.inkMuted),
+        ),
+        for (final r in rows) ...[
+          const Divider(height: 1, color: AppColors.line),
+          _TableRow(
+            key: Key('order-summary-status-${r.status.name}'),
+            cells: [
+              _label(r.status),
+              '${r.orderCount}',
+              formatKurus(r.grandTotalKurus),
+            ],
+            style: r.status == OrderStatus.cancelled
+                ? body?.copyWith(color: theme.colorScheme.error)
+                : body,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _TableCard extends StatelessWidget {
+  const _TableCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          side: const BorderSide(color: AppColors.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+}
+
 class _ReportTable extends StatelessWidget {
   const _ReportTable({required this.report});
 
@@ -176,48 +281,37 @@ class _ReportTable extends StatelessWidget {
       fontFeatures: AppTheme.tabularFigures,
     );
 
-    return Card(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: const BorderSide(color: AppColors.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return _TableCard(
+      children: [
+        _TableRow(
+          cells: const ['Tarih', 'Sipariş', 'Toplam (KDV dahil)'],
+          style: header,
+        ),
+        const Divider(height: 1, color: AppColors.line),
+        for (final d in report.days) ...[
           _TableRow(
-            cells: const ['Tarih', 'Sipariş', 'Toplam (KDV dahil)'],
-            style: header,
+            cells: [
+              '${formatDay(d.day)} ${_weekdays[d.day.weekday - 1]}',
+              '${d.orderCount}',
+              formatKurus(d.grandTotalKurus),
+            ],
+            style: body,
           ),
           const Divider(height: 1, color: AppColors.line),
-          for (final d in report.days) ...[
-            _TableRow(
-              cells: [
-                '${formatDay(d.day)} ${_weekdays[d.day.weekday - 1]}',
-                '${d.orderCount}',
-                formatKurus(d.grandTotalKurus),
-              ],
-              style: body,
-            ),
-            const Divider(height: 1, color: AppColors.line),
-          ],
-          ColoredBox(
-            color: AppColors.plumSoft,
-            child: _TableRow(
-              key: const Key('order-summary-total'),
-              cells: [
-                'Genel toplam',
-                '${report.totalOrderCount}',
-                formatKurus(report.totalGrandTotalKurus),
-              ],
-              style: total,
-            ),
-          ),
         ],
-      ),
+        ColoredBox(
+          color: AppColors.plumSoft,
+          child: _TableRow(
+            key: const Key('order-summary-total'),
+            cells: [
+              'Genel toplam',
+              '${report.totalOrderCount}',
+              formatKurus(report.totalGrandTotalKurus),
+            ],
+            style: total,
+          ),
+        ),
+      ],
     );
   }
 

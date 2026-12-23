@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using KatalogSiparis.Application.Reports;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
@@ -10,11 +11,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KatalogSiparis.IntegrationTests;
 
-/// <summary>GET /api/v1/reports/order-summary: yetki, doğrulama, Istanbul günü gruplaması, iptal hariç.</summary>
+/// <summary>GET /api/v1/reports/order-summary: yetki, doğrulama, Istanbul günü gruplaması, durum dağılımı, iptal toplam dışı.</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class ReportsTests(ApiFactory factory)
 {
     private const string Path = "/api/v1/reports/order-summary";
+
+    private static readonly JsonSerializerOptions JsonOptions =
+        new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>Ortak test veritabanındaki diğer siparişlerle karışmasın diye her test için uzak, rastgele bir gün.</summary>
     private readonly DateOnly Day1 = new DateOnly(2060, 1, 1).AddDays(Random.Shared.Next(0, 30000));
@@ -53,7 +57,7 @@ public sealed class ReportsTests(ApiFactory factory)
     [Theory]
     [InlineData(UserRole.Admin)]
     [InlineData(UserRole.Staff)]
-    public async Task Groups_by_istanbul_day_and_excludes_cancelled(UserRole role)
+    public async Task Groups_by_istanbul_day_and_shows_cancelled_only_in_status_split(UserRole role)
     {
         var day2 = Day1.AddDays(1);
         var day1StartUtc = Day1.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-3);
@@ -72,10 +76,11 @@ public sealed class ReportsTests(ApiFactory factory)
         using (var json = JsonDocument.Parse(raw))
         {
             json.RootElement.GetProperty("totalGrandTotal").GetString().Should().Be("125.35");
+            json.RootElement.GetProperty("byStatus")[0].GetProperty("status").GetString().Should().Be("Submitted");
             json.RootElement.GetProperty("days")[0].GetProperty("date").GetString().Should().Be($"{Day1:yyyy-MM-dd}");
         }
 
-        var report = (await response.Content.ReadFromJsonAsync<OrderSummaryReportDto>(JsonSerializerOptions.Web))!;
+        var report = (await response.Content.ReadFromJsonAsync<OrderSummaryReportDto>(JsonOptions))!;
         report.From.Should().Be(Day1);
         report.To.Should().Be(day2);
         report.Days.Should().Equal(
@@ -83,6 +88,11 @@ public sealed class ReportsTests(ApiFactory factory)
             new DailyOrderTotalDto(day2, 1, 5.25m));
         report.TotalOrderCount.Should().Be(3);
         report.TotalGrandTotal.Should().Be(125.35m);
+        report.ByStatus.Should().Equal(
+            new StatusOrderTotalDto(OrderStatus.Submitted, 1, 100.10m),
+            new StatusOrderTotalDto(OrderStatus.Approved, 1, 5.25m),
+            new StatusOrderTotalDto(OrderStatus.Delivered, 1, 20.00m),
+            new StatusOrderTotalDto(OrderStatus.Cancelled, 1, 999m));
     }
 
     /// <summary>Raporu doğrudan veritabanına yazılan siparişle dener; CreatedAt kayıttan sonra istenen ana çekilir.</summary>

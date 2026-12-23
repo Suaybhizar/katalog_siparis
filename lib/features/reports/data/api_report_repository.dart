@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/formatting/money_parser.dart';
+import '../../orders/domain/order_status.dart';
 import '../domain/order_summary_report.dart';
 import '../domain/report_repository.dart';
 
@@ -36,6 +37,15 @@ class ApiReportRepository implements ReportRepository {
         ],
         totalOrderCount: json['totalOrderCount'] as int,
         totalGrandTotalKurus: parseMoneyToKurus(json['totalGrandTotal']),
+        byStatus: [
+          for (final s
+              in (json['byStatus'] as List).cast<Map<String, dynamic>>())
+            StatusOrderTotal(
+              status: OrderStatus.fromApi(s['status'] as String),
+              orderCount: s['orderCount'] as int,
+              grandTotalKurus: parseMoneyToKurus(s['grandTotal']),
+            ),
+        ],
       );
 }
 

@@ -1,12 +1,14 @@
 using KatalogSiparis.Application.Common.Time;
 using KatalogSiparis.Application.Reports;
+using KatalogSiparis.Domain.Enums;
 
 namespace KatalogSiparis.UnitTests.Application;
 
 public sealed class OrderSummaryReportTests
 {
-    private static OrderSummaryRow Row(int year, int month, int day, int hour, int minute, decimal total) =>
-        new(new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc), total);
+    private static OrderSummaryRow Row(int year, int month, int day, int hour, int minute, decimal total,
+        OrderStatus status = OrderStatus.Submitted) =>
+        new(new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc), total, status);
 
     [Fact]
     public void Istanbul_day_starts_at_21_utc_of_previous_day()
@@ -39,6 +41,30 @@ public sealed class OrderSummaryReportTests
     }
 
     [Fact]
+    public void Statuses_are_split_in_workflow_order_and_cancelled_is_not_in_totals()
+    {
+        var day = new DateOnly(2026, 12, 23);
+        var rows = new[]
+        {
+            Row(2026, 12, 23, 8, 0, 999m, OrderStatus.Cancelled),
+            Row(2026, 12, 23, 9, 0, 10m, OrderStatus.Approved),
+            Row(2026, 12, 23, 9, 0, 1.50m),
+            Row(2026, 12, 23, 9, 0, 2.25m),
+            Row(2026, 12, 22, 9, 0, 5m, OrderStatus.Cancelled), // aralık dışı
+        };
+
+        var report = OrderSummaryReport.Build(day, day, rows);
+
+        report.ByStatus.Should().Equal(
+            new StatusOrderTotalDto(OrderStatus.Submitted, 2, 3.75m),
+            new StatusOrderTotalDto(OrderStatus.Approved, 1, 10m),
+            new StatusOrderTotalDto(OrderStatus.Cancelled, 1, 999m));
+        report.Days.Should().Equal(new DailyOrderTotalDto(day, 3, 13.75m));
+        report.TotalOrderCount.Should().Be(3);
+        report.TotalGrandTotal.Should().Be(13.75m);
+    }
+
+    [Fact]
     public void Rows_outside_range_are_ignored_and_empty_range_gives_zero_totals()
     {
         var rows = new[] { Row(2026, 12, 22, 21, 0, 99m) }; // Istanbul 23.12
@@ -48,5 +74,6 @@ public sealed class OrderSummaryReportTests
         report.Days.Should().BeEmpty();
         report.TotalOrderCount.Should().Be(0);
         report.TotalGrandTotal.Should().Be(0m);
+        report.ByStatus.Should().BeEmpty();
     }
 }
