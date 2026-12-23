@@ -1,6 +1,6 @@
 namespace KatalogSiparis.Domain.Enums;
 
-/// <summary>Geçiş kuralları Faz 5'te eklenecek.</summary>
+/// <summary>Geçiş kuralları: <see cref="Orders.OrderWorkflow"/>.</summary>
 public enum OrderStatus
 {
     Draft = 1,

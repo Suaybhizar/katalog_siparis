@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-17 · **Şu anki faz:** 5 (Faz 4 tamamlandı, plan: [faz-4-plan.md](faz-4-plan.md))
+**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 5 (Faz 4 tamamlandı, plan: [faz-4-plan.md](faz-4-plan.md))
 
 ## Faz durumu
 
@@ -14,7 +14,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
-| 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Flutter sepet (ürün özeti, sunucu fiyatı) hazır; sipariş gönderme sahte veriyle |
+| 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Durum akışı (API + Flutter detay ekranı) bitti; sipariş oluşturma, liste ve idempotency sırada |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
@@ -371,6 +371,33 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 - Sahte modda müşteri ve fiyat listesi verileri ayrı bellekte tutuluyor. Sahte modda yeni eklenen liste, müşteri formundaki seçicide görünmez; gerçek API'de görünür. Sahte modda pasif temsilci "#99 (Pasif)" olarak görünür; gerçek API adını döndürür.
 - Personel fiyat listelerini API'den okuyabilir, ama Yönetim sekmesi şimdilik yalnızca Admin'de. Personel için salt okunur ekran gerekirse Faz 6'da eklenebilir.
 
+## Faz 5 — 1. parça: sipariş durum akışı (2026-12-23)
+
+### Yapılanlar
+- **Domain:** `OrderWorkflow` (geçiş matrisi + rol/sahiplik kuralı), `Order.ChangeStatus` (geçmiş kaydı, `SubmittedAt`). Ayrıntı: D-039.
+- **API:** `GET /api/v1/orders/{id}` (satırlar, sunucu toplamları, durum geçmişi, `allowedTransitions`), `POST /api/v1/orders/{id}/status` (`toStatus`, `note`). Geçersiz geçiş 409, yetkisiz geçiş 403, görünmeyen sipariş 404, doğrulama hatası 400. Tarihler JSON'da UTC ("Z").
+- **Migration `OrderStatusConstraints`:** durum sütunlarına check constraint (yalnızca bilinen değerler, `FromStatus <> ToStatus`).
+- **Flutter:** sipariş detayında mevcut durum, izin verilen sonraki adım düğmeleri (istek sürerken kilitli; iptal onay penceresi ve isteğe bağlı neden), durum geçmişi (Istanbul saati). Telefonda tek sütun, geniş ekranda iki sütun. Sahte depo aynı kuralları uygular; `ApiOrderRepository` detay ve durum geçişini API'ye bağlar.
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| `dotnet build` | 0 uyarı, 0 hata |
+| `dotnet test` | 185 birim + 258 entegrasyon geçti (yeni: geçiş matrisi, rol kuralları, validator, model kısıtı; 401/403/404/409/400, tam akış, geçmiş, DB kısıtı) |
+| `flutter analyze` | No issues found |
+| `flutter test` | 290 test geçti (yeni: iş kuralları, sahte depo, API JSON, detay ekranı telefon/geniş) |
+
+### Güvenlik (§8)
+- [x] Her uçta `[Authorize]`; nesne bazlı yetki sorguda (`OrderAccess`). Bayi başka müşterinin siparişini göremez (404), kendi siparişini değiştiremez (403). Testli.
+- [x] Flutter düğmeleri yalnızca sunucunun döndürdüğü `allowedTransitions` ile çiziliyor; asıl kontrol sunucuda.
+- [x] Girdi FluentValidation ile doğrulanıyor; enum sayı olarak kabul edilmiyor; not en fazla 500 karakter.
+- [x] Yeni paket eklenmedi.
+
+### Bilinen eksikler / notlar
+- Sipariş oluşturma (`POST /orders`), sipariş listesi (`GET /orders`) ve idempotency henüz yok. Bu yüzden gerçek API'de sipariş listesi ve sepetten gönderim hâlâ çalışmıyor. Detay ekranı ancak veritabanında sipariş varsa API ile denenebilir. Sahte modda akışın tamamı çalışıyor.
+- API satırı adet olarak döndürüyor. Flutter şimdilik koli içini 1 sayıyor ve toplamı satırlardan hesaplıyor; satır iskontosu yansımıyor. Sunucu toplamlarının ekranda gösterilmesi, sipariş oluşturma parçasıyla birlikte yapılacak.
+- `OrderStatusConstraints` ve `OrderItemDiscount` migration'ları geliştirme veritabanına henüz uygulanmadı; API ilk açılışta uygular.
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
@@ -386,7 +413,8 @@ Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028
    - Bir fiyat listesini varsayılan yap.
    - Özel fiyat gir, katalogda fiyat kaynağının değiştiğini gör.
    - Temsilci ve bayi hesaplarıyla Yönetim sekmesinin görünmediğini kontrol et.
-2. **Faz 5 — Sepet ve sipariş:**
-   - Sipariş API'si: sunucuda toplam ve satır iskontosu (`LineAmounts`), idempotency anahtarı, durum makinesi ve geçmiş tablosu.
-   - Flutter sipariş gönderimini API'ye bağlamak.
-   - Başta sorulacaklar: iskontoyu kim, en fazla yüzde kaç verebilir? Stok, minimum sipariş ve bildirim.
+2. **Faz 5 — 2. parça: sipariş oluşturma:**
+   - `POST /orders`: sunucuda fiyat çözümleme ve toplam (`LineAmounts`), `SP-2026-000123` numarası, idempotency anahtarı, ilk geçmiş kaydı.
+   - `GET /orders`: sayfalı, nesne bazlı görünürlük.
+   - Flutter'da gönderim ve listeyi API'ye bağlamak, ekranda sunucu toplamlarını göstermek.
+   - Başta sorulacaklar: iskontoyu kim, en fazla yüzde kaç verebilir? Stok, minimum sipariş ve bildirim (bu parçada kapsam dışı bırakıldı).

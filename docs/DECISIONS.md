@@ -246,3 +246,17 @@
 - Sayfalı yönetim listelerinin durumu (`PagedState<T>`, `PagedController`) ortak. Fiyat diyaloğu ve ürün seçici, liste kalemleriyle özel fiyatlarda aynı.
 - Bayinin kendi müşteri kaydı, ayrıntı ucu yerine müşteri listesinden (`GET /customers`, sunucu ona yalnızca kendini döndürür) okunur. Ayrıntı görüntüleme KVKK için denetim kaydına yazılır (D-024); her açılışta bayi için kayıt üretmek gereksiz olurdu.
 **Neden:** Barkod iş anahtarıdır (CLAUDE.md §4), ama yönetim uçları veritabanı kimliğiyle çalışıyor; kimliği katalogda vermek en az değişiklikti. Fiyat sunucuda çözüldüğü için (D-032) istemci kendi önbelleğini bilinçli olarak tazelemek zorunda.
+
+## D-039 · Sipariş durum makinesi ve geçiş yetkisi tek yerde
+**Tarih:** 2026-12-23
+**Karar:**
+- Geçiş kuralları Domain'de, `OrderWorkflow` içinde. Akış: Taslak → Gönderildi → Onaylandı → Hazırlanıyor → Sevk edildi → Teslim edildi. Teslim edilmeden önceki her aşamadan İptal'e geçilebilir. Teslim edildi ve İptal son durumdur. Aynı duruma "geçiş" de geçersizdir.
+- Kim ne yapabilir: Admin ve Personel geçerli her geçişi yapar. Satış Temsilcisi yalnızca **kendi oluşturduğu** Taslak siparişi gönderir veya iptal eder. Bayi hiçbir durumu değiştiremez.
+- Görünürlük müşteri kuralıyla aynı (D-036): Satış Temsilcisi atanmış müşterilerinin siparişlerini, Bayi kendi müşterisinin siparişlerini görür. Görünmeyen sipariş 404 alır.
+- Hata sırası: görünmüyor → 404; bayi → 403; durum makinesi izin vermiyor → **409**; rol veya sahiplik izin vermiyor → 403.
+- `POST /orders/{id}/status` güncel detayı döner. Detayda `allowedTransitions` vardır: sunucu, isteği yapan kullanıcının o an yapabileceği geçişleri hesaplar. Flutter düğmeleri buna göre çizer, kendisi rol kontrolü yapmaz.
+- Her geçiş aynı kayıtta `OrderStatusHistory`'ye yazılır: önceki/yeni durum, kim, ne zaman (UTC), isteğe bağlı not (en fazla 500 karakter). Gönderildi'ye geçişte `SubmittedAt` dolar.
+- Eşzamanlı iki geçişten ikincisini `RowVersion` reddeder (409). Çift tıklamada ikinci istek zaten geçersiz geçiş olur (409); Flutter da istek sürerken düğmeleri kilitler.
+- Migration `OrderStatusConstraints`: durum sütunları metin olarak saklandığı için (D-020) veritabanında check constraint'ler eklendi. Bunlar `Orders.Status` ve `OrderStatusHistory.ToStatus/FromStatus` sütunlarında yalnızca bilinen değerleri kabul eder ve `FromStatus <> ToStatus` koşulunu arar. Geçmiş tablosu ilk migration'da zaten vardı.
+- Sahte modda Flutter aynı kuralların Dart kopyasını (`order_workflow.dart`) kullanır. Bu kopya yalnızca sahte depoda çalışır.
+**Neden:** Durum kuralı birden çok uçta (ileride toplu işlem, Excel, rapor) elle yazılırsa bir yerde bozulur. Tek saf sınıf birim testle bütün matris üzerinden kanıtlanabilir. 409 ile 403'ün ayrılması kullanıcıya doğru mesajı verir: "bu adım artık yapılamaz" ile "bu adımı siz yapamazsınız" farklı şeylerdir. Düğmeleri sunucunun belirlemesi, istemci ile sunucu kurallarının ayrışma riskini azaltır.

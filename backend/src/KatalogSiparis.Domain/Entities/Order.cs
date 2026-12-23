@@ -34,4 +34,33 @@ public class Order : BaseEntity, ISoftDeletable, IHasRowVersion
 
     public ICollection<OrderItem> Items { get; } = [];
     public ICollection<OrderStatusHistory> StatusHistory { get; } = [];
+
+    /// <summary>
+    /// Durumu değiştirir ve geçmişe yazar. Yetki kontrolü çağıranın işidir; burada yalnızca
+    /// durum makinesi (<see cref="Orders.OrderWorkflow"/>) korunur.
+    /// </summary>
+    public OrderStatusHistory ChangeStatus(OrderStatus to, int changedByUserId, DateTime utcNow, string? note)
+    {
+        if (!Orders.OrderWorkflow.CanTransition(Status, to))
+        {
+            throw new InvalidOperationException($"Geçersiz durum geçişi: {Status} → {to}.");
+        }
+
+        var entry = new OrderStatusHistory
+        {
+            OrderId = Id,
+            FromStatus = Status,
+            ToStatus = to,
+            ChangedByUserId = changedByUserId,
+            ChangedAt = utcNow,
+            Note = note,
+        };
+        StatusHistory.Add(entry);
+        Status = to;
+        if (to == OrderStatus.Submitted)
+        {
+            SubmittedAt = utcNow;
+        }
+        return entry;
+    }
 }

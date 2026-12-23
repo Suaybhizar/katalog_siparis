@@ -1,16 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/application/auth_controller.dart';
 import '../../customers/application/customer_providers.dart';
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
 import '../data/api_order_repository.dart';
 import '../data/fake_order_repository.dart';
 import '../domain/order.dart';
+import '../domain/order_action_exception.dart';
 import '../domain/order_repository.dart';
+import '../domain/order_status.dart';
 import 'cart_controller.dart';
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
-  if (Env.useFakeApi) return FakeOrderRepository();
+  if (Env.useFakeApi) {
+    // Kullanici okunur, izlenmez: oturum degisince bellekteki siparisler kalsin.
+    return FakeOrderRepository(
+        currentUser: () => ref.read(currentUserProvider));
+  }
   return ApiOrderRepository(ref.watch(dioProvider));
 });
 
@@ -60,3 +68,30 @@ final orderSubmitProvider =
     AsyncNotifierProvider.autoDispose<OrderSubmitController, Order?>(
   OrderSubmitController.new,
 );
+
+/// Siparis durumunu degistirir. Istek surerken dugmeler kilitlenir (cift
+/// tiklamada ikinci istek zaten 409 alir, ama hic gitmemesi daha iyi).
+class OrderStatusController
+    extends AutoDisposeFamilyAsyncNotifier<void, String> {
+  @override
+  Future<void> build(String arg) async {}
+
+  /// Basariliysa true; hata `state` icinde kalir.
+  Future<bool> change(OrderStatus to, {String? note}) async {
+    if (state.isLoading) return false;
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await ref.read(orderRepositoryProvider).changeStatus(arg, to, note: note);
+      // Detay ordersProvider'i izler; ikisi birlikte yenilenir.
+      ref.invalidate(ordersProvider);
+    });
+    return !state.hasError;
+  }
+}
+
+final orderStatusControllerProvider = AsyncNotifierProvider.autoDispose
+    .family<OrderStatusController, void, String>(OrderStatusController.new);
+
+/// Durum degisikligi hatasinin kullaniciya gosterilecek metni.
+String orderActionErrorMessage(Object error) =>
+    error is OrderActionException ? error.message : apiErrorMessage(error);

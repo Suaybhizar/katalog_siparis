@@ -47,7 +47,8 @@ class OrdersScreen extends ConsumerWidget {
                     final order = list[index];
                     final totals = order.totals;
                     return ListTile(
-                      title: Text('${order.id} · ${order.customerName}'),
+                      title: Text(
+                          '${order.displayNumber} · ${order.customerName}'),
                       subtitle: Text(
                         '${formatDateTime(order.createdAt)} · '
                         '${totals.caseCount} koli',

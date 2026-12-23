@@ -17,5 +17,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasIndex(o => o.CreatedAt);
         builder.HasOne(o => o.Customer).WithMany().HasForeignKey(o => o.CustomerId);
         builder.HasOne(o => o.CreatedByUser).WithMany().HasForeignKey(o => o.CreatedByUserId);
+        // Durum metin olarak saklanır (D-020); veritabanı da yalnızca bilinen değerleri kabul eder.
+        builder.ToTable(t => t.HasCheckConstraint("CK_Orders_Status", $"[Status] IN ({OrderStatusSql.Values})"));
     }
 }

@@ -23,6 +23,8 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Yönetim sekmesi (yalnızca admin): müşteri ekle/düzenle/sil, fiyat listeleri (varsayılan, Istanbul gününe göre geçerlilik, ürün fiyatları), müşteriye özel fiyatlar
 - [ ] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
   - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
+  - [x] Durum akışı: sunucuda geçiş kuralları (geçersiz geçiş 409), rol/sahiplik yetkisi, durum geçmişi tablosu; detay ekranında sonraki adım düğmeleri ve geçmiş
+  - [ ] Sipariş oluşturma ve listeleme API'si, idempotency
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**

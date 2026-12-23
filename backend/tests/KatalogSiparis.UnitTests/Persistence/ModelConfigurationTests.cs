@@ -33,6 +33,21 @@ public sealed class ModelConfigurationTests
     }
 
     [Fact]
+    public void Order_status_columns_accept_only_known_statuses()
+    {
+        using var db = CreateContext();
+        var model = db.GetService<IDesignTimeModel>().Model;
+
+        var orderCheck = model.FindEntityType(typeof(Order))!.GetCheckConstraints().Single(c => c.Name == "CK_Orders_Status");
+        foreach (var name in Enum.GetNames<KatalogSiparis.Domain.Enums.OrderStatus>())
+        {
+            orderCheck.Sql.Should().Contain($"N'{name}'");
+        }
+        model.FindEntityType(typeof(OrderStatusHistory))!.GetCheckConstraints().Select(c => c.Name)
+            .Should().Contain(["CK_OrderStatusHistory_ToStatus", "CK_OrderStatusHistory_FromStatus"]);
+    }
+
+    [Fact]
     public void Only_one_price_list_can_be_default()
     {
         using var db = CreateContext();

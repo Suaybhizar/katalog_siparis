@@ -449,7 +449,10 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CustomerId", "Status");
 
-                    b.ToTable("Orders");
+                    b.ToTable("Orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_Orders_Status", "[Status] IN (N'Draft', N'Submitted', N'Approved', N'Preparing', N'Shipped', N'Delivered', N'Cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("KatalogSiparis.Domain.Entities.OrderItem", b =>
@@ -583,7 +586,12 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrderId", "ChangedAt");
 
-                    b.ToTable("OrderStatusHistory", (string)null);
+                    b.ToTable("OrderStatusHistory", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderStatusHistory_FromStatus", "[FromStatus] IS NULL OR ([FromStatus] IN (N'Draft', N'Submitted', N'Approved', N'Preparing', N'Shipped', N'Delivered', N'Cancelled') AND [FromStatus] <> [ToStatus])");
+
+                            t.HasCheckConstraint("CK_OrderStatusHistory_ToStatus", "[ToStatus] IN (N'Draft', N'Submitted', N'Approved', N'Preparing', N'Shipped', N'Delivered', N'Cancelled')");
+                        });
                 });
 
             modelBuilder.Entity("KatalogSiparis.Domain.Entities.PriceList", b =>

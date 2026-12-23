@@ -1,12 +1,15 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/formatting/money_parser.dart';
 import '../domain/order.dart';
 import '../domain/order_line.dart';
 import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
+import '../domain/order_status_change.dart';
 
-/// API hazir oldugunda orderRepositoryProvider bu sinifa cevrilecek.
-/// API tutarlari ondalikli TL olarak alip verir; uygulama icinde kurus int.
+/// Siparis API'si. Detay ve durum gecisi hazir (`GET /orders/{id}`,
+/// `POST /orders/{id}/status`); liste ve olusturma sonraki parcada.
+/// API tutarlari metin olarak gonderir (D-030); uygulama icinde kurus int.
 class ApiOrderRepository implements OrderRepository {
   ApiOrderRepository(this._dio);
 
@@ -55,25 +58,56 @@ class ApiOrderRepository implements OrderRepository {
     return _orderFromJson(response.data!);
   }
 
+  @override
+  Future<Order> changeStatus(String id, OrderStatus to, {String? note}) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/orders/$id/status',
+      data: {'toStatus': to.apiName, 'note': note},
+    );
+    return _orderFromJson(response.data!);
+  }
+
   static Order _orderFromJson(Map<String, dynamic> json) => Order(
         id: json['id'].toString(),
+        number: json['orderNumber'] as String?,
         customerId: json['customerId'].toString(),
-        customerName: json['customerName'] as String? ?? '',
+        customerName: json['customerTitle'] as String? ?? '',
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
-        status: OrderStatus.values.byName(json['status'] as String),
+        status: OrderStatus.fromApi(json['status'] as String),
         note: json['note'] as String?,
         lines: [
-          for (final line in (json['lines'] as List<dynamic>? ?? []))
+          for (final line in (json['items'] as List<dynamic>? ?? []))
             _lineFromJson(line as Map<String, dynamic>),
+        ],
+        history: [
+          for (final entry in (json['history'] as List<dynamic>? ?? []))
+            _historyFromJson(entry as Map<String, dynamic>),
+        ],
+        allowedTransitions: [
+          for (final status
+              in (json['allowedTransitions'] as List<dynamic>? ?? []))
+            OrderStatus.fromApi(status as String),
         ],
       );
 
+  /// Sunucu satiri adet olarak tutar; koli bilgisi yok, koli ici 1 sayilir.
   static OrderLine _lineFromJson(Map<String, dynamic> json) => OrderLine(
         barcode: json['barcode'] as String,
         productName: json['productName'] as String? ?? '',
-        unitsPerCase: json['unitsPerCase'] as int? ?? 1,
-        caseCount: json['caseCount'] as int,
-        unitPriceKurus: ((json['unitPrice'] as num) * 100).round(),
-        vatRate: json['vatRate'] as int,
+        unitsPerCase: 1,
+        caseCount: json['quantity'] as int,
+        unitPriceKurus: parseMoneyToKurus(json['unitPriceExVat']),
+        vatRate: (json['vatRate'] as num).round(),
+      );
+
+  static OrderStatusChange _historyFromJson(Map<String, dynamic> json) =>
+      OrderStatusChange(
+        from: json['fromStatus'] == null
+            ? null
+            : OrderStatus.fromApi(json['fromStatus'] as String),
+        to: OrderStatus.fromApi(json['toStatus'] as String),
+        changedByName: json['changedByName'] as String? ?? '',
+        changedAt: DateTime.parse(json['changedAt'] as String).toLocal(),
+        note: json['note'] as String?,
       );
 }
