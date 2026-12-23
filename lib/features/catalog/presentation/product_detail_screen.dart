@@ -8,10 +8,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_view.dart';
+import '../../auth/application/auth_controller.dart';
 import '../application/catalog_providers.dart';
 import '../domain/product.dart';
 import 'widgets/category_style.dart';
 import 'widgets/product_artwork.dart';
+import 'widgets/product_image_upload_button.dart';
 
 /// Urun detay ekrani.
 ///
@@ -33,6 +35,8 @@ class ProductDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final product = ref.watch(productByBarcodeProvider(barcode));
+    // Yalnizca arayuz icin; asil yetki sunucuda.
+    final isAdmin = ref.watch(currentUserProvider)?.role.isAdmin ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -58,6 +62,7 @@ class ProductDetailScreen extends ConsumerWidget {
                 )
               : _ProductDetail(
                   product: p,
+                  canUploadImage: isAdmin,
                   actions: actionsBuilder?.call(context, p),
                 ),
         ),
@@ -66,14 +71,30 @@ class ProductDetailScreen extends ConsumerWidget {
   }
 }
 
-class _ProductDetail extends StatelessWidget {
-  const _ProductDetail({required this.product, this.actions});
+class _ProductDetail extends StatefulWidget {
+  const _ProductDetail({
+    required this.product,
+    required this.canUploadImage,
+    this.actions,
+  });
 
   final Product product;
+  final bool canUploadImage;
   final Widget? actions;
 
   @override
+  State<_ProductDetail> createState() => _ProductDetailState();
+}
+
+class _ProductDetailState extends State<_ProductDetail> {
+  /// Dar/genis yerlesim degisince (ekran donmesi) suren yuklemenin
+  /// kilidi kaybolmasin.
+  final _uploadKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final product = widget.product;
+    final actions = widget.actions;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= Breakpoints.detailTwoColumn;
@@ -81,7 +102,7 @@ class _ProductDetail extends StatelessWidget {
             ? AppSpace.lg
             : AppSpace.xxl;
 
-        final artwork = ClipRRect(
+        final image = ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           child: AspectRatio(
             // Telefonda gorsel ekrani kaplamasin diye biraz yatay.
@@ -93,6 +114,20 @@ class _ProductDetail extends StatelessWidget {
           ),
         );
 
+        final artwork = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            image,
+            if (widget.canUploadImage) ...[
+              const SizedBox(height: AppSpace.md),
+              ProductImageUploadButton(
+                key: _uploadKey,
+                barcode: product.barcode,
+              ),
+            ],
+          ],
+        );
+
         final info = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -101,7 +136,7 @@ class _ProductDetail extends StatelessWidget {
             _PriceCard(product: product),
             if (actions != null) ...[
               const SizedBox(height: AppSpace.lg),
-              actions!,
+              actions,
             ],
             const SizedBox(height: AppSpace.xl),
             _SpecTable(product: product),

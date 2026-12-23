@@ -15,13 +15,13 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
-| 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
+| 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Kısmen: görsel yükleme tamam (2026-12-23) |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
 | 9 | Raporlar | — |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
 
-🟡 = istemci tarafında kısmen var, ama backend olmadığı için faz tamamlanmış sayılmaz.
+🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
 
 ## Faz 0'dan önce yapılanlar (2026-12-15)
 
@@ -428,6 +428,11 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 - Stok, minimum sipariş tutarı, bildirim kapsam dışı.
 - `integration_test` gerçek cihazda henüz koşulmadı.
 
+## Faz 6 — Görsel yükleme (2026-12-23)
+- API: `PUT /products/{barcode}/image` (D-041); Flutter veri katmanı ve ürün detayında yalnızca Admin'e görünen "Görsel yükle" düğmesi.
+- Yeni paket: `image_picker` (Apache-2.0/BSD). Seçimde görsel en fazla 1600 px'e küçültülür.
+- Bilinen eksik: gerçek cihazda galeri seçimi elle denenmedi. Çok büyük yazıda katalog, etiket ve sipariş paneli satırları taşabiliyor (bu işten önce de vardı, test yazı tipinde görüldü).
+
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
 - Minimum sipariş tutarı veya koli zorunluluğu? (Faz 5)
@@ -440,5 +445,5 @@ Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028
 ## Sıradaki adım
 1. **Faz 5'i elle doğrula (önerilen):** API'yi başlat, Chrome'da temsilciyle müşteri seç, ürün ekle, siparişi gönder; Siparişler'de numaralı siparişi aç, durumu ilerlet. Aynı anda iki sekmeden gönderimde tek sipariş oluştuğunu gör.
 2. **`integration_test`'i cihazda çalıştır:** Android cihaz/emülatör bağla, `flutter test integration_test -d <id>`.
-3. **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu), görsel yükleme (2 MB, Excel 5 MB sınırı). Başta sorulacak: mevcut ürün listesinin Excel sütunları.
+3. **Faz 6 — kalanlar:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu, 5 MB sınırı). Görsel yüklemeyi Chrome ve Android'de elle dene. Başta sorulacak: mevcut ürün listesinin Excel sütunları.
 4. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.

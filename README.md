@@ -27,6 +27,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Sipariş oluşturma ve listeleme API'si, idempotency
   - [x] `integration_test` akışı: giriş → katalog → sepet → sipariş → liste → detay
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
+  - [x] Görsel yükleme: API (yalnızca admin, JPG/PNG/WebP, en fazla 2 MB) ve ürün detayında "Görsel yükle" düğmesi
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
@@ -191,4 +192,4 @@ Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
 
 ## Teknoloji
 
-Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).
+Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), image_picker (galeriden görsel seçme), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).
