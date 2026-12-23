@@ -18,6 +18,7 @@ import '../../helpers/auth_overrides.dart';
 
 const _cream = 'Nemlendirici Yüz Kremi 50 ml';
 const _customer = 'Güzellik Dünyası Kozmetik';
+final _firstNumber = 'SP-${DateTime.now().year}-000001';
 
 Future<void> _pumpApp(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
@@ -158,8 +159,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Siparis detayina gecildi, sepet bosaldi.
-      expect(find.text('Sipariş SP-2026-000001'), findsOneWidget);
-      expect(find.text('Sipariş SP-2026-000001 gönderildi'), findsOneWidget);
+      expect(find.text('Sipariş $_firstNumber'), findsOneWidget);
+      expect(find.text('Sipariş $_firstNumber gönderildi'), findsOneWidget);
       expect(find.text('Gönderildi'), findsOneWidget);
 
       await tester.tap(find.text('Sepet'));

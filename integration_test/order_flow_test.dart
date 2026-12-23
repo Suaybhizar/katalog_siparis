@@ -11,6 +11,7 @@ import '../test/helpers/auth_overrides.dart';
 
 const _cream = 'Nemlendirici Yüz Kremi 50 ml';
 const _customer = 'Güzellik Dünyası Kozmetik';
+final _firstNumber = 'SP-${DateTime.now().year}-000001';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -51,16 +52,16 @@ void main() {
     await tester.ensureVisible(submit);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Sipariş SP-2026-000001'), findsOneWidget);
+    expect(find.text('Sipariş $_firstNumber'), findsOneWidget);
 
     // Siparisler listesi ve detay.
     await tester.tap(find.text('Siparişler'));
     await tester.pumpAndSettle();
-    final row = find.textContaining('SP-2026-000001');
+    final row = find.textContaining(_firstNumber);
     expect(row, findsWidgets);
     await tester.tap(row.first);
     await tester.pumpAndSettle();
-    expect(find.text('Sipariş SP-2026-000001'), findsOneWidget);
+    expect(find.text('Sipariş $_firstNumber'), findsOneWidget);
     expect(find.text(_cream), findsWidgets);
   });
 }
