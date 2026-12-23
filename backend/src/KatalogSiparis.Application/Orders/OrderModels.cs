@@ -26,6 +26,24 @@ public sealed record OrderDto(
     IReadOnlyList<OrderStatusHistoryDto> History,
     IReadOnlyList<OrderStatus> AllowedTransitions);
 
+/// <summary>Sipariş listesi satırı; tutarlar metin (D-030), tarihler UTC.</summary>
+public sealed record OrderSummaryDto(
+    int Id,
+    string OrderNumber,
+    int CustomerId,
+    string CustomerTitle,
+    OrderStatus Status,
+    DateTime CreatedAt,
+    DateTime? SubmittedAt,
+    int LineCount,
+    int TotalQuantity,
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal SubtotalExVat,
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal VatTotal,
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal GrandTotal);
+
+/// <summary><paramref name="Status"/> metin enum adıdır (ör. Submitted); geçersizse 400.</summary>
+public sealed record OrderListQuery(int Page = 1, int PageSize = 20, string? Status = null, int? CustomerId = null);
+
 public sealed record OrderItemDto(
     int Id,
     string Barcode,

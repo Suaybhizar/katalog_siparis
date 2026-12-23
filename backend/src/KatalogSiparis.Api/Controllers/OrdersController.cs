@@ -1,3 +1,4 @@
+using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Orders;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,15 @@ public sealed class OrdersController(OrderService orders, OrderCreationService c
             ? CreatedAtAction(nameof(Get), new { id = result.Order.Id }, result.Order)
             : Ok(result.Order);
     }
+
+    /// <summary>Sayfalı sipariş listesi (yeniden eskiye); yalnızca kullanıcının görebildiği siparişler.</summary>
+    [HttpGet]
+    [ProducesResponseType<PagedResult<OrderSummaryDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<PagedResult<OrderSummaryDto>> List(
+        int page = 1, int pageSize = Paging.DefaultPageSize, string? status = null, int? customerId = null,
+        CancellationToken cancellationToken = default) =>
+        orders.ListAsync(new OrderListQuery(page, pageSize, status, customerId), cancellationToken);
 
     /// <summary>Sipariş detayı: satırlar, sunucu toplamları, durum geçmişi ve kullanıcının yapabileceği geçişler.</summary>
     [HttpGet("{id:int}")]

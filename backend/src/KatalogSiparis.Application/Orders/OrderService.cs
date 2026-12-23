@@ -1,6 +1,7 @@
 using FluentValidation;
 using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Common.Interfaces;
+using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Common.Registration;
 using KatalogSiparis.Domain.Enums;
 using KatalogSiparis.Domain.Orders;
@@ -27,6 +28,58 @@ public sealed class OrderService(
 
     public async Task<OrderDto> GetAsync(int id, CancellationToken cancellationToken = default) =>
         await FindDtoAsync(id, cancellationToken) ?? throw new NotFoundException(NotFoundMessage);
+
+    /// <summary>Görünür siparişler, yeniden eskiye. Görünmeyen müşterinin filtresi boş liste verir.</summary>
+    public async Task<PagedResult<OrderSummaryDto>> ListAsync(
+        OrderListQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        Paging.Validate(query.Page, query.PageSize);
+
+        OrderStatus? status = null;
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var text = query.Status.Trim();
+            if (char.IsDigit(text[0]) || !Enum.TryParse<OrderStatus>(text, true, out var parsed)
+                || !Enum.IsDefined(parsed))
+            {
+                throw RegistrationSupport.Invalid("status", "Geçersiz sipariş durumu.");
+            }
+            status = parsed;
+        }
+
+        var orders = OrderAccess.Scope(db.Orders.AsNoTracking(), db, currentUser);
+        if (status is { } s)
+        {
+            orders = orders.Where(o => o.Status == s);
+        }
+        if (query.CustomerId is { } customerId)
+        {
+            orders = orders.Where(o => o.CustomerId == customerId);
+        }
+
+        var total = await orders.CountAsync(cancellationToken);
+        var items = await orders
+            .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .Select(o => new OrderSummaryDto(
+                o.Id,
+                o.OrderNumber,
+                o.CustomerId,
+                // Müşteri sonradan silinmiş olsa da başlık görünsün (detayla aynı).
+                db.Customers.IgnoreQueryFilters().Where(c => c.Id == o.CustomerId).Select(c => c.Title).First(),
+                o.Status,
+                o.CreatedAt,
+                o.SubmittedAt,
+                db.OrderItems.Count(i => i.OrderId == o.Id),
+                db.OrderItems.Where(i => i.OrderId == o.Id).Sum(i => (int?)i.Quantity) ?? 0,
+                o.SubtotalExVat,
+                o.VatTotal,
+                o.GrandTotal))
+            .ToListAsync(cancellationToken);
+        return new PagedResult<OrderSummaryDto>(items, query.Page, query.PageSize, total);
+    }
 
     public async Task<OrderDto> ChangeStatusAsync(
         int id, ChangeOrderStatusInput input, CancellationToken cancellationToken = default)
