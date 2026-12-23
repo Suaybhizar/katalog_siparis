@@ -5,6 +5,7 @@ using KatalogSiparis.Api.Middleware;
 using KatalogSiparis.Application;
 using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Application.Common.Interfaces;
+using KatalogSiparis.Application.Orders;
 using KatalogSiparis.Infrastructure;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
@@ -31,6 +32,10 @@ try
         builder.Configuration.GetValue("Auth:Lockout:MaxFailedAttempts", LockoutPolicy.Default.MaxFailedAttempts),
         TimeSpan.FromMinutes(builder.Configuration.GetValue("Auth:Lockout:Minutes", LockoutPolicy.Default.Duration.TotalMinutes))));
     builder.Services.Configure<ImageOptions>(builder.Configuration.GetSection(ImageOptions.SectionName));
+    builder.Services.AddOptions<OrderOptions>()
+        .Bind(builder.Configuration.GetSection(OrderOptions.SectionName))
+        .Validate(o => o.IsValid, "Orders:SalesRepMaxDiscountRate 0 ile 100 arasında olmalıdır.")
+        .ValidateOnStart();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<IImageUrlBuilder, ImageUrlBuilder>();
     builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);

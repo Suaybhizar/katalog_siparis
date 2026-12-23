@@ -63,3 +63,73 @@ internal sealed class ChangeOrderStatusInputValidator : AbstractValidator<Change
             .MaximumLength(MaxNoteLength).WithMessage($"Not en fazla {MaxNoteLength} karakter olabilir.");
     }
 }
+
+/// <summary>
+/// Sipariş oluşturma isteği. Yalnızca bu alanlar okunur; fiyat ve toplam istemciden alınmaz (sunucu hesaplar).
+/// <see cref="IdempotencyKey"/>: istemcinin ürettiği, aynı gönderimin tekrarında aynı kalan anahtar (D-040).
+/// </summary>
+public sealed record CreateOrderInput(
+    int? CustomerId,
+    string? IdempotencyKey,
+    IReadOnlyList<CreateOrderItemInput>? Items,
+    string? Note = null);
+
+/// <summary>Sipariş satırı: barkod, adet ve isteğe bağlı satır iskontosu (yüzde, D-035).</summary>
+public sealed record CreateOrderItemInput(string? Barcode, int Quantity, decimal? DiscountRate = null);
+
+/// <summary>Oluşturma sonucu: yeni sipariş mi açıldı, yoksa aynı anahtarla açılmış sipariş mi döndü.</summary>
+public sealed record OrderCreationResult(OrderDto Order, bool Created);
+
+internal sealed class CreateOrderInputValidator : AbstractValidator<CreateOrderInput>
+{
+    public const int MaxNoteLength = 1000;
+    public const int MaxItems = 200;
+    public const int MaxQuantity = 100_000;
+    public const int MaxBarcodeLength = 32;
+
+    public CreateOrderInputValidator()
+    {
+        RuleFor(i => i.CustomerId)
+            .NotNull().WithMessage("Müşteri (customerId) zorunludur.")
+            .GreaterThan(0).WithMessage("Müşteri geçersiz.");
+        RuleFor(i => i.Note)
+            .MaximumLength(MaxNoteLength).WithMessage($"Not en fazla {MaxNoteLength} karakter olabilir.");
+        RuleFor(i => i.IdempotencyKey)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("İstek anahtarı (idempotencyKey) zorunludur.")
+            .Length(8, 64).WithMessage("İstek anahtarı 8-64 karakter olmalıdır.")
+            .Matches("^[A-Za-z0-9-]+$").WithMessage("İstek anahtarı yalnızca harf, rakam ve tire içerebilir.");
+        RuleFor(i => i.Items)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Sipariş en az bir satır içermelidir.")
+            .Must(items => items!.Count <= MaxItems).WithMessage($"Sipariş en fazla {MaxItems} satır içerebilir.")
+            .Must(items => DuplicateBarcode(items!) is null)
+            .WithMessage(i => $"Aynı barkod birden fazla satırda olamaz: {DuplicateBarcode(i.Items!)}.");
+        RuleForEach(i => i.Items)
+            .NotNull().WithMessage("Satır boş olamaz.")
+            .SetValidator(new CreateOrderItemInputValidator());
+    }
+
+    private static string? DuplicateBarcode(IReadOnlyList<CreateOrderItemInput> items) =>
+        items.Where(i => !string.IsNullOrEmpty(i?.Barcode))
+            .GroupBy(i => i.Barcode!, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1)?.Key;
+}
+
+internal sealed class CreateOrderItemInputValidator : AbstractValidator<CreateOrderItemInput>
+{
+    public CreateOrderItemInputValidator()
+    {
+        RuleFor(i => i.Barcode)
+            .NotEmpty().WithMessage("Barkod zorunludur.")
+            .MaximumLength(CreateOrderInputValidator.MaxBarcodeLength)
+            .WithMessage($"Barkod en fazla {CreateOrderInputValidator.MaxBarcodeLength} karakter olabilir.");
+        RuleFor(i => i.Quantity)
+            .InclusiveBetween(1, CreateOrderInputValidator.MaxQuantity)
+            .WithMessage($"Adet 1 ile {CreateOrderInputValidator.MaxQuantity} arasında olmalıdır.");
+        RuleFor(i => i.DiscountRate)
+            .Cascade(CascadeMode.Stop)
+            .InclusiveBetween(0m, 100m).WithMessage("İskonto oranı 0 ile 100 arasında olmalıdır.")
+            .PrecisionScale(5, 2, ignoreTrailingZeros: true).WithMessage("İskonto oranı en fazla 2 ondalık hane içerebilir.");
+    }
+}
