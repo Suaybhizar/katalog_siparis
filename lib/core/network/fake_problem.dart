@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 /// Sahte repository'lerin hatasi: API'nin ProblemDetails yanitiyla ayni
 /// bicimde DioException. Boylece ekranlar sahte modda da 400/404/409'u
 /// gercek API'deki gibi gosterir (apiErrorMessage, apiFieldErrors).
+/// API deposu da istek gondermeden reddettigi dosya icin kullanir.
 DioException fakeProblem(
   int status,
   String title, {

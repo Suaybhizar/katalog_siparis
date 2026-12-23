@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/network/fake_problem.dart';
 import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
 import '../domain/product_image_upload.dart';
@@ -14,7 +15,7 @@ import 'product_dto.dart';
 ///   GET /products?barcodes=a,b,c   (sepet, en fazla 100)
 ///   GET /products/{barcode}        (yoksa 404)
 ///   GET /brands, GET /categories
-///   PUT /products/{barcode}/image  (multipart `file`)
+///   PUT /products/{barcode}/image  (multipart `file`; once GET /auth/me)
 class ApiProductRepository implements ProductRepository {
   ApiProductRepository(this._dio);
 
@@ -97,15 +98,25 @@ class ApiProductRepository implements ProductRepository {
 
   @override
   Future<String> uploadImage(String barcode, Uint8List bytes) async {
-    // Desteklenmeyen icerikte tur gonderilmez; karari sunucu verir.
-    final type = ProductImageType.detect(bytes);
+    // Gonderilmeden denetlenir: sunucu buyuk istegi govdeyi okumadan reddedip
+    // baglantiyi kapatir, 400 yaniti istemciye ulasmaz.
+    final error = ProductImageUpload.validate(bytes);
+    if (error != null) {
+      throw fakeProblem(400, 'Gönderilen bilgiler geçersiz.', errors: {
+        'file': [error],
+      });
+    }
+    // Ayni sebeple suresi dolmus token dosyayla gonderilmez: govdesiz bir
+    // istek 401 alirsa AuthInterceptor token'i yukleme oncesinde yeniler.
+    await _dio.get<void>('/auth/me');
+    final type = ProductImageType.detect(bytes)!;
     final response = await _dio.put<Map<String, dynamic>>(
       '/products/${Uri.encodeComponent(barcode)}/image',
       data: FormData.fromMap({
         'file': MultipartFile.fromBytes(
           bytes,
-          filename: type == null ? barcode : '$barcode.${type.extension}',
-          contentType: type == null ? null : DioMediaType.parse(type.mimeType),
+          filename: '$barcode.${type.extension}',
+          contentType: DioMediaType.parse(type.mimeType),
         ),
       }),
       options: Options(
