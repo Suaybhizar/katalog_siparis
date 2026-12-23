@@ -14,6 +14,7 @@ internal static class ProblemTitles
         [StatusCodes.Status401Unauthorized] = ("Unauthorized", "Oturum açmanız gerekiyor."),
         [StatusCodes.Status403Forbidden] = ("Forbidden", "Bu işlem için yetkiniz yok."),
         [StatusCodes.Status404NotFound] = ("Not Found", "Kayıt bulunamadı."),
+        [StatusCodes.Status415UnsupportedMediaType] = ("Unsupported Media Type", "İstek biçimi desteklenmiyor."),
         [StatusCodes.Status429TooManyRequests] = ("Too Many Requests", "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin."),
     };
 

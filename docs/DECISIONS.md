@@ -272,3 +272,16 @@
 - Satış Temsilcisinin satır iskontosu sınırı `Orders:SalesRepMaxDiscountRate` ayarıdır, varsayılan **0**. Uygulama açılırken 0-100 aralığı denetlenir. Admin ve Personel için sınır yoktur (0-100).
 - Kabul edilen risk: bağlantı hatasında yeniden deneme stratejisi işlemi baştan çalıştırırsa istek 500 ile bitebilir. Aynı anahtarla tekrar gönderim güvenlidir.
 **Neden:** D-028'e göre siparişi yetkili personel girer; taslağı sunucuda bekletmek ikinci bir onay adımı yaratırdı. Numarayı Id'den üretmek, eşzamanlı isteklerde tekrar eden numara riskini sayaç kilidi olmadan ortadan kaldırır. Anahtarın kullanıcıya bağlanması, tahmin edilen bir anahtarla başkasının siparişinin okunmasını engeller (OWASP API1). İskonto sınırının varsayılanı 0'dır, çünkü kullanıcı henüz sınır vermedi; en güvenli başlangıç budur ve ayarla değiştirilebilir.
+
+## D-041 · Ürün görseli yükleme: tür içerikten, ad barkoddan, sürüm dosya zamanından
+**Tarih:** 2026-12-23
+**Karar:**
+- `PUT /api/v1/products/{barcode}/image` (multipart, tek alan `file`), yalnızca Admin. Yanıt `{"imageUrl": "..."}`. Pasif ürüne yüklenebilir; silinmiş ürün 404 alır.
+- Dosya en fazla 2 MB (2.097.152 bayt). Tür ilk baytlardan belirlenir (JPEG, PNG, WebP). Uzantı ve Content-Type aynı türü göstermiyorsa 400 döner. İstek sınırı 3 MB'dir; aşılırsa da Türkçe mesajlı 400 (`errors.file`) döner, çünkü form model bağlamadan önce `ImageUploadForm` filtresinde okunur.
+- İstemcinin dosya adı kullanılmaz ve loglanmaz. Ad, veritabanındaki barkod ile algılanan türün uzantısıdır (`.jpg`, `.png`, `.webp`). Barkod başına tek görsel kalır.
+- Akış: içerik aynı klasöre `.tmp` olarak yazılır (sunulmaz). Tek işlemde `ImageFileName` ve AuditLogs kaydı yazılır, sonra dosya yerine taşınır. İşlem tamamlanınca diğer uzantılı eski dosyalar silinir. Hata olursa veritabanı geri alınır ve geçici dosya silinir.
+- Dosya o an okunuyorsa taşıma ve silme kısa aralıklarla (toplam 750 ms) yeniden denenir. Eski dosya yine silinemezse istek başarılı sayılır, uyarı loglanır.
+- Yayınlama süreç içi bir kilitle sıraya girer; böylece bir yüklemenin temizliği, araya giren başka yüklemenin dosyasını silmez. Birden çok sunucu örneği çalışırsa ortak depolama ve dağıtık kilit gerekir.
+- Dosya diskte varsa `imageUrl` sonuna `?v={değişme zamanı}` eklenir; yoksa adres eskisi gibidir.
+- Kabul edilen risk: dosya taşındıktan sonra veritabanı onayı (commit) kalıcı olarak başarısız olursa yeni dosya klasörde kalır. Tür aynıysa eski görselin yerini almış olur; tekrar yükleme durumu düzeltir.
+**Neden:** Uzantı ve Content-Type istemcinin beyanıdır, tek başına güvenilmez. Dosya adını sunucunun üretmesi klasör dışına yazmayı ve kişisel bilgi içeren adların sızmasını önler. Görseller bir gün önbellekte kaldığı için (D-031) aynı adlı yeni görsel ancak farklı adresle hemen görünür. Görsel küçültme bu karara dahil değil; ücretsiz lisanslı bir kütüphane ayrıca seçilecek.

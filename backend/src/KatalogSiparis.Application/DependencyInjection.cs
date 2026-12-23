@@ -19,6 +19,7 @@ public static class DependencyInjection
         // Benzersiz anahtar + geri getirme kuralı yalnızca burada (D-024); API ve Excel aktarımı aynı servisi kullanır.
         services.AddScoped<ProductRegistrationService>();
         services.AddScoped<CustomerRegistrationService>();
+        services.AddScoped<ProductImageService>();
 
         // Nesne bazlı müşteri yetkisi tek yerde (D-036).
         services.AddScoped<CustomerAccess>();

@@ -1,0 +1,85 @@
+using KatalogSiparis.Application.Common.Interfaces;
+using Microsoft.Extensions.Options;
+
+namespace KatalogSiparis.Api.Images;
+
+/// <summary>Ürün görsellerinin dosya sistemi uygulaması (D-041). Geçici dosyalar aynı klasörde .tmp uzantılıdır; sunulmaz.</summary>
+public sealed class ProductImageStore(
+    IOptions<ImageOptions> options, IHostEnvironment environment, ILogger<ProductImageStore> logger) : IProductImageStore
+{
+    private const string TemporaryExtension = ".tmp";
+
+    // Windows'ta o an okunan dosyanın üzerine yazılamaz ve dosya silinemez; okuma genellikle milisaniyeler sürer.
+    private static readonly TimeSpan[] RetryDelays =
+        [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(400)];
+
+    private readonly string _root = options.Value.GetRootDirectory(environment.ContentRootPath);
+
+    public async Task<string> SaveTemporaryAsync(Stream content, CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(_root);
+        var name = Guid.NewGuid().ToString("N") + TemporaryExtension;
+        try
+        {
+            await using var file = new FileStream(PathOf(name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await content.CopyToAsync(file, cancellationToken);
+        }
+        catch
+        {
+            await DeleteTemporaryAsync(name);
+            throw;
+        }
+        return name;
+    }
+
+    public Task PublishAsync(string temporaryName, string fileName) =>
+        WithRetryAsync(() => File.Move(PathOf(temporaryName), PathOf(fileName), overwrite: true));
+
+    public Task DeleteTemporaryAsync(string temporaryName) => TryDeleteAsync(temporaryName);
+
+    public async Task DeleteOtherFormatsAsync(string fileName)
+    {
+        foreach (var extension in ImageOptions.ContentTypes.Keys)
+        {
+            var other = Path.ChangeExtension(fileName, extension);
+            if (other != fileName)
+            {
+                await TryDeleteAsync(other);
+            }
+        }
+    }
+
+    /// <summary>Temizlik hatası, sonucu belli olmuş isteği bozmaz; artık dosya loglanır, sonraki yükleme yeniden dener.</summary>
+    private async Task TryDeleteAsync(string name)
+    {
+        try
+        {
+            await WithRetryAsync(() => File.Delete(PathOf(name)));
+        }
+        catch (Exception ex) when (IsFileBusy(ex))
+        {
+            logger.LogWarning(ex, "Görsel klasöründeki dosya silinemedi: {FileName}", name);
+        }
+    }
+
+    private static async Task WithRetryAsync(Action action)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                action();
+                return;
+            }
+            catch (Exception ex) when (IsFileBusy(ex) && attempt < RetryDelays.Length)
+            {
+                await Task.Delay(RetryDelays[attempt]);
+            }
+        }
+    }
+
+    // Açık dosyanın üzerine taşıma Windows'ta "erişim engellendi" (UnauthorizedAccessException) da verebilir.
+    private static bool IsFileBusy(Exception ex) => ex is IOException or UnauthorizedAccessException;
+
+    private string PathOf(string name) => Path.Combine(_root, name);
+}

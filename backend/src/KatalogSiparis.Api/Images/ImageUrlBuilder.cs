@@ -1,11 +1,18 @@
+using System.Globalization;
 using KatalogSiparis.Application.Common.Interfaces;
 using Microsoft.Extensions.Options;
 
 namespace KatalogSiparis.Api.Images;
 
-/// <summary>Dosya adından mutlak görsel adresi. Dosya klasörde yoksa adres yine üretilir; istemci 404'te yer tutucu gösterir.</summary>
-public sealed class ImageUrlBuilder(IHttpContextAccessor accessor, IOptions<ImageOptions> options) : IImageUrlBuilder
+/// <summary>
+/// Dosya adından mutlak görsel adresi. Dosya varsa değişme zamanı ?v ile eklenir: yanıt bir gün önbellekte kaldığı için
+/// aynı adlı yeni görsel ancak yeni adresle görünür (D-041). Dosya yoksa adres parametresiz üretilir; istemci 404'te yer tutucu gösterir.
+/// </summary>
+public sealed class ImageUrlBuilder(
+    IHttpContextAccessor accessor, IOptions<ImageOptions> options, IHostEnvironment environment) : IImageUrlBuilder
 {
+    private readonly string _root = options.Value.GetRootDirectory(environment.ContentRootPath);
+
     public string? ProductImage(string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName))
@@ -25,6 +32,8 @@ public sealed class ImageUrlBuilder(IHttpContextAccessor accessor, IOptions<Imag
             baseUrl = $"{request.Scheme}://{request.Host.ToUriComponent()}{request.PathBase.ToUriComponent()}";
         }
 
-        return $"{baseUrl}{ImageOptions.RequestPath}/{Uri.EscapeDataString(fileName)}";
+        var file = new FileInfo(Path.Combine(_root, fileName));
+        var version = file.Exists ? string.Create(CultureInfo.InvariantCulture, $"?v={file.LastWriteTimeUtc.Ticks}") : "";
+        return $"{baseUrl}{ImageOptions.RequestPath}/{Uri.EscapeDataString(fileName)}{version}";
     }
 }

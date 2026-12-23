@@ -9,6 +9,9 @@ public sealed class ImageOptions
     /// <summary>Görsel klasörü. Göreliyse uygulama kök klasörüne (content root) göre.</summary>
     public string RootPath { get; set; } = Path.Combine("storage", "images", "products");
 
+    /// <summary>Görsel klasörünün tam yolu.</summary>
+    public string GetRootDirectory(string contentRootPath) => Path.GetFullPath(RootPath, contentRootPath);
+
     /// <summary>
     /// Görsel adreslerinin başı, ör. https://api.ornek.com. Boşsa isteğin adresi kullanılır.
     /// Ters vekil (proxy) arkasında host başlığına güvenmemek için üretimde doldurulmalı (Faz 10).

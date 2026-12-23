@@ -12,6 +12,7 @@ using KatalogSiparis.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Serilog;
 
@@ -38,6 +39,7 @@ try
         .ValidateOnStart();
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<IImageUrlBuilder, ImageUrlBuilder>();
+    builder.Services.AddScoped<IProductImageStore, ProductImageStore>();
     builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetime.Scoped);
 
     // Zorunlu alan kontrolü MVC'nin İngilizce mesajlarıyla değil, FluentValidation'ın Türkçe mesajlarıyla yapılır.
@@ -120,8 +122,7 @@ try
 
     // Ürün görselleri anonim (tarayıcıdaki <img> Bearer gönderemez; görsel gizli değil, D-031).
     // CORS'tan sonra: Flutter web (CanvasKit) görselleri fetch ile çeker, izin başlığı gerekir.
-    var imageOptions = app.Configuration.GetSection(ImageOptions.SectionName).Get<ImageOptions>() ?? new ImageOptions();
-    var imagesRoot = Path.GetFullPath(imageOptions.RootPath, app.Environment.ContentRootPath);
+    var imagesRoot = app.Services.GetRequiredService<IOptions<ImageOptions>>().Value.GetRootDirectory(app.Environment.ContentRootPath);
     Directory.CreateDirectory(imagesRoot);
     var imageTypes = new FileExtensionContentTypeProvider();
     imageTypes.Mappings.Clear();
