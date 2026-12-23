@@ -25,7 +25,8 @@ class OrdersScreen extends ConsumerWidget {
           actionLabel: 'Tekrar dene',
           onAction: () => ref.invalidate(ordersProvider),
         ),
-        data: (list) {
+        data: (state) {
+          final list = state.items;
           if (list.isEmpty) {
             return StatusView(
               icon: Icons.receipt_long_outlined,
@@ -36,7 +37,7 @@ class OrdersScreen extends ConsumerWidget {
             );
           }
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(ordersProvider.future),
+            onRefresh: () => ref.read(ordersProvider.notifier).refresh(),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
@@ -45,19 +46,18 @@ class OrdersScreen extends ConsumerWidget {
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final order = list[index];
-                    final totals = order.totals;
                     return ListTile(
                       title: Text(
-                          '${order.displayNumber} · ${order.customerName}'),
+                          '${order.number} · ${order.customerName}'),
                       subtitle: Text(
                         '${formatDateTime(order.createdAt)} · '
-                        '${totals.caseCount} koli',
+                        '${order.totalQuantity} adet',
                       ),
                       trailing: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(formatKurus(totals.grossKurus)),
+                          Text(formatKurus(order.grandTotalKurus)),
                           const SizedBox(height: 4),
                           OrderStatusChip(status: order.status),
                         ],

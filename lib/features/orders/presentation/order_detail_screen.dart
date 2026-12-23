@@ -132,7 +132,6 @@ class _OrderSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final totals = order.totals;
     return Column(
       children: [
         for (final line in order.lines)
@@ -146,9 +145,9 @@ class _OrderSummary extends StatelessWidget {
             trailing: Text(formatKurus(line.netKurus)),
           ),
         const Divider(height: AppSpace.xxl),
-        _row('Ara toplam (KDV hariç)', formatKurus(totals.netKurus)),
-        _row('KDV', formatKurus(totals.vatKurus)),
-        _row('Genel toplam', formatKurus(totals.grossKurus),
+        _row('Ara toplam (KDV hariç)', formatKurus(order.subtotalKurus)),
+        _row('KDV', formatKurus(order.vatKurus)),
+        _row('Genel toplam', formatKurus(order.grandTotalKurus),
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700)),
       ],

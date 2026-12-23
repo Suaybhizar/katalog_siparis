@@ -6,9 +6,9 @@ import '../domain/order_line.dart';
 import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
 import '../domain/order_status_change.dart';
+import '../domain/order_summary.dart';
 
-/// Siparis API'si. Detay ve durum gecisi hazir (`GET /orders/{id}`,
-/// `POST /orders/{id}/status`); liste ve olusturma sonraki parcada.
+/// Siparis API'si: liste, detay, olusturma (idempotency) ve durum gecisi.
 /// API tutarlari metin olarak gonderir (D-030); uygulama icinde kurus int.
 class ApiOrderRepository implements OrderRepository {
   ApiOrderRepository(this._dio);
@@ -16,12 +16,21 @@ class ApiOrderRepository implements OrderRepository {
   final Dio _dio;
 
   @override
-  Future<List<Order>> getOrders() async {
-    final response = await _dio.get<List<dynamic>>('/orders');
-    return (response.data ?? [])
-        .cast<Map<String, dynamic>>()
-        .map(_orderFromJson)
-        .toList();
+  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/orders',
+      queryParameters: {'page': page, 'pageSize': pageSize},
+    );
+    final json = response.data!;
+    return OrderPage(
+      items: [
+        for (final item in (json['items'] as List<dynamic>? ?? []))
+          _summaryFromJson(item as Map<String, dynamic>),
+      ],
+      page: json['page'] as int,
+      pageSize: json['pageSize'] as int,
+      totalCount: json['totalCount'] as int,
+    );
   }
 
   @override
@@ -39,22 +48,24 @@ class ApiOrderRepository implements OrderRepository {
     required String customerId,
     required String customerName,
     required List<OrderLine> lines,
+    required String idempotencyKey,
     String? note,
   }) async {
-    // Fiyat istemciden gonderilir ama sunucu kendi fiyatiyla dogrulamalidir.
-    final response = await _dio.post<Map<String, dynamic>>('/orders', data: {
-      'customerId': customerId,
-      'note': note,
-      'lines': [
-        for (final line in lines)
-          {
-            'barcode': line.barcode,
-            'caseCount': line.caseCount,
-            'quantity': line.quantity,
-            'unitPrice': line.unitPriceKurus / 100,
-          },
-      ],
-    });
+    // Fiyat ve toplam gonderilmez; sunucu kendi fiyatiyla hesaplar.
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/orders',
+      data: {
+        'customerId': int.parse(customerId),
+        'note': note,
+        'idempotencyKey': idempotencyKey,
+        'items': [
+          for (final line in lines)
+            {'barcode': line.barcode, 'quantity': line.quantity},
+        ],
+      },
+      // 201 yeni, 200 ayni anahtarla onceden acilmis siparis.
+      options: Options(validateStatus: (s) => s == 200 || s == 201),
+    );
     return _orderFromJson(response.data!);
   }
 
@@ -75,6 +86,9 @@ class ApiOrderRepository implements OrderRepository {
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
         status: OrderStatus.fromApi(json['status'] as String),
         note: json['note'] as String?,
+        subtotalKurus: _kurusOrNull(json['subtotalExVat']),
+        vatKurus: _kurusOrNull(json['vatTotal']),
+        grandTotalKurus: _kurusOrNull(json['grandTotal']),
         lines: [
           for (final line in (json['items'] as List<dynamic>? ?? []))
             _lineFromJson(line as Map<String, dynamic>),
@@ -90,6 +104,22 @@ class ApiOrderRepository implements OrderRepository {
         ],
       );
 
+  static OrderSummary _summaryFromJson(Map<String, dynamic> json) =>
+      OrderSummary(
+        id: json['id'].toString(),
+        number: json['orderNumber'] as String,
+        customerId: json['customerId'].toString(),
+        customerName: json['customerTitle'] as String? ?? '',
+        status: OrderStatus.fromApi(json['status'] as String),
+        createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
+        lineCount: json['lineCount'] as int,
+        totalQuantity: json['totalQuantity'] as int,
+        grandTotalKurus: parseMoneyToKurus(json['grandTotal']),
+      );
+
+  static int? _kurusOrNull(Object? value) =>
+      value == null ? null : parseMoneyToKurus(value);
+
   /// Sunucu satiri adet olarak tutar; koli bilgisi yok, koli ici 1 sayilir.
   static OrderLine _lineFromJson(Map<String, dynamic> json) => OrderLine(
         barcode: json['barcode'] as String,
@@ -98,6 +128,10 @@ class ApiOrderRepository implements OrderRepository {
         caseCount: json['quantity'] as int,
         unitPriceKurus: parseMoneyToKurus(json['unitPriceExVat']),
         vatRate: (json['vatRate'] as num).round(),
+        discountRate: (json['discountRate'] as num?)?.toDouble() ?? 0,
+        lineDiscountKurus: _kurusOrNull(json['lineDiscount']),
+        lineTotalKurus: _kurusOrNull(json['lineTotalExVat']),
+        lineVatKurus: _kurusOrNull(json['lineVat']),
       );
 
   static OrderStatusChange _historyFromJson(Map<String, dynamic> json) =>

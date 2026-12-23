@@ -159,6 +159,6 @@ void main() {
     expect(container.read(cartProvider).isEmpty, isTrue);
 
     final orders = await container.read(ordersProvider.future);
-    expect(orders.single.id, order.id);
+    expect(orders.items.single.id, order.id);
   });
 }

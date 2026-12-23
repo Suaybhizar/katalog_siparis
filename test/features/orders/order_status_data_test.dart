@@ -170,7 +170,10 @@ void main() {
       final r = FakeOrderRepository(currentUser: () => user);
 
       final order = await r.submitOrder(
-          customerId: 'C001', customerName: 'M', lines: const [_line]);
+          customerId: 'C001',
+          customerName: 'M',
+          lines: const [_line],
+          idempotencyKey: 'k1');
 
       expect(order.history.map((h) => (h.from, h.to)), [
         (null, OrderStatus.draft),

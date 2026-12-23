@@ -9,6 +9,10 @@ class OrderLine {
     required this.caseCount,
     required this.unitPriceKurus,
     required this.vatRate,
+    this.discountRate = 0,
+    this.lineDiscountKurus,
+    this.lineTotalKurus,
+    this.lineVatKurus,
   });
 
   final String barcode;
@@ -26,13 +30,25 @@ class OrderLine {
   /// KDV orani, yuzde.
   final int vatRate;
 
+  /// Satir iskontosu, yuzde. Sepette 0; siparis satirinda sunucudan gelir.
+  final double discountRate;
+
+  /// Sunucunun hesapladigi satir tutarlari (yalnizca sunucudan gelen
+  /// siparis satirlarinda dolu). Doluysa yeniden hesaplanmaz.
+  final int? lineDiscountKurus;
+  final int? lineTotalKurus;
+  final int? lineVatKurus;
+
   int get quantity => caseCount * unitsPerCase;
 
-  int get netKurus => unitPriceKurus * quantity;
+  /// Iskontodan sonra KDV haric satir tutari.
+  int get netKurus => lineTotalKurus ?? unitPriceKurus * quantity;
 
   /// KDV satir bazinda hesaplanir ve yarim kurus yukari yuvarlanir;
   /// faturadaki satirlarla ayni sonucu verir.
-  int get vatKurus => vatOfKurus(netKurus, vatRate);
+  int get vatKurus => lineVatKurus ?? vatOfKurus(netKurus, vatRate);
+
+  int get discountKurus => lineDiscountKurus ?? 0;
 
   int get grossKurus => netKurus + vatKurus;
 }

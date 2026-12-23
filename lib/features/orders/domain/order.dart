@@ -14,7 +14,28 @@ class Order {
     this.number,
     this.history = const [],
     this.allowedTransitions = const [],
-  });
+    int? subtotalKurus,
+    int? vatKurus,
+    int? grandTotalKurus,
+    int? discountKurus,
+  })  : _subtotalKurus = subtotalKurus,
+        _vatKurus = vatKurus,
+        _grandTotalKurus = grandTotalKurus,
+        _discountKurus = discountKurus;
+
+  // Sunucu toplamlari; yoksa (sahte depo, testler) satirlardan hesaplanir.
+  final int? _subtotalKurus;
+  final int? _vatKurus;
+  final int? _grandTotalKurus;
+  final int? _discountKurus;
+
+  /// KDV haric ara toplam (iskonto dusulmus).
+  int get subtotalKurus => _subtotalKurus ?? totals.netKurus;
+  int get vatKurus => _vatKurus ?? totals.vatKurus;
+  int get grandTotalKurus =>
+      _grandTotalKurus ?? (_subtotalKurus ?? totals.netKurus) + vatKurus;
+  int get discountKurus =>
+      _discountKurus ?? lines.fold(0, (sum, l) => sum + l.discountKurus);
 
   final String id;
   final String customerId;
@@ -56,5 +77,9 @@ class Order {
         number: number,
         history: history ?? this.history,
         allowedTransitions: allowedTransitions ?? this.allowedTransitions,
+        subtotalKurus: _subtotalKurus,
+        vatKurus: _vatKurus,
+        grandTotalKurus: _grandTotalKurus,
+        discountKurus: _discountKurus,
       );
 }

@@ -5,6 +5,7 @@ import '../domain/order_line.dart';
 import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
 import '../domain/order_status_change.dart';
+import '../domain/order_summary.dart';
 import '../domain/order_workflow.dart';
 
 /// Siparisleri bellekte tutar; uygulama kapaninca silinir.
@@ -22,11 +23,35 @@ class FakeOrderRepository implements OrderRepository {
   final AppUser? Function() _currentUser;
   final DateTime Function() _clock;
   final List<FakeOrderRecord> _orders = [];
+  final Map<String, FakeOrderRecord> _byKey = {};
   int _sequence = 0;
 
   @override
-  Future<List<Order>> getOrders() async =>
-      List.unmodifiable(_orders.reversed.map(_view)); // en yeni ustte
+  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) async {
+    final all = _orders.reversed.map(_view).toList(); // en yeni ustte
+    final start = (page - 1) * pageSize;
+    final slice = start >= all.length
+        ? <Order>[]
+        : all.sublist(start, (start + pageSize).clamp(0, all.length));
+    return OrderPage(
+      items: [for (final o in slice) _summary(o)],
+      page: page,
+      pageSize: pageSize,
+      totalCount: all.length,
+    );
+  }
+
+  static OrderSummary _summary(Order o) => OrderSummary(
+        id: o.id,
+        number: o.displayNumber,
+        customerId: o.customerId,
+        customerName: o.customerName,
+        status: o.status,
+        createdAt: o.createdAt,
+        lineCount: o.lines.length,
+        totalQuantity: o.totals.quantity,
+        grandTotalKurus: o.grandTotalKurus,
+      );
 
   @override
   Future<Order?> getOrder(String id) async {
@@ -39,8 +64,11 @@ class FakeOrderRepository implements OrderRepository {
     required String customerId,
     required String customerName,
     required List<OrderLine> lines,
+    required String idempotencyKey,
     String? note,
   }) async {
+    final existing = _byKey[idempotencyKey];
+    if (existing != null) return _view(existing);
     if (lines.isEmpty) {
       throw ArgumentError('Boş sipariş gönderilemez.');
     }
@@ -51,6 +79,7 @@ class FakeOrderRepository implements OrderRepository {
     final record = FakeOrderRecord(
       order: Order(
         id: 'S-${_sequence.toString().padLeft(5, '0')}',
+        number: 'SP-${now.year}-${_sequence.toString().padLeft(6, '0')}',
         customerId: customerId,
         customerName: customerName,
         createdAt: now,
@@ -73,6 +102,7 @@ class FakeOrderRepository implements OrderRepository {
       createdByUserId: user?.id,
     );
     _orders.add(record);
+    _byKey[idempotencyKey] = record;
     return _view(record);
   }
 

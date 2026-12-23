@@ -1,17 +1,21 @@
 import 'order.dart';
 import 'order_line.dart';
 import 'order_status.dart';
+import 'order_summary.dart';
 
 abstract interface class OrderRepository {
-  Future<List<Order>> getOrders();
+  /// Sayfali liste, yeniden eskiye.
+  Future<OrderPage> getOrders({int page = 1, int pageSize = 20});
 
   Future<Order?> getOrder(String id);
 
-  /// Siparisi gonderir; sunucu numara ve tarih verir.
+  /// Siparisi gonderir; sunucu numara, fiyat ve toplamlari verir. Ayni
+  /// [idempotencyKey] ile tekrar gonderim ayni siparisi dondurur.
   Future<Order> submitOrder({
     required String customerId,
     required String customerName,
     required List<OrderLine> lines,
+    required String idempotencyKey,
     String? note,
   });
 

@@ -73,7 +73,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Siparis detayina gecildi, sepet bosaldi.
-      expect(find.text('Sipariş S-00001'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'Sipariş SP-\d{4}-000001')), findsOneWidget);
       expect(find.text('Gönderildi'), findsOneWidget);
 
       await tester.tap(find.text('Sepet'));
