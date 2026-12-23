@@ -14,9 +14,11 @@ enum UserRole {
   /// Ekranda gorunen Turkce ad.
   final String label;
 
-  /// Bayi siparis vermez, yalnizca katalog, kendi fiyatlari ve kendi
-  /// siparislerini gorur (D-028).
-  bool get canPlaceOrders => this != dealer;
+  /// Dort rol de siparis verir; bayi yalnizca kendi firmasi adina (D-044).
+  bool get canPlaceOrders => true;
+
+  /// Bayinin musterisi kendi kaydina sabittir, secemez.
+  bool get canSelectCustomer => this != dealer;
 
   bool get isDealer => this == dealer;
 

@@ -6,16 +6,16 @@ import '../../catalog/domain/product.dart';
 import '../domain/order_line.dart';
 
 /// Sepet satiri: eklendigi andaki urun ozeti (ad, KDV, koli ici, fiyat) ve
-/// koli sayisi. Katalog sayfali oldugu icin urun bilgisi sepette tutulur;
+/// adet (D-044). Katalog sayfali oldugu icin urun bilgisi sepette tutulur;
 /// listede o an yuklu olmayan urun sepetten dusmez.
 class CartItem {
-  const CartItem({required this.product, required this.cases});
+  const CartItem({required this.product, required this.quantity});
 
   final Product product;
-  final int cases;
+  final int quantity;
 
-  CartItem copyWith({Product? product, int? cases}) =>
-      CartItem(product: product ?? this.product, cases: cases ?? this.cases);
+  CartItem copyWith({Product? product, int? quantity}) => CartItem(
+      product: product ?? this.product, quantity: quantity ?? this.quantity);
 }
 
 class CartState {
@@ -30,7 +30,7 @@ class CartState {
 
   bool get isEmpty => items.isEmpty;
   bool get isNotEmpty => items.isNotEmpty;
-  int casesOf(String barcode) => items[barcode]?.cases ?? 0;
+  int quantityOf(String barcode) => items[barcode]?.quantity ?? 0;
 
   CartState copyWith(
           {Map<String, CartItem>? items, AsyncValue<void>? prices}) =>
@@ -45,7 +45,8 @@ class CartState {
 /// tek istekte yenilenir (GET /products?barcodes=...). Siparis toplamini
 /// yine sunucu hesaplar (Faz 5); buradaki tutar onizlemedir.
 class CartController extends Notifier<CartState> {
-  static const maxCases = 9999;
+  /// Sunucu siniri satir basina 100.000 adet; alan 5 hane kabul eder.
+  static const maxQuantity = 99999;
 
   /// Her yenilemede artar; geciken eski yanit yeni musterinin fiyatini ezmesin.
   int _refreshGeneration = 0;
@@ -62,25 +63,25 @@ class CartController extends Notifier<CartState> {
   /// Son fiyat yenilemesi bitince tamamlanir (testler ve gonderim oncesi).
   Future<void> get pricesSettled => _lastRefresh;
 
-  void add(Product product, {int cases = 1}) {
+  void add(Product product, {int quantity = 1}) {
     final current = state.items[product.barcode];
     _put(
       product.barcode,
-      CartItem(product: product, cases: (current?.cases ?? 0) + cases),
+      CartItem(product: product, quantity: (current?.quantity ?? 0) + quantity),
     );
   }
 
   void decrement(String barcode) =>
-      setCases(barcode, state.casesOf(barcode) - 1);
+      setQuantity(barcode, state.quantityOf(barcode) - 1);
 
   /// 0 veya alti satiri siler. Sepette olmayan barkod yok sayilir.
-  void setCases(String barcode, int cases) {
+  void setQuantity(String barcode, int quantity) {
     final current = state.items[barcode];
     if (current == null) return;
-    _put(barcode, current.copyWith(cases: cases));
+    _put(barcode, current.copyWith(quantity: quantity));
   }
 
-  void remove(String barcode) => setCases(barcode, 0);
+  void remove(String barcode) => setQuantity(barcode, 0);
 
   void clear() {
     _refreshGeneration++;
@@ -121,10 +122,11 @@ class CartController extends Notifier<CartState> {
 
   void _put(String barcode, CartItem item) {
     final next = Map<String, CartItem>.of(state.items);
-    if (item.cases <= 0) {
+    if (item.quantity <= 0) {
       next.remove(barcode);
     } else {
-      next[barcode] = item.copyWith(cases: item.cases.clamp(1, maxCases));
+      next[barcode] =
+          item.copyWith(quantity: item.quantity.clamp(1, maxQuantity));
     }
     state = state.copyWith(items: Map.unmodifiable(next));
   }
@@ -133,13 +135,13 @@ class CartController extends Notifier<CartState> {
 final cartProvider =
     NotifierProvider<CartController, CartState>(CartController.new);
 
-/// Sepetteki koli sayisi, sayfa basligindaki rozet icin.
-final cartCaseCountProvider = Provider<int>((ref) {
+/// Sepetteki toplam adet, Sepet sekmesindeki rozet icin.
+final cartQuantityProvider = Provider<int>((ref) {
   return ref
       .watch(cartProvider)
       .items
       .values
-      .fold(0, (sum, item) => sum + item.cases);
+      .fold(0, (sum, item) => sum + item.quantity);
 });
 
 /// Sepet satiri: siparis satiri + fiyatin kaynagi (ozel, liste, genel).
@@ -162,7 +164,7 @@ final cartLinesProvider = Provider<AsyncValue<List<CartLine>>>((ref) {
               barcode: item.product.barcode,
               productName: item.product.name,
               unitsPerCase: item.product.unitsPerCase ?? 1,
-              caseCount: item.cases,
+              quantity: item.quantity,
               unitPriceKurus: item.product.priceKurus,
               vatRate: item.product.vatRate,
             ),

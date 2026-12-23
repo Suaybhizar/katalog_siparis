@@ -16,10 +16,15 @@ class ApiOrderRepository implements OrderRepository {
   final Dio _dio;
 
   @override
-  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) async {
+  Future<OrderPage> getOrders(
+      {int page = 1, int pageSize = 20, OrderStatus? status}) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/orders',
-      queryParameters: {'page': page, 'pageSize': pageSize},
+      queryParameters: {
+        'page': page,
+        'pageSize': pageSize,
+        if (status != null) 'status': status.apiName,
+      },
     );
     final json = response.data!;
     return OrderPage(
@@ -120,12 +125,10 @@ class ApiOrderRepository implements OrderRepository {
   static int? _kurusOrNull(Object? value) =>
       value == null ? null : parseMoneyToKurus(value);
 
-  /// Sunucu satiri adet olarak tutar; koli bilgisi yok, koli ici 1 sayilir.
   static OrderLine _lineFromJson(Map<String, dynamic> json) => OrderLine(
         barcode: json['barcode'] as String,
         productName: json['productName'] as String? ?? '',
-        unitsPerCase: 1,
-        caseCount: json['quantity'] as int,
+        quantity: json['quantity'] as int,
         unitPriceKurus: parseMoneyToKurus(json['unitPriceExVat']),
         vatRate: (json['vatRate'] as num).round(),
         discountRate: (json['discountRate'] as num?)?.toDouble() ?? 0,

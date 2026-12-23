@@ -5,8 +5,8 @@ class OrderLine {
   const OrderLine({
     required this.barcode,
     required this.productName,
-    required this.unitsPerCase,
-    required this.caseCount,
+    this.unitsPerCase = 1,
+    required this.quantity,
     required this.unitPriceKurus,
     required this.vatRate,
     this.discountRate = 0,
@@ -18,11 +18,11 @@ class OrderLine {
   final String barcode;
   final String productName;
 
-  /// Koli ici adet. Koli bilgisi olmayan urunlerde 1.
+  /// Koli ici adet, yalnizca bilgi (D-044). Koli bilgisi yoksa 1.
   final int unitsPerCase;
 
-  /// Siparis koli bazinda girilir; adet = koli x koli ici.
-  final int caseCount;
+  /// Siparis adet bazinda girilir.
+  final int quantity;
 
   /// KDV haric birim (adet) fiyati.
   final int unitPriceKurus;
@@ -38,8 +38,6 @@ class OrderLine {
   final int? lineDiscountKurus;
   final int? lineTotalKurus;
   final int? lineVatKurus;
-
-  int get quantity => caseCount * unitsPerCase;
 
   /// Iskontodan sonra KDV haric satir tutari.
   int get netKurus => lineTotalKurus ?? unitPriceKurus * quantity;
@@ -64,29 +62,31 @@ class OrderTotals {
   const OrderTotals({
     required this.netKurus,
     required this.vatKurus,
-    required this.caseCount,
+    required this.lineCount,
     required this.quantity,
   });
 
   factory OrderTotals.of(Iterable<OrderLine> lines) {
-    var net = 0, vat = 0, cases = 0, quantity = 0;
+    var net = 0, vat = 0, count = 0, quantity = 0;
     for (final line in lines) {
       net += line.netKurus;
       vat += line.vatKurus;
-      cases += line.caseCount;
+      count++;
       quantity += line.quantity;
     }
     return OrderTotals(
       netKurus: net,
       vatKurus: vat,
-      caseCount: cases,
+      lineCount: count,
       quantity: quantity,
     );
   }
 
   final int netKurus;
   final int vatKurus;
-  final int caseCount;
+
+  /// Satir (farkli urun) sayisi.
+  final int lineCount;
   final int quantity;
 
   int get grossKurus => netKurus + vatKurus;

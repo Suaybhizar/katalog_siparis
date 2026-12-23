@@ -43,9 +43,9 @@ void main() {
   tearDown(() => container.dispose());
 
   CartController cart() => container.read(cartProvider.notifier);
-  Map<String, int> cases() => {
+  Map<String, int> quantities() => {
         for (final e in container.read(cartProvider).items.entries)
-          e.key: e.value.cases,
+          e.key: e.value.quantity,
       };
   Future<Product> product(String barcode) async =>
       (await repo.getByBarcode(barcode,
@@ -61,28 +61,27 @@ void main() {
     final cream = await product(_cream);
     cart().add(cream);
     cart().add(cream);
-    expect(cases(), {_cream: 2});
+    expect(quantities(), {_cream: 2});
 
     cart().decrement(_cream);
     cart().decrement(_cream);
     expect(container.read(cartProvider).isEmpty, isTrue);
   });
 
-  test(
-      'Koli sayisi elle girilebilir ve sinirlanir; sepette olmayan yok sayilir',
+  test('Adet elle girilebilir ve sinirlanir; sepette olmayan yok sayilir',
       () async {
     cart().add(await product(_cream));
-    cart().setCases(_cream, 5);
-    expect(cases()[_cream], 5);
-    cart().setCases(_cream, 100000);
-    expect(cases()[_cream], CartController.maxCases);
+    cart().setQuantity(_cream, 5);
+    expect(quantities()[_cream], 5);
+    cart().setQuantity(_cream, 100000);
+    expect(quantities()[_cream], CartController.maxQuantity);
 
-    cart().setCases(_mascara, 3);
-    expect(cases().containsKey(_mascara), isFalse);
+    cart().setQuantity(_mascara, 3);
+    expect(quantities().containsKey(_mascara), isFalse);
   });
 
   test('Sepet urun ozetini tutar; katalog listesi gerekmez', () async {
-    cart().add(await product(_cream), cases: 2);
+    cart().add(await product(_cream), quantity: 48);
 
     final line = container.read(cartLinesProvider).requireValue.single.line;
     expect(line.productName, 'Nemlendirici Yüz Kremi 50 ml');
@@ -91,8 +90,8 @@ void main() {
   });
 
   test('Musteri degisince sepet fiyatlari tek istekte yenilenir', () async {
-    cart().add(await product(_cream), cases: 2);
-    cart().add(await product(_mascara));
+    cart().add(await product(_cream), quantity: 48);
+    cart().add(await product(_mascara), quantity: 6);
 
     await selectFirstCustomer(); // C001: kremde ozel, maskarada bayi listesi
 

@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/orders/application/cart_controller.dart';
+import '../../features/orders/application/order_providers.dart';
+import '../../features/reports/application/report_providers.dart';
+import '../formatting/count_format.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 
 /// Uygulama kabugu: Katalog, Sepet, Siparisler ve Yonetim sekmeleri.
-/// Bayi siparis vermedigi icin Sepet sekmesini gormez (D-028); Yonetim
+/// Sepet sekmesini siparis verebilen roller (bayi dahil, D-044), Yonetim
 /// sekmesini admin ve Personel gorur (Personel yalnizca raporlari).
 ///
 /// - Telefon (< 600 px): alt menu (NavigationBar).
@@ -32,10 +35,10 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cartCases = ref.watch(cartCaseCountProvider);
+    final cartQuantity = ref.watch(cartQuantityProvider);
     Widget cartIcon(IconData icon) => Badge(
-          isLabelVisible: cartCases > 0,
-          label: Text('$cartCases'),
+          isLabelVisible: cartQuantity > 0,
+          label: Text(formatBadgeCount(cartQuantity)),
           backgroundColor: AppColors.clay,
           child: Icon(icon),
         );
@@ -76,7 +79,15 @@ class AppShell extends ConsumerWidget {
     final selected = destinations
         .indexWhere((d) => d.branch == navigationShell.currentIndex);
     final selectedIndex = selected < 0 ? 0 : selected;
-    void onSelect(int index) => _onSelect(destinations[index].branch);
+    void onSelect(int index) {
+      final branch = destinations[index].branch;
+      // Baska kullanicilarin yeni siparisleri gorunsun; eski liste yenisi
+      // gelene kadar ekranda kalir.
+      if (branch == 2) ref.invalidate(ordersProvider);
+      // Acik kalan rapor ekrani eski (or. iptalden onceki) veriyi gostermesin.
+      if (branch == 3) ref.invalidate(orderSummaryProvider);
+      _onSelect(branch);
+    }
 
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     if (wide) {

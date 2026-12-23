@@ -27,8 +27,13 @@ class FakeOrderRepository implements OrderRepository {
   int _sequence = 0;
 
   @override
-  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) async {
-    final all = _orders.reversed.map(_view).toList(); // en yeni ustte
+  Future<OrderPage> getOrders(
+      {int page = 1, int pageSize = 20, OrderStatus? status}) async {
+    final all = _orders.reversed
+        .where(_visible)
+        .where((r) => status == null || r.order.status == status)
+        .map(_view)
+        .toList(); // en yeni ustte
     final start = (page - 1) * pageSize;
     final slice = start >= all.length
         ? <Order>[]
@@ -72,9 +77,13 @@ class FakeOrderRepository implements OrderRepository {
     if (lines.isEmpty) {
       throw ArgumentError('Boş sipariş gönderilemez.');
     }
+    final user = _currentUser();
+    if (user != null && user.role.isDealer && user.customerId != customerId) {
+      throw const OrderActionException(
+          'Yalnızca kendi firmanız adına sipariş verebilirsiniz.');
+    }
     _sequence++;
     final now = _clock();
-    final user = _currentUser();
     final by = user?.fullName ?? 'Sistem';
     final record = FakeOrderRecord(
       order: Order(
@@ -114,7 +123,7 @@ class FakeOrderRepository implements OrderRepository {
     }
     final user = _currentUser();
     final from = record.order.status;
-    if (user == null || user.role.isDealer) {
+    if (user == null) {
       throw const OrderActionException('Bu işlem için yetkiniz yok.');
     }
     if (!OrderWorkflow.canTransition(from, to)) {
@@ -123,7 +132,12 @@ class FakeOrderRepository implements OrderRepository {
     }
     if (!OrderWorkflow.isAllowed(user.role,
         createdByUser: record.createdByUserId == user.id, from: from, to: to)) {
-      throw const OrderActionException('Bu işlem için yetkiniz yok.');
+      final tooLate = user.role.isDealer &&
+          to == OrderStatus.cancelled &&
+          from != OrderStatus.draft;
+      throw OrderActionException(tooLate
+          ? 'Sipariş onaylandığı için iptal edemezsiniz; firmayla görüşün.'
+          : 'Bu işlem için yetkiniz yok.');
     }
     final trimmed = note?.trim();
     record.order = record.order.copyWith(
@@ -142,9 +156,18 @@ class FakeOrderRepository implements OrderRepository {
     return _view(record);
   }
 
+  /// Bayi yalnizca kendi musterisinin siparislerini gorur (sunucuda
+  /// OrderAccess). Diger rollerin kapsami sahte modda uygulanmaz.
+  bool _visible(FakeOrderRecord record) {
+    final user = _currentUser();
+    return user == null ||
+        !user.role.isDealer ||
+        record.order.customerId == user.customerId;
+  }
+
   FakeOrderRecord? _find(String id) {
     for (final record in _orders) {
-      if (record.order.id == id) return record;
+      if (record.order.id == id && _visible(record)) return record;
     }
     return null;
   }

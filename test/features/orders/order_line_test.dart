@@ -2,19 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/features/orders/domain/order_line.dart';
 
 void main() {
-  test('Adet koli ile koli ici sayinin carpimidir', () {
+  test('Tutar adet uzerinden hesaplanir; koli ici sayi etkilemez', () {
     const line = OrderLine(
       barcode: 'A',
       productName: 'Krem',
       unitsPerCase: 24,
-      caseCount: 3,
+      quantity: 5,
       unitPriceKurus: 8990,
       vatRate: 20,
     );
-    expect(line.quantity, 72);
-    expect(line.netKurus, 647280); // 72 x 89,90 = 6.472,80
-    expect(line.vatKurus, 129456); // %20
-    expect(line.grossKurus, 776736);
+    expect(line.quantity, 5);
+    expect(line.netKurus, 44950); // 5 x 89,90 = 449,50
+    expect(line.vatKurus, 8990); // %20
+    expect(line.grossKurus, 53940);
   });
 
   test('KDV yarim kurus yukari yuvarlanir', () {
@@ -30,16 +30,14 @@ void main() {
       OrderLine(
         barcode: 'A',
         productName: 'A',
-        unitsPerCase: 1,
-        caseCount: 1,
+        quantity: 1,
         unitPriceKurus: 10,
         vatRate: 20,
       ),
       OrderLine(
         barcode: 'B',
         productName: 'B',
-        unitsPerCase: 1,
-        caseCount: 1,
+        quantity: 1,
         unitPriceKurus: 20,
         vatRate: 20,
       ),
@@ -48,6 +46,7 @@ void main() {
     expect(totals.netKurus, 30);
     expect(totals.vatKurus, 2 + 4);
     expect(totals.grossKurus, 36);
-    expect(totals.caseCount, 2);
+    expect(totals.lineCount, 2);
+    expect(totals.quantity, 2);
   });
 }

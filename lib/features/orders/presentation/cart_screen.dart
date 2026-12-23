@@ -6,12 +6,14 @@ import '../../../core/formatting/price_format.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_view.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../customers/application/customer_providers.dart';
 import '../../catalog/domain/price_source.dart';
+import '../../customers/presentation/widgets/own_customer_status.dart';
 import '../../customers/presentation/widgets/selected_customer_button.dart';
 import '../application/cart_controller.dart';
 import '../application/order_providers.dart';
-import 'widgets/case_quantity_stepper.dart';
+import 'widgets/quantity_stepper.dart';
 
 class CartScreen extends ConsumerWidget {
   const CartScreen({super.key});
@@ -19,12 +21,13 @@ class CartScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lines = ref.watch(cartLinesProvider);
+    final dealer = ref.watch(currentUserProvider)?.role.isDealer ?? false;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sepet'),
         actions: [
-          const SelectedCustomerButton(),
+          if (!dealer) const SelectedCustomerButton(),
           if (ref.watch(cartProvider).isNotEmpty)
             IconButton(
               tooltip: 'Sepeti boşalt',
@@ -142,7 +145,7 @@ class _EmptyCart extends StatelessWidget {
     return StatusView(
       icon: Icons.shopping_bag_outlined,
       title: 'Sepetiniz boş',
-      message: 'Katalogdan ürün ekleyin; adetleri koli olarak girebilirsiniz.',
+      message: 'Katalogdan ürün ekleyin; miktarı adet olarak girebilirsiniz.',
       actionLabel: 'Kataloğa git',
       onAction: () => context.go('/'),
     );
@@ -178,10 +181,9 @@ class _CartLineTile extends ConsumerWidget {
           ),
       ],
     );
-    final stepper = CaseQuantityStepper(
-      cases: line.caseCount,
-      unitsPerCase: line.unitsPerCase,
-      onChanged: (value) => cart.setCases(line.barcode, value),
+    final stepper = QuantityStepper(
+      quantity: line.quantity,
+      onChanged: (value) => cart.setQuantity(line.barcode, value),
     );
     final total = Text(
       formatKurus(line.netKurus),
@@ -258,6 +260,7 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
     final totals = ref.watch(cartTotalsProvider);
     final customer = ref.watch(selectedCustomerProvider);
     final submitting = ref.watch(orderSubmitProvider).isLoading;
+    final dealer = ref.watch(currentUserProvider)?.role.isDealer ?? false;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,7 +279,7 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         Text(
-          '${totals.caseCount} koli · ${totals.quantity} adet',
+          '${totals.lineCount} ürün · ${totals.quantity} adet',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
@@ -291,7 +294,9 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
           ),
         ),
         const SizedBox(height: 12),
-        if (customer == null)
+        if (customer == null && dealer)
+          const OwnCustomerStatus()
+        else if (customer == null)
           OutlinedButton.icon(
             icon: const Icon(Icons.person_add_alt),
             label: const Text('Sipariş için müşteri seçin'),
@@ -305,7 +310,9 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.send),
-            label: Text('${customer.name} için siparişi gönder'),
+            label: Text(dealer
+                ? 'Siparişi gönder'
+                : '${customer.name} için siparişi gönder'),
             onPressed: submitting ? null : _submit,
           ),
       ],

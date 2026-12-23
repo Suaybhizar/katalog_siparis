@@ -11,8 +11,10 @@ import 'package:katalog_siparis/features/customers/application/customer_provider
 import 'package:katalog_siparis/features/customers/data/fake_customer_repository.dart';
 import 'package:katalog_siparis/features/orders/application/order_providers.dart';
 import 'package:katalog_siparis/features/orders/data/fake_order_repository.dart';
+import 'package:katalog_siparis/features/orders/domain/order_line.dart';
 import 'package:katalog_siparis/features/reports/application/report_providers.dart';
 import 'package:katalog_siparis/features/reports/data/fake_report_repository.dart';
+import 'package:katalog_siparis/features/reports/domain/order_summary_report.dart';
 import 'package:katalog_siparis/features/reports/presentation/order_summary_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +29,8 @@ Future<GoRouter> _pump(
   WidgetTester tester,
   UserRole role, {
   Size size = _phone,
+  FakeOrderRepository? orders,
+  FakeReportRepository? reports,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -37,8 +41,10 @@ Future<GoRouter> _pump(
       ...signedInAs(role),
       productRepositoryProvider.overrideWithValue(FakeProductRepository()),
       customerRepositoryProvider.overrideWithValue(FakeCustomerRepository()),
-      orderRepositoryProvider.overrideWithValue(FakeOrderRepository()),
-      reportRepositoryProvider.overrideWithValue(FakeReportRepository()),
+      orderRepositoryProvider
+          .overrideWithValue(orders ?? FakeOrderRepository()),
+      reportRepositoryProvider
+          .overrideWithValue(reports ?? FakeReportRepository()),
     ],
     child: const App(),
   ));
@@ -51,7 +57,70 @@ Future<GoRouter> _pump(
 String _location(GoRouter router) =>
     router.routeInformationProvider.value.uri.path;
 
+class _CountingReports extends FakeReportRepository {
+  int calls = 0;
+
+  @override
+  Future<OrderSummaryReport> getOrderSummary(ReportDateRange range) {
+    calls++;
+    return super.getOrderSummary(range);
+  }
+}
+
 void main() {
+  testWidgets('Yönetim sekmesine dönünce açık kalan sipariş özeti yenilenir',
+      (tester) async {
+    final reports = _CountingReports();
+    await _pump(tester, UserRole.admin, reports: reports);
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sipariş özeti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Siparişler'));
+    await tester.pumpAndSettle();
+    final before = reports.calls;
+
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrderSummaryScreen), findsOneWidget);
+    expect(reports.calls, before + 1);
+  });
+
+  for (final size in const [_phone, _wide]) {
+    testWidgets(
+        'admin: Siparişler sekmesine dönünce bayinin yeni siparişi görünür '
+        '(${size.width.toInt()} px)', (tester) async {
+      final orders = FakeOrderRepository();
+      await _pump(tester, UserRole.admin, size: size, orders: orders);
+      await tester.tap(find.text('Siparişler'));
+      await tester.pumpAndSettle();
+      expect(find.text('Henüz sipariş yok'), findsOneWidget);
+      await tester.tap(find.text('Katalog').last);
+      await tester.pumpAndSettle();
+
+      // Bayi baska cihazdan siparis verdi.
+      final order = await orders.submitOrder(
+        customerId: 'C001',
+        customerName: 'Güzellik Dünyası Kozmetik',
+        lines: const [
+          OrderLine(
+              barcode: '8690000000011',
+              productName: 'Krem',
+              quantity: 5,
+              unitPriceKurus: 7500,
+              vatRate: 20),
+        ],
+        idempotencyKey: 'bayi-1',
+      );
+      await tester.tap(find.text('Siparişler'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(order.number!), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final size in const [_phone, _wide]) {
     final layout = size == _phone ? 'telefon' : 'geniş ekran';
     final navWidget = size == _phone ? NavigationBar : NavigationRail;

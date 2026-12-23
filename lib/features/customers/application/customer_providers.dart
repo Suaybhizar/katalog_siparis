@@ -146,3 +146,38 @@ Future<Customer?> findOwnCustomer(
   );
   return page.items.where((c) => c.id == customerId).firstOrNull;
 }
+
+/// Bayinin musterisini kendi kaydina sabitler. Kayit alinamazsa hata
+/// durumunda kalir; sepet ve urun ekrani "Tekrar dene" gosterir.
+class OwnCustomerController extends Notifier<AsyncValue<void>> {
+  @override
+  AsyncValue<void> build() => const AsyncData(null);
+
+  /// Oturum degisince ve tekrar denemede cagrilir. Bayi degilse bir sey yapmaz.
+  Future<void> load() async {
+    final user = ref.read(currentUserProvider);
+    final customerId = user?.role.isDealer == true ? user!.customerId : null;
+    if (customerId == null) {
+      state = const AsyncData(null);
+      return;
+    }
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(() async {
+      final own = await findOwnCustomer(
+          ref.read(customerRepositoryProvider), customerId);
+      return own ?? (throw StateError('Müşteri kaydı bulunamadı.'));
+    });
+    // Istek surerken baska kullanici girdiyse sonuc atilir.
+    if (ref.read(currentUserProvider)?.id != user!.id) return;
+    if (result case AsyncData(:final value)) {
+      ref.read(selectedCustomerProvider.notifier).state = value;
+      state = const AsyncData(null);
+    } else {
+      state = AsyncError(result.error!, result.stackTrace!);
+    }
+  }
+}
+
+final ownCustomerProvider =
+    NotifierProvider<OwnCustomerController, AsyncValue<void>>(
+        OwnCustomerController.new);

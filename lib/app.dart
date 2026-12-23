@@ -27,7 +27,7 @@ class _AppState extends ConsumerState<App> {
         if (previous?.id == next?.id) return;
         // Widget agaci kurulurken saglayici degistirilemez; bir sonraki
         // mikro gorevde yapilir.
-        Future.microtask(() => _onUserChanged(next));
+        Future.microtask(() => _onUserChanged());
       },
       fireImmediately: true,
     );
@@ -35,21 +35,12 @@ class _AppState extends ConsumerState<App> {
 
   /// Baska kullanici girince onceki kullanicinin sepeti ve musterisi
   /// kalmaz. Bayinin musterisi kendi kaydina sabitlenir.
-  Future<void> _onUserChanged(AppUser? user) async {
+  Future<void> _onUserChanged() async {
     if (!mounted) return;
     ref.invalidate(cartProvider);
     ref.read(selectedCustomerProvider.notifier).state = null;
 
-    final customerId = user?.role.isDealer == true ? user!.customerId : null;
-    if (customerId == null) return;
-    try {
-      final own = await findOwnCustomer(
-          ref.read(customerRepositoryProvider), customerId);
-      if (!mounted || ref.read(currentUserProvider)?.id != user!.id) return;
-      ref.read(selectedCustomerProvider.notifier).state = own;
-    } on Object {
-      // Musteri listesi alinamazsa katalog genel fiyatla acilir.
-    }
+    await ref.read(ownCustomerProvider.notifier).load();
   }
 
   @override

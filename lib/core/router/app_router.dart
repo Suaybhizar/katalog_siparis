@@ -89,13 +89,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: '/',
                 builder: (context, state) => Consumer(
                   builder: (context, ref, _) {
-                    final canOrder =
-                        ref.watch(currentUserProvider)?.role.canPlaceOrders ??
-                            false;
+                    final role = ref.watch(currentUserProvider)?.role;
+                    final canOrder = role?.canPlaceOrders ?? false;
                     return CatalogScreen(
                       actions: [
                         // Bayinin musterisi sabittir, degistiremez.
-                        if (canOrder) const SelectedCustomerButton(),
+                        if (role?.canSelectCustomer ?? false)
+                          const SelectedCustomerButton(),
                         const UserMenuButton(),
                       ],
                       cardPriceBuilder: (product) =>

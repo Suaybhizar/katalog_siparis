@@ -140,19 +140,23 @@ void main() {
   });
 
   testWidgets(
-      'Bayi: sepet sekmesi, musteri secimi ve sepete ekle yok; kendi fiyati gorunur',
+      'Bayi: sepet sekmesi ve sepete ekle var, musteri secimi yok; kendi fiyati gorunur',
       (tester) async {
     await _pump(tester, signedInAs(UserRole.dealer));
 
-    expect(find.text('Sepet'), findsNothing);
+    expect(find.text('Sepet'), findsOneWidget);
     expect(find.text('Siparişler'), findsOneWidget);
     expect(find.text('Müşteri seç'), findsNothing);
-    expect(find.byIcon(Icons.add_shopping_cart_rounded), findsNothing);
+    expect(find.byIcon(Icons.add_shopping_cart_rounded), findsWidgets);
     // Bayinin musterisi (C001, Bayi listesi) otomatik secilir:
     // "Çocuk Güneş Kremi" genel 164,00, bayi listesinde 147,60.
     expect(find.text('₺147,60 + KDV', findRichText: true), findsOneWidget);
 
     _router(tester).go('/cart');
+    await tester.pumpAndSettle();
+    expect(_router(tester).routeInformationProvider.value.uri.path, '/cart');
+
+    _router(tester).go('/customers');
     await tester.pumpAndSettle();
     expect(_router(tester).routeInformationProvider.value.uri.path, '/');
   });

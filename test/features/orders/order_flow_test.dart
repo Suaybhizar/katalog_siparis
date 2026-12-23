@@ -48,8 +48,9 @@ class _RejectingRepository implements OrderRepository {
   final String title;
 
   @override
-  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) =>
-      inner.getOrders(page: page, pageSize: pageSize);
+  Future<OrderPage> getOrders(
+          {int page = 1, int pageSize = 20, OrderStatus? status}) =>
+      inner.getOrders(page: page, pageSize: pageSize, status: status);
   @override
   Future<Order?> getOrder(String id) => inner.getOrder(id);
   @override
@@ -123,7 +124,7 @@ void main() {
     ('telefon', Size(400, 860)),
     ('genis ekran', Size(1280, 900)),
   ]) {
-    testWidgets('Musteri sec, sepete koli ekle, siparisi gonder ($name)',
+    testWidgets('Musteri sec, sepete adet ekle, siparisi gonder ($name)',
         (tester) async {
       await _pumpApp(tester, size);
       await _searchFor(tester, 'nemlendirici');
@@ -139,7 +140,7 @@ void main() {
       // Musteriye ozel fiyat kartta gorunur.
       expect(find.text('₺75,00 + KDV', findRichText: true), findsOneWidget);
 
-      // Iki koli ekle (koli ici 24 -> 48 adet).
+      // Her dokunus 1 adet ekler (koli ici 24 olsa da, D-044).
       await tester.tap(_addButtonOf(_cream));
       await tester.tap(_addButtonOf(_cream));
       await tester.pumpAndSettle();
@@ -148,11 +149,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(_cream), findsOneWidget);
-      expect(find.text('koli · 48 adet'), findsOneWidget);
-      // 48 x 75,00 = 3.600,00 ; KDV %20 = 720,00 ; toplam 4.320,00
-      expect(find.text('₺3.600,00'), findsWidgets);
-      expect(find.text('₺720,00'), findsOneWidget);
-      expect(find.text('₺4.320,00'), findsOneWidget);
+      expect(find.text('1 ürün · 2 adet'), findsOneWidget);
+      // 2 x 75,00 = 150,00 ; KDV %20 = 30,00 ; toplam 180,00
+      expect(find.text('₺150,00'), findsWidgets);
+      expect(find.text('₺30,00'), findsOneWidget);
+      expect(find.text('₺180,00'), findsOneWidget);
 
       await tester.ensureVisible(find.text('$_customer için siparişi gönder'));
       await tester.tap(find.text('$_customer için siparişi gönder'));
@@ -169,7 +170,7 @@ void main() {
     });
   }
 
-  testWidgets('Sepette koli adedi elle degistirilir', (tester) async {
+  testWidgets('Sepette adet elle degistirilir', (tester) async {
     await _pumpApp(tester, const Size(1280, 900));
     await _searchFor(tester, 'nemlendirici');
 
@@ -183,12 +184,12 @@ void main() {
         of: find.byType(Scaffold).last,
         matching: find.byType(TextField).first,
       ),
-      '10',
+      '240',
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    expect(find.text('koli · 240 adet'), findsOneWidget);
+    expect(find.text('1 ürün · 240 adet'), findsOneWidget);
     // 240 x 89,90 = 21.576,00
     expect(find.text('₺21.576,00'), findsWidgets);
   });

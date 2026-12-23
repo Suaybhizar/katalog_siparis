@@ -56,10 +56,10 @@ void main() {
       }
     });
 
-    test('bayi sepete ve musteri secimine giremez', () {
-      expect(redirect('/cart', role: UserRole.dealer), '/');
+    test('bayi sepete girer, musteri secimine giremez (D-044)', () {
+      expect(redirect('/cart', role: UserRole.dealer), isNull);
       expect(redirect('/customers', role: UserRole.dealer), '/');
-      expect(redirect('/login?from=%2Fcart', role: UserRole.dealer), '/');
+      expect(redirect('/login?from=%2Fcart', role: UserRole.dealer), '/cart');
       expect(redirect('/orders', role: UserRole.dealer), isNull);
       expect(redirect('/product/8690000000011', role: UserRole.dealer), isNull);
     });

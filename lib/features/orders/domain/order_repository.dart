@@ -4,8 +4,9 @@ import 'order_status.dart';
 import 'order_summary.dart';
 
 abstract interface class OrderRepository {
-  /// Sayfali liste, yeniden eskiye.
-  Future<OrderPage> getOrders({int page = 1, int pageSize = 20});
+  /// Sayfali liste, yeniden eskiye. [status] verilirse yalnizca o durum.
+  Future<OrderPage> getOrders(
+      {int page = 1, int pageSize = 20, OrderStatus? status});
 
   Future<Order?> getOrder(String id);
 

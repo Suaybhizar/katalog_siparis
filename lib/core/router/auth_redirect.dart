@@ -4,7 +4,7 @@ import '../../features/auth/domain/auth_session.dart';
 ///
 /// - Oturum yukleniyor: acilis ekrani, gidilmek istenen adres `from`'da.
 /// - Giris yok: /login, sonra `from` adresine donulur.
-/// - Bayi sepete ve musteri secimine giremez (D-028).
+/// - Bayi musteri secimine giremez; musterisi sabittir (D-044).
 /// - Yonetim ekranlarini (/admin) admin acar; Personel yalnizca /admin ve
 ///   raporlari (/admin/reports/...).
 /// Arayuzdeki bu kontrol yalnizca gorunum icindir; yetki sunucudadir.
@@ -39,8 +39,7 @@ bool _allowed(AppUser user, String path) {
     return user.role.canViewReports &&
         (path == '/admin' || path.startsWith('/admin/reports/'));
   }
-  if (!user.role.isDealer) return true;
-  return !(path.startsWith('/cart') || path.startsWith('/customers'));
+  return user.role.canSelectCustomer || !path.startsWith('/customers');
 }
 
 bool isAdminPath(String path) => path == '/admin' || path.startsWith('/admin/');

@@ -76,6 +76,13 @@ class OrdersState {
   }
 }
 
+/// Siparis listesinin durum filtresi; null = tumu. Kullanici degisince
+/// sifirlanir.
+final orderStatusFilterProvider = StateProvider<OrderStatus?>((ref) {
+  ref.watch(catalogSessionProvider);
+  return null;
+});
+
 /// Sayfali siparis listesi (ilk sayfa, loadMore, refresh).
 class OrdersController extends AsyncNotifier<OrdersState> {
   static const pageSize = 20;
@@ -87,9 +94,10 @@ class OrdersController extends AsyncNotifier<OrdersState> {
   Future<OrdersState> build() async {
     _generation++;
     ref.watch(catalogSessionProvider);
-    final page = await ref
-        .watch(orderRepositoryProvider)
-        .getOrders(page: 1, pageSize: pageSize);
+    final page = await ref.watch(orderRepositoryProvider).getOrders(
+        page: 1,
+        pageSize: pageSize,
+        status: ref.watch(orderStatusFilterProvider));
     return OrdersState.first(page);
   }
 
@@ -105,9 +113,10 @@ class OrdersController extends AsyncNotifier<OrdersState> {
     final generation = _generation;
     state = AsyncData(current.copyWith(loadingMore: true));
     try {
-      final next = await ref
-          .read(orderRepositoryProvider)
-          .getOrders(page: current.page + 1, pageSize: pageSize);
+      final next = await ref.read(orderRepositoryProvider).getOrders(
+          page: current.page + 1,
+          pageSize: pageSize,
+          status: ref.read(orderStatusFilterProvider));
       if (generation != _generation) return;
       state = AsyncData(current.append(next));
     } catch (error) {
@@ -217,9 +226,15 @@ class OrderStatusController
     if (state.isLoading) return false;
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref.read(orderRepositoryProvider).changeStatus(arg, to, note: note);
-      // Detay ordersProvider'i izler; ikisi birlikte yenilenir.
-      ref.invalidate(ordersProvider);
+      try {
+        await ref
+            .read(orderRepositoryProvider)
+            .changeStatus(arg, to, note: note);
+      } finally {
+        // Detay ordersProvider'i izler; ikisi birlikte yenilenir. Hatada da
+        // yenilenir: siparis bu arada ilerlediyse eski dugmeler kalmasin.
+        ref.invalidate(ordersProvider);
+      }
     });
     return !state.hasError;
   }

@@ -16,14 +16,17 @@ import 'package:katalog_siparis/features/orders/domain/order_workflow.dart';
 const _line = OrderLine(
   barcode: '8690000000011',
   productName: 'Krem',
-  unitsPerCase: 1,
-  caseCount: 2,
+  quantity: 2,
   unitPriceKurus: 1000,
   vatRate: 20,
 );
 
-AppUser _user(int id, UserRole role) =>
-    AppUser(id: id, email: '$id@x', fullName: 'Kullanıcı $id', role: role);
+AppUser _user(int id, UserRole role, {String? customerId}) => AppUser(
+    id: id,
+    email: '$id@x',
+    fullName: 'Kullanıcı $id',
+    role: role,
+    customerId: customerId);
 
 FakeOrderRecord _record(OrderStatus status, {int? createdBy}) =>
     FakeOrderRecord(
@@ -97,6 +100,16 @@ void main() {
           OrderWorkflow.allowedFor(UserRole.dealer,
               createdByUser: true, from: OrderStatus.draft),
           isEmpty);
+      // Bayi yalnizca Gonderildi durumundan iptal eder (D-044).
+      for (final from in OrderStatus.values) {
+        for (final own in [true, false]) {
+          expect(
+              OrderWorkflow.allowedFor(UserRole.dealer,
+                  createdByUser: own, from: from),
+              from == OrderStatus.submitted ? [OrderStatus.cancelled] : isEmpty,
+              reason: from.name);
+        }
+      }
     });
 
     test('API adlari', () {
@@ -156,12 +169,53 @@ void main() {
           throwsA(isA<OrderActionException>()));
     });
 
-    test('bayi hicbir seyi degistiremez', () async {
-      user = _user(4, UserRole.dealer);
-      final r = repo(_record(OrderStatus.draft, createdBy: 4));
+    test('bayi firmanin girdigi siparisi onaydan once iptal eder', () async {
+      user = _user(4, UserRole.dealer, customerId: 'C001');
+      final r = repo(_record(OrderStatus.submitted, createdBy: 1));
+
+      expect((await r.getOrder('S-1'))!.allowedTransitions,
+          [OrderStatus.cancelled]);
+      await expectLater(r.changeStatus('S-1', OrderStatus.approved),
+          throwsA(isA<OrderActionException>()));
+      final order = await r.changeStatus('S-1', OrderStatus.cancelled);
+      expect(order.status, OrderStatus.cancelled);
+      expect(order.history.last.changedByName, 'Kullanıcı 4');
+    });
+
+    test('bayi onaylanmis siparisi iptal edemez, nedeni soylenir', () async {
+      user = _user(4, UserRole.dealer, customerId: 'C001');
+      final r = repo(_record(OrderStatus.approved, createdBy: 4));
 
       expect((await r.getOrder('S-1'))!.allowedTransitions, isEmpty);
+      await expectLater(
+          r.changeStatus('S-1', OrderStatus.cancelled),
+          throwsA(isA<OrderActionException>().having(
+              (e) => e.message, 'message', contains('firmayla görüşün'))));
+      expect((await r.getOrder('S-1'))!.status, OrderStatus.approved);
+    });
+
+    test('durum filtresi yalnizca o durumu verir', () async {
+      user = _user(1, UserRole.admin);
+      final r = repo(_record(OrderStatus.approved));
+
+      expect((await r.getOrders(status: OrderStatus.approved)).totalCount, 1);
+      expect((await r.getOrders(status: OrderStatus.cancelled)).items, isEmpty);
+    });
+
+    test('bayi baska musterinin siparisini goremez ve adina veremez', () async {
+      user = _user(4, UserRole.dealer, customerId: 'C002');
+      final r = repo(_record(OrderStatus.submitted, createdBy: 1));
+
+      expect((await r.getOrders()).items, isEmpty);
+      expect(await r.getOrder('S-1'), isNull);
       await expectLater(r.changeStatus('S-1', OrderStatus.cancelled),
+          throwsA(isA<OrderActionException>()));
+      await expectLater(
+          r.submitOrder(
+              customerId: 'C001',
+              customerName: 'M',
+              lines: const [_line],
+              idempotencyKey: 'k1'),
           throwsA(isA<OrderActionException>()));
     });
 

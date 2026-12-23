@@ -7,6 +7,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_view.dart';
 import '../application/order_providers.dart';
+import '../domain/order_status.dart';
 import 'date_text.dart';
 import 'widgets/order_status_chip.dart';
 
@@ -17,74 +18,139 @@ class OrdersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = ref.watch(ordersProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Siparişler')),
-      body: orders.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => StatusView(
-          icon: Icons.cloud_off_rounded,
-          title: 'Siparişler yüklenemedi',
-          message: apiErrorMessage(error),
-          actionLabel: 'Tekrar dene',
-          onAction: () => ref.invalidate(ordersProvider),
-        ),
-        data: (state) {
-          final list = state.items;
-          if (list.isEmpty) {
-            return StatusView(
-              icon: Icons.receipt_long_outlined,
-              title: 'Henüz sipariş yok',
-              message: 'Sepetten gönderdiğiniz siparişler burada listelenir.',
-              actionLabel: 'Kataloğa git',
-              onAction: () => context.go('/'),
-            );
-          }
-          final footer = state.loadingMore || state.loadMoreError != null;
-          return RefreshIndicator(
-            onRefresh: () => ref.read(ordersProvider.notifier).refresh(),
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (n) {
-                if (n.metrics.extentAfter < 400) {
-                  ref.read(ordersProvider.notifier).loadMore();
-                }
-                return false;
-              },
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: list.length + (footer ? 1 : 0),
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, index) {
-                      if (index >= list.length) {
-                        return _Footer(state: state);
-                      }
-                      final order = list[index];
-                      return ListTile(
-                        minVerticalPadding: 12,
-                        title: Text('${order.number} · ${order.customerName}'),
-                        subtitle: Text(
-                          '${formatDateTime(order.createdAt)} · '
-                          '${order.totalQuantity} adet',
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(formatKurus(order.grandTotalKurus)),
-                            const SizedBox(height: 4),
-                            OrderStatusChip(status: order.status),
-                          ],
-                        ),
-                        onTap: () => context.go('/orders/${order.id}'),
-                      );
-                    },
+      appBar: AppBar(
+        title: const Text('Siparişler'),
+        actions: [
+          // Web'de fareyle asagi cekip yenilemek zor; bos listede de gerekir.
+          IconButton(
+            tooltip: 'Yenile',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed:
+                orders.isLoading ? null : () => ref.invalidate(ordersProvider),
+          ),
+        ],
+      ),
+      body: Column(children: [
+        const _StatusFilter(),
+        Expanded(
+            child: orders.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => StatusView(
+            icon: Icons.cloud_off_rounded,
+            title: 'Siparişler yüklenemedi',
+            message: apiErrorMessage(error),
+            actionLabel: 'Tekrar dene',
+            onAction: () => ref.invalidate(ordersProvider),
+          ),
+          data: (state) {
+            final list = state.items;
+            if (list.isEmpty && ref.watch(orderStatusFilterProvider) != null) {
+              return StatusView(
+                icon: Icons.filter_alt_off_outlined,
+                title: 'Bu durumda sipariş yok',
+                actionLabel: 'Tümünü göster',
+                onAction: () =>
+                    ref.read(orderStatusFilterProvider.notifier).state = null,
+              );
+            }
+            if (list.isEmpty) {
+              return StatusView(
+                icon: Icons.receipt_long_outlined,
+                title: 'Henüz sipariş yok',
+                message: 'Sepetten gönderdiğiniz siparişler burada listelenir.',
+                actionLabel: 'Kataloğa git',
+                onAction: () => context.go('/'),
+              );
+            }
+            final footer = state.loadingMore || state.loadMoreError != null;
+            return RefreshIndicator(
+              onRefresh: () => ref.read(ordersProvider.notifier).refresh(),
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (n) {
+                  if (n.metrics.extentAfter < 400) {
+                    ref.read(ordersProvider.notifier).loadMore();
+                  }
+                  return false;
+                },
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: list.length + (footer ? 1 : 0),
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        if (index >= list.length) {
+                          return _Footer(state: state);
+                        }
+                        final order = list[index];
+                        return ListTile(
+                          minVerticalPadding: 12,
+                          title:
+                              Text('${order.number} · ${order.customerName}'),
+                          subtitle: Text(
+                            '${formatDateTime(order.createdAt)} · '
+                            '${order.totalQuantity} adet',
+                          ),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(formatKurus(order.grandTotalKurus)),
+                              const SizedBox(height: 4),
+                              OrderStatusChip(status: order.status),
+                            ],
+                          ),
+                          onTap: () => context.go('/orders/${order.id}'),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
+            );
+          },
+        )),
+      ]),
+    );
+  }
+}
+
+/// Durum filtresi; dar ekranda yana kayar. Taslak yok: siparis sunucuda
+/// dogrudan Gonderildi olur (D-040).
+class _StatusFilter extends ConsumerWidget {
+  const _StatusFilter();
+
+  static const _options = [
+    (null, 'Tümü'),
+    (OrderStatus.submitted, 'Onay bekleyen'),
+    (OrderStatus.approved, 'Onaylanan'),
+    (OrderStatus.preparing, 'Hazırlanan'),
+    (OrderStatus.shipped, 'Sevk edilen'),
+    (OrderStatus.delivered, 'Teslim edilen'),
+    (OrderStatus.cancelled, 'İptal edilen'),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(orderStatusFilterProvider);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg, vertical: AppSpace.sm),
+      child: Row(
+        children: [
+          for (final (status, label) in _options)
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpace.sm),
+              child: ChoiceChip(
+                label: Text(label),
+                selected: status == selected,
+                onSelected: (_) =>
+                    ref.read(orderStatusFilterProvider.notifier).state = status,
+              ),
             ),
-          );
-        },
+        ],
       ),
     );
   }

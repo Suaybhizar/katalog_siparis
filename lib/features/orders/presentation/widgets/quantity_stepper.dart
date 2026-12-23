@@ -1,31 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-/// Koli bazinda adet girisi: [-] [ 3 ] [+]  "3 koli · 72 adet".
-/// Toptan satista siparis koli ile verilir; adet koli ici sayidan hesaplanir.
-class CaseQuantityStepper extends StatefulWidget {
-  const CaseQuantityStepper({
+/// Adet girisi: [-] [ 72 ] [+]. Satis adet bazindadir (D-044).
+class QuantityStepper extends StatefulWidget {
+  const QuantityStepper({
     super.key,
-    required this.cases,
-    required this.unitsPerCase,
+    required this.quantity,
     required this.onChanged,
-    this.showUnits = true,
   });
 
-  final int cases;
-  final int unitsPerCase;
+  final int quantity;
 
   /// 0 gelirse satir silinir.
   final ValueChanged<int> onChanged;
-  final bool showUnits;
 
   @override
-  State<CaseQuantityStepper> createState() => _CaseQuantityStepperState();
+  State<QuantityStepper> createState() => _QuantityStepperState();
 }
 
-class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
+class _QuantityStepperState extends State<QuantityStepper> {
   late final TextEditingController _controller =
-      TextEditingController(text: '${widget.cases}');
+      TextEditingController(text: '${widget.quantity}');
   final FocusNode _focus = FocusNode();
 
   @override
@@ -37,12 +32,12 @@ class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
   }
 
   @override
-  void didUpdateWidget(CaseQuantityStepper oldWidget) {
+  void didUpdateWidget(QuantityStepper oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Disaridan (+/- veya baska ekran) gelen degisikligi yansit,
     // ama kullanici yazarken metni ezme.
-    if (!_focus.hasFocus && _controller.text != '${widget.cases}') {
-      _controller.text = '${widget.cases}';
+    if (!_focus.hasFocus && _controller.text != '${widget.quantity}') {
+      _controller.text = '${widget.quantity}';
     }
   }
 
@@ -56,16 +51,15 @@ class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
   void _commit() {
     final value = int.tryParse(_controller.text);
     if (value == null) {
-      _controller.text = '${widget.cases}';
+      _controller.text = '${widget.quantity}';
       return;
     }
-    if (value != widget.cases) widget.onChanged(value);
+    if (value != widget.quantity) widget.onChanged(value);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final units = widget.cases * widget.unitsPerCase;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -74,13 +68,13 @@ class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton.outlined(
-              tooltip: 'Bir koli azalt',
+              tooltip: 'Bir adet azalt',
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.remove, size: 18),
-              onPressed: () => widget.onChanged(widget.cases - 1),
+              onPressed: () => widget.onChanged(widget.quantity - 1),
             ),
             SizedBox(
-              width: 56,
+              width: 72,
               child: TextField(
                 controller: _controller,
                 focusNode: _focus,
@@ -88,7 +82,7 @@ class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [
                   FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
+                  LengthLimitingTextInputFormatter(5),
                 ],
                 decoration: const InputDecoration(
                   isDense: true,
@@ -100,21 +94,17 @@ class _CaseQuantityStepperState extends State<CaseQuantityStepper> {
               ),
             ),
             IconButton.outlined(
-              tooltip: 'Bir koli artır',
+              tooltip: 'Bir adet artır',
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add, size: 18),
-              onPressed: () => widget.onChanged(widget.cases + 1),
+              onPressed: () => widget.onChanged(widget.quantity + 1),
             ),
           ],
         ),
-        if (widget.showUnits)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              widget.unitsPerCase > 1 ? 'koli · $units adet' : 'adet',
-              style: theme.textTheme.labelSmall,
-            ),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text('adet', style: theme.textTheme.labelSmall),
+        ),
       ],
     );
   }

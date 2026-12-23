@@ -15,13 +15,14 @@ import 'package:katalog_siparis/features/orders/data/api_order_repository.dart';
 import 'package:katalog_siparis/features/orders/data/fake_order_repository.dart';
 import 'package:katalog_siparis/features/orders/domain/order.dart';
 import 'package:katalog_siparis/features/orders/domain/order_line.dart';
+import 'package:katalog_siparis/features/orders/domain/order_status.dart';
 import 'package:katalog_siparis/features/orders/domain/order_summary.dart';
 
 const _line = OrderLine(
   barcode: '8690000000011',
   productName: 'Krem',
   unitsPerCase: 12,
-  caseCount: 2,
+  quantity: 24,
   unitPriceKurus: 1000,
   vatRate: 20,
 );
@@ -179,6 +180,10 @@ void main() {
     final page = await _api(server).getOrders();
 
     expect(server.last!.queryParameters, {'page': 1, 'pageSize': 20});
+
+    await _api(server).getOrders(status: OrderStatus.cancelled);
+    expect(server.last!.queryParameters,
+        {'page': 1, 'pageSize': 20, 'status': 'Cancelled'});
     expect(page.hasMore, isTrue);
     final o = page.items.single;
     expect(o.number, 'SP-2026-000005');
@@ -313,8 +318,9 @@ class _CountingOrders extends FakeOrderRepository {
   final void Function() _onCall;
 
   @override
-  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) {
+  Future<OrderPage> getOrders(
+      {int page = 1, int pageSize = 20, OrderStatus? status}) {
     _onCall();
-    return _inner.getOrders(page: page, pageSize: pageSize);
+    return _inner.getOrders(page: page, pageSize: pageSize, status: status);
   }
 }

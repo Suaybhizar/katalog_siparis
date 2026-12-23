@@ -1,7 +1,7 @@
 import '../../auth/domain/user_role.dart';
 import 'order_status.dart';
 
-/// Sunucudaki durum makinesinin (OrderWorkflow.cs, D-039) istemci kopyasi.
+/// Sunucudaki durum makinesinin (OrderWorkflow.cs, D-039, D-044) istemci kopyasi.
 /// Yalnizca sahte veriyle calisirken kullanilir; gercek API izin verilen
 /// gecisleri kendisi dondurur ve asil kontrolu yapar.
 abstract final class OrderWorkflow {
@@ -21,7 +21,8 @@ abstract final class OrderWorkflow {
       nextStatuses(from).contains(to);
 
   /// Admin ve Personel gecerli her gecisi yapar; Satis Temsilcisi yalnizca
-  /// kendi Taslak siparisini gonderir veya iptal eder; Bayi hicbirini.
+  /// kendi Taslak siparisini gonderir veya iptal eder; Bayi yalnizca
+  /// Gonderildi durumundaki siparisi iptal eder (kimin girdigine bakilmaz).
   static bool isAllowed(UserRole role,
       {required bool createdByUser,
       required OrderStatus from,
@@ -30,7 +31,8 @@ abstract final class OrderWorkflow {
     return switch (role) {
       UserRole.admin || UserRole.staff => true,
       UserRole.salesRep => createdByUser && from == OrderStatus.draft,
-      UserRole.dealer => false,
+      UserRole.dealer =>
+        from == OrderStatus.submitted && to == OrderStatus.cancelled,
     };
   }
 

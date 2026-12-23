@@ -7,13 +7,15 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../catalog/domain/product.dart';
+import '../../../auth/application/auth_controller.dart';
 import '../../../customers/application/customer_providers.dart';
+import '../../../customers/presentation/widgets/own_customer_status.dart';
 import '../../../catalog/domain/price_source.dart';
 import '../../application/cart_controller.dart';
 import 'add_to_cart_button.dart';
 
 /// Urun detayinda fiyat kartinin altindaki siparis bolumu:
-/// secili musterinin fiyati, koli fiyati ve koli adedi secimi.
+/// secili musterinin fiyati, koli fiyati (bilgi) ve adet secimi.
 class ProductOrderPanel extends ConsumerWidget {
   const ProductOrderPanel({super.key, required this.product});
 
@@ -26,6 +28,7 @@ class ProductOrderPanel extends ConsumerWidget {
     final inCart = ref.watch(
         cartProvider.select((c) => c.items.containsKey(product.barcode)));
     final units = product.unitsPerCase ?? 1;
+    final dealer = ref.watch(currentUserProvider)?.role.isDealer ?? false;
 
     return Container(
       padding: const EdgeInsets.all(AppSpace.xl),
@@ -36,7 +39,9 @@ class ProductOrderPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (customer == null)
+          if (customer == null && dealer)
+            const OwnCustomerStatus()
+          else if (customer == null)
             Row(
               children: [
                 const Icon(Icons.storefront_outlined, color: AppColors.plum),
