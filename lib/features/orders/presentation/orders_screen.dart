@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/price_format.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_view.dart';
 import '../application/order_providers.dart';
 import 'date_text.dart';
@@ -21,7 +23,7 @@ class OrdersScreen extends ConsumerWidget {
         error: (error, _) => StatusView(
           icon: Icons.cloud_off_rounded,
           title: 'Siparişler yüklenemedi',
-          message: '$error',
+          message: apiErrorMessage(error),
           actionLabel: 'Tekrar dene',
           onAction: () => ref.invalidate(ordersProvider),
         ),
@@ -36,40 +38,93 @@ class OrdersScreen extends ConsumerWidget {
               onAction: () => context.go('/'),
             );
           }
+          final footer = state.loadingMore || state.loadMoreError != null;
           return RefreshIndicator(
             onRefresh: () => ref.read(ordersProvider.notifier).refresh(),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: ListView.separated(
-                  itemCount: list.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final order = list[index];
-                    return ListTile(
-                      title: Text(
-                          '${order.number} · ${order.customerName}'),
-                      subtitle: Text(
-                        '${formatDateTime(order.createdAt)} · '
-                        '${order.totalQuantity} adet',
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(formatKurus(order.grandTotalKurus)),
-                          const SizedBox(height: 4),
-                          OrderStatusChip(status: order.status),
-                        ],
-                      ),
-                      onTap: () => context.go('/orders/${order.id}'),
-                    );
-                  },
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) {
+                if (n.metrics.extentAfter < 400) {
+                  ref.read(ordersProvider.notifier).loadMore();
+                }
+                return false;
+              },
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: list.length + (footer ? 1 : 0),
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      if (index >= list.length) {
+                        return _Footer(state: state);
+                      }
+                      final order = list[index];
+                      return ListTile(
+                        minVerticalPadding: 12,
+                        title: Text('${order.number} · ${order.customerName}'),
+                        subtitle: Text(
+                          '${formatDateTime(order.createdAt)} · '
+                          '${order.totalQuantity} adet',
+                        ),
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(formatKurus(order.grandTotalKurus)),
+                            const SizedBox(height: 4),
+                            OrderStatusChip(status: order.status),
+                          ],
+                        ),
+                        onTap: () => context.go('/orders/${order.id}'),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _Footer extends ConsumerWidget {
+  const _Footer({required this.state});
+
+  final OrdersState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (state.loadMoreError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        child: Column(
+          children: [
+            Text(
+              'Diğer siparişler yüklenemedi. '
+              '${apiErrorMessage(state.loadMoreError!)}',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpace.sm),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Tekrar dene'),
+              onPressed: () => ref.read(ordersProvider.notifier).loadMore(),
+            ),
+          ],
+        ),
+      );
+    }
+    return const Padding(
+      padding: EdgeInsets.all(AppSpace.lg),
+      child: Center(
+        child: SizedBox.square(
+          dimension: 24,
+          child: CircularProgressIndicator(strokeWidth: 2.5),
+        ),
       ),
     );
   }

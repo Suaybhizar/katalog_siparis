@@ -139,13 +139,19 @@ class _OrderSummary extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(line.productName),
             subtitle: Text(
-              '${line.caseCount} koli · ${line.quantity} adet × '
-              '${formatKurus(line.unitPriceKurus)} · KDV %${line.vatRate}',
+              '${line.quantity} adet × ${formatKurus(line.unitPriceKurus)} · '
+              'KDV %${line.vatRate}'
+              '${line.discountRate > 0 ? ' · %${_rate(line.discountRate)} iskonto' : ''}',
             ),
             trailing: Text(formatKurus(line.netKurus)),
           ),
         const Divider(height: AppSpace.xxl),
-        _row('Ara toplam (KDV hariç)', formatKurus(order.subtotalKurus)),
+        if (order.discountKurus > 0) ...[
+          _row('Ara toplam (KDV hariç)',
+              formatKurus(order.subtotalKurus + order.discountKurus)),
+          _row('İskonto', '-${formatKurus(order.discountKurus)}'),
+        ] else
+          _row('Ara toplam (KDV hariç)', formatKurus(order.subtotalKurus)),
         _row('KDV', formatKurus(order.vatKurus)),
         _row('Genel toplam', formatKurus(order.grandTotalKurus),
             style: theme.textTheme.titleMedium
@@ -153,6 +159,9 @@ class _OrderSummary extends StatelessWidget {
       ],
     );
   }
+
+  static String _rate(double r) =>
+      r == r.truncateToDouble() ? r.toInt().toString() : r.toString().replaceAll('.', ',');
 
   Widget _row(String label, String value, {TextStyle? style}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),

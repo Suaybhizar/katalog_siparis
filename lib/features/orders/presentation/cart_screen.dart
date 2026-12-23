@@ -240,13 +240,13 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
     if (order == null) {
       final error = ref.read(orderSubmitProvider).error;
       messenger.showSnackBar(
-        SnackBar(content: Text('Sipariş gönderilemedi: $error')),
+        SnackBar(content: Text(orderActionErrorMessage(error ?? 'Bilinmeyen hata'))),
       );
       return;
     }
     _note.clear();
     messenger.showSnackBar(
-      SnackBar(content: Text('Sipariş ${order.id} gönderildi')),
+      SnackBar(content: Text('Sipariş ${order.displayNumber} gönderildi')),
     );
     router.go('/orders/${order.id}');
   }

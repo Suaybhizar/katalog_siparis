@@ -1,7 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:dio/dio.dart';
 import 'package:katalog_siparis/app.dart';
+import 'package:katalog_siparis/features/orders/application/order_providers.dart';
+import 'package:katalog_siparis/features/orders/data/fake_order_repository.dart';
+import 'package:katalog_siparis/features/orders/domain/order.dart';
+import 'package:katalog_siparis/features/orders/domain/order_line.dart';
+import 'package:katalog_siparis/features/orders/domain/order_repository.dart';
+import 'package:katalog_siparis/features/orders/domain/order_status.dart';
+import 'package:katalog_siparis/features/orders/domain/order_summary.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/catalog_search_field.dart';
 import 'package:katalog_siparis/features/catalog/presentation/widgets/product_card.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
@@ -32,7 +40,84 @@ Finder _addButtonOf(String productName) => find.descendant(
       matching: find.byIcon(Icons.add_shopping_cart_rounded),
     );
 
+class _RejectingRepository implements OrderRepository {
+  _RejectingRepository(this.inner, this.status, this.title);
+  final OrderRepository inner;
+  final int status;
+  final String title;
+
+  @override
+  Future<OrderPage> getOrders({int page = 1, int pageSize = 20}) =>
+      inner.getOrders(page: page, pageSize: pageSize);
+  @override
+  Future<Order?> getOrder(String id) => inner.getOrder(id);
+  @override
+  Future<Order> changeStatus(String id, OrderStatus to, {String? note}) =>
+      inner.changeStatus(id, to, note: note);
+  @override
+  Future<Order> submitOrder({
+    required String customerId,
+    required String customerName,
+    required List<OrderLine> lines,
+    required String idempotencyKey,
+    String? note,
+  }) {
+    final req = RequestOptions(path: '/orders');
+    throw DioException(
+      requestOptions: req,
+      type: DioExceptionType.badResponse,
+      response: Response(
+        requestOptions: req,
+        statusCode: status,
+        data: {'title': title},
+      ),
+    );
+  }
+}
+
 void main() {
+  for (final (code, message) in const [
+    (409, 'Bu sipariş anahtarı başka bir siparişe ait.'),
+    (400, 'Sepetteki bir ürün artık satışta değil.'),
+  ]) {
+    testWidgets('Sunucu $code dondurunce mesaj gorunur, sepet korunur',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final user = demoUser(UserRole.salesRep);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          ...signedInAs(UserRole.salesRep),
+          orderRepositoryProvider.overrideWith((ref) => _RejectingRepository(
+                FakeOrderRepository(currentUser: () => user),
+                code,
+                message,
+              )),
+        ],
+        child: const App(),
+      ));
+      await tester.pumpAndSettle();
+      await _searchFor(tester, 'nemlendirici');
+      await tester.tap(find.text('Müşteri seç'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_customer));
+      await tester.pumpAndSettle();
+      await tester.tap(_addButtonOf(_cream));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sepet'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('$_customer için siparişi gönder'));
+      await tester.tap(find.text('$_customer için siparişi gönder'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text(_cream), findsOneWidget);
+      expect(find.text('Sepetiniz boş'), findsNothing);
+    });
+  }
+
   for (final (name, size) in const [
     ('telefon', Size(400, 860)),
     ('genis ekran', Size(1280, 900)),
@@ -73,7 +158,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Siparis detayina gecildi, sepet bosaldi.
-      expect(find.textContaining(RegExp(r'Sipariş SP-\d{4}-000001')), findsOneWidget);
+      expect(find.text('Sipariş SP-2026-000001'), findsOneWidget);
+      expect(find.text('Sipariş SP-2026-000001 gönderildi'), findsOneWidget);
       expect(find.text('Gönderildi'), findsOneWidget);
 
       await tester.tap(find.text('Sepet'));

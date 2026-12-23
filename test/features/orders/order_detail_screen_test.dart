@@ -154,4 +154,43 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     expect(find.byType(OutlinedButton), findsNothing);
   });
+
+  testWidgets('Iskontolu siparis sunucu toplamlarini gosterir', (tester) async {
+    final record = FakeOrderRecord(
+      order: Order(
+        id: 'S-00007',
+        customerId: 'C001',
+        customerName: 'Güzellik Dünyası Kozmetik',
+        createdAt: DateTime.utc(2026, 12, 23, 7),
+        status: OrderStatus.submitted,
+        number: 'SP-2026-000007',
+        lines: const [
+          OrderLine(
+            barcode: '8690000000011',
+            productName: 'Nemlendirici Yüz Kremi 50 ml',
+            unitsPerCase: 24,
+            caseCount: 1,
+            unitPriceKurus: 7500,
+            vatRate: 20,
+            discountRate: 10,
+            lineDiscountKurus: 18000,
+            lineTotalKurus: 162000,
+            lineVatKurus: 32400,
+          ),
+        ],
+        // Sunucu degerleri satirlardan farkli: yuvarlama sunucuda.
+        subtotalKurus: 162000,
+        vatKurus: 32400,
+        discountKurus: 18000,
+        grandTotalKurus: 194555,
+      ),
+    );
+    await _pump(tester, role: UserRole.staff, record: record);
+
+    expect(find.text('İskonto'), findsOneWidget);
+    expect(find.text('-₺180,00'), findsOneWidget);
+    expect(find.text('₺1.945,55'), findsOneWidget);
+    expect(find.text('₺1.944,00'), findsNothing);
+    expect(find.textContaining('%10 iskonto'), findsOneWidget);
+  });
 }
