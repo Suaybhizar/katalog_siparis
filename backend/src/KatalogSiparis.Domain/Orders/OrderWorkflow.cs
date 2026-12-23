@@ -3,7 +3,7 @@ using KatalogSiparis.Domain.Enums;
 namespace KatalogSiparis.Domain.Orders;
 
 /// <summary>
-/// Sipariş durum makinesi ve kimin hangi geçişi yapabileceği (D-039). Kural yalnızca burada.
+/// Sipariş durum makinesi ve kimin hangi geçişi yapabileceği (D-039, D-044). Kural yalnızca burada.
 /// Akış: Taslak → Gönderildi → Onaylandı → Hazırlanıyor → Sevk edildi → Teslim edildi.
 /// Teslim edilmeden önceki her aşamadan İptal. Teslim edildi ve İptal son durumdur.
 /// </summary>
@@ -28,7 +28,9 @@ public static class OrderWorkflow
 
     /// <summary>
     /// Bu rol bu geçişi yapabilir mi? Admin ve Personel geçerli her geçişi yapar.
-    /// Satış Temsilcisi yalnızca kendi oluşturduğu Taslak siparişi gönderir veya iptal eder. Bayi hiçbirini.
+    /// Satış Temsilcisi yalnızca kendi oluşturduğu Taslak siparişi gönderir veya iptal eder.
+    /// Bayi yalnızca Gönderildi durumundaki (henüz onaylanmamış) siparişi iptal eder; siparişi kimin girdiğine bakılmaz.
+    /// Siparişin bayinin kendi müşterisine ait olduğunu bu sınıf bilmez, çağıran sorguda sağlar (OrderAccess).
     /// </summary>
     public static bool IsAllowed(UserRole role, bool createdByUser, OrderStatus from, OrderStatus to)
     {
@@ -41,6 +43,7 @@ public static class OrderWorkflow
         {
             UserRole.Admin or UserRole.Staff => true,
             UserRole.SalesRep => createdByUser && from == OrderStatus.Draft,
+            UserRole.Dealer => from == OrderStatus.Submitted && to == OrderStatus.Cancelled,
             _ => false,
         };
     }

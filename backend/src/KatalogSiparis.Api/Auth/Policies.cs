@@ -14,7 +14,7 @@ public static class Policies
     /// <summary>Ürün, sipariş durumu, müşteri görüntüleme.</summary>
     public const string StaffOrAdmin = nameof(StaffOrAdmin);
 
-    /// <summary>Sipariş girebilenler. Bayi yalnızca görüntüler (D-028).</summary>
+    /// <summary>Sipariş girebilenler. Bayi yalnızca kendi müşterisi adına; bunu sunucu servisi denetler (D-044).</summary>
     public const string CanPlaceOrders = nameof(CanPlaceOrders);
 
     public static AuthorizationBuilder AddAppPolicies(this IServiceCollection services) =>
@@ -23,7 +23,7 @@ public static class Policies
         services.AddAuthorizationBuilder()
             .AddPolicy(AdminOnly, p => p.RequireRole(Roles(UserRole.Admin)))
             .AddPolicy(StaffOrAdmin, p => p.RequireRole(Roles(UserRole.Admin, UserRole.Staff)))
-            .AddPolicy(CanPlaceOrders, p => p.RequireRole(Roles(UserRole.Admin, UserRole.Staff, UserRole.SalesRep)));
+            .AddPolicy(CanPlaceOrders, p => p.RequireRole(Roles(UserRole.Admin, UserRole.Staff, UserRole.SalesRep, UserRole.Dealer)));
 
     private static string[] Roles(params UserRole[] roles) => [.. roles.Select(r => r.ToString())];
 }

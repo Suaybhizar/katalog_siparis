@@ -213,21 +213,69 @@ public sealed class OrderStatusTests(ApiFactory factory)
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Draft);
     }
 
+    // ---------- Bayi (D-044) ----------
+
     [Theory]
-    [InlineData(OrderStatus.Draft, OrderStatus.Submitted)]
-    [InlineData(OrderStatus.Draft, OrderStatus.Cancelled)]
-    [InlineData(OrderStatus.Submitted, OrderStatus.Approved)]
-    public async Task Dealer_sees_own_order_but_cannot_change_it(OrderStatus from, OrderStatus to)
+    [InlineData(UserRole.Dealer)]
+    [InlineData(UserRole.Admin)]
+    public async Task Dealer_can_cancel_own_customers_submitted_order(UserRole createdBy)
+    {
+        var id = await CreateOrderAsync(SeedData.DealerCustomerCode, createdBy, OrderStatus.Submitted);
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+        var dealerId = await SeedUserIdAsync(UserRole.Dealer);
+
+        var before = await dealer.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
+        before!.AllowedTransitions.Should().Equal(OrderStatus.Cancelled);
+
+        var order = await ChangeAsync(dealer, id, OrderStatus.Cancelled, "Yanlış sipariş");
+
+        order.Status.Should().Be(OrderStatus.Cancelled);
+        order.History[^1].ChangedByUserId.Should().Be(dealerId);
+        order.History[^1].Note.Should().Be("Yanlış sipariş");
+        order.AllowedTransitions.Should().BeEmpty();
+        (await StatusInDbAsync(id)).Should().Be(OrderStatus.Cancelled);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Draft, OrderStatus.Submitted, false)]
+    [InlineData(OrderStatus.Draft, OrderStatus.Cancelled, false)]
+    [InlineData(OrderStatus.Submitted, OrderStatus.Approved, false)]
+    [InlineData(OrderStatus.Approved, OrderStatus.Cancelled, true)]
+    [InlineData(OrderStatus.Preparing, OrderStatus.Cancelled, true)]
+    [InlineData(OrderStatus.Shipped, OrderStatus.Cancelled, true)]
+    public async Task Dealer_sees_own_order_but_cannot_change_it(OrderStatus from, OrderStatus to, bool tooLate)
     {
         var id = await CreateOrderAsync(SeedData.DealerCustomerCode, UserRole.Admin, from);
         using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
 
         var order = await dealer.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
-        order!.AllowedTransitions.Should().BeEmpty();
+        if (from == OrderStatus.Submitted)
+        {
+            order!.AllowedTransitions.Should().Equal(OrderStatus.Cancelled);
+        }
+        else
+        {
+            order!.AllowedTransitions.Should().BeEmpty();
+        }
         order.History.Should().NotBeEmpty();
         await ShouldBeProblemAsync(
-            await dealer.PostAsJsonAsync($"{Path}/{id}/status", Body(to)), HttpStatusCode.Forbidden, Forbidden);
+            await dealer.PostAsJsonAsync($"{Path}/{id}/status", Body(to)),
+            HttpStatusCode.Forbidden, tooLate ? OrderService.DealerCancelTooLateMessage : Forbidden);
         (await StatusInDbAsync(id)).Should().Be(from);
+        (await HistoryCountAsync(id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Dealer_cancelling_delivered_order_gets_409()
+    {
+        var id = await CreateOrderAsync(SeedData.DealerCustomerCode, UserRole.Admin, OrderStatus.Delivered);
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+
+        await ShouldBeProblemAsync(
+            await dealer.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Cancelled)),
+            HttpStatusCode.Conflict, OrderService.InvalidTransitionMessage(OrderStatus.Delivered, OrderStatus.Cancelled));
+        (await StatusInDbAsync(id)).Should().Be(OrderStatus.Delivered);
+        (await HistoryCountAsync(id)).Should().Be(1);
     }
 
     // ---------- 400 ----------

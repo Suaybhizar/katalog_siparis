@@ -8,7 +8,7 @@ namespace KatalogSiparis.Api.Controllers;
 /// <summary>
 /// Siparişler. Görünürlük nesne bazlı (OrderAccess, D-039); görünmeyen sipariş 404.
 /// Durum geçişi: Admin ve Personel ilerletir; Satış Temsilcisi yalnızca kendi Taslak siparişini gönderir veya
-/// iptal eder; Bayi değiştiremez (403). Durum makinesinin izin vermediği geçiş 409.
+/// iptal eder; Bayi yalnızca Gönderildi durumundaki kendi siparişini iptal eder (D-044). Durum makinesinin izin vermediği geçiş 409.
 /// </summary>
 [Authorize]
 public sealed class OrdersController(OrderService orders, OrderCreationService creation) : ApiControllerBase
@@ -16,7 +16,8 @@ public sealed class OrdersController(OrderService orders, OrderCreationService c
     /// <summary>
     /// Sipariş oluşturur ve Gönderildi durumuna getirir (D-040). Fiyat ve toplamlar sunucuda hesaplanır.
     /// Aynı idempotencyKey ile tekrar gönderimde yeni sipariş açılmaz, mevcut sipariş 200 ile döner;
-    /// anahtar başka kullanıcınınsa 409. Bayi sipariş veremez (403).
+    /// anahtar başka kullanıcınınsa 409. Bayi yalnızca kendi müşterisi adına
+    /// sipariş verir: customerId boş bırakılabilir, başka müşteri 403 alır; iskonto giremez (400).
     /// </summary>
     [HttpPost]
     [ProducesResponseType<OrderDto>(StatusCodes.Status201Created)]

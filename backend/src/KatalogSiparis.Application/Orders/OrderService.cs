@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KatalogSiparis.Application.Orders;
 
 /// <summary>
-/// Sipariş detayı ve durum geçişleri. Sıra: görünmüyorsa 404 → bayi ise 403 → durum makinesi izin vermiyorsa 409
-/// → rol/sahiplik izin vermiyorsa 403. Her geçiş aynı kayıtta <c>OrderStatusHistory</c>'ye yazılır.
+/// Sipariş detayı ve durum geçişleri. Sıra: görünmüyorsa 404 → durum makinesi izin vermiyorsa 409
+/// → rol/sahiplik izin vermiyorsa 403 (D-039, D-044). Her geçiş aynı kayıtta <c>OrderStatusHistory</c>'ye yazılır.
 /// Aynı anda iki geçiş gelirse RowVersion ikincisini 409 ile reddeder.
 /// </summary>
 public sealed class OrderService(
@@ -22,6 +22,7 @@ public sealed class OrderService(
 {
     public const string NotFoundMessage = "Sipariş bulunamadı.";
     public const string ForbiddenMessage = "Bu işlem için yetkiniz yok.";
+    public const string DealerCancelTooLateMessage = "Sipariş onaylandığı için iptal edemezsiniz; firmayla görüşün.";
 
     public static string InvalidTransitionMessage(OrderStatus from, OrderStatus to) =>
         $"Sipariş \"{Label(from)}\" durumundan \"{Label(to)}\" durumuna geçemez.";
@@ -93,7 +94,7 @@ public sealed class OrderService(
             .SingleOrDefaultAsync(o => o.Id == id, cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
 
-        if (currentUser.Role is not { } role || currentUser.UserId is not { } userId || role == UserRole.Dealer)
+        if (currentUser.Role is not { } role || currentUser.UserId is not { } userId)
         {
             throw new ForbiddenException(ForbiddenMessage);
         }
@@ -103,7 +104,9 @@ public sealed class OrderService(
         }
         if (!OrderWorkflow.IsAllowed(role, order.CreatedByUserId == userId, order.Status, to))
         {
-            throw new ForbiddenException(ForbiddenMessage);
+            // Bayi, ekranı açıkken onaylanan siparişi iptal etmeye çalışabilir; nedenini söyle.
+            var tooLate = role == UserRole.Dealer && to == OrderStatus.Cancelled && order.Status != OrderStatus.Draft;
+            throw new ForbiddenException(tooLate ? DealerCancelTooLateMessage : ForbiddenMessage);
         }
 
         var entry = order.ChangeStatus(to, userId, timeProvider.GetUtcNow().UtcDateTime, input.Note);

@@ -14,9 +14,9 @@ using Microsoft.Extensions.Options;
 namespace KatalogSiparis.Application.Orders;
 
 /// <summary>
-/// Sipariş oluşturma (D-040). Sıra: Bayi/rolsüz → 403; doğrulama → 400; aynı anahtarla sipariş varsa onu döner
+/// Sipariş oluşturma (D-040, D-044). Sıra: rolsüz veya başka müşteri adına isteyen bayi → 403; doğrulama → 400; aynı anahtarla sipariş varsa onu döner
 /// (başkasınınsa 409); görünmeyen müşteri → 404; pasif müşteri, bulunamayan barkod, temsilcinin sınırı aşan
-/// iskontosu → 400. Fiyat sunucuda çözülür, satır tutarları <see cref="LineAmounts"/> ile hesaplanır.
+/// veya bayinin verdiği iskonto → 400. Fiyat sunucuda çözülür, satır tutarları <see cref="LineAmounts"/> ile hesaplanır.
 /// </summary>
 public sealed class OrderCreationService(
     IAppDbContext db,
@@ -32,6 +32,9 @@ public sealed class OrderCreationService(
     public const string InactiveCustomerMessage = "Müşteri pasif; sipariş oluşturulamaz.";
     public const string KeyConflictMessage = "Bu istek anahtarı başka bir sipariş için kullanılmış.";
 
+    public const string DealerDiscountMessage = "Bayi siparişinde iskonto girilemez.";
+    public const string DealerCustomerMessage = "Yalnızca kendi firmanız adına sipariş verebilirsiniz.";
+
     public static string ProductNotFoundMessage(string barcode) => $"Barkod bulunamadı veya ürün satışta değil: {barcode}.";
 
     public static string MaxDiscountMessage(decimal max) =>
@@ -40,13 +43,13 @@ public sealed class OrderCreationService(
     public async Task<OrderCreationResult> CreateAsync(CreateOrderInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (currentUser.Role is not (UserRole.Admin or UserRole.Staff or UserRole.SalesRep)
+        if (currentUser.Role is not (UserRole.Admin or UserRole.Staff or UserRole.SalesRep or UserRole.Dealer)
             || currentUser.UserId is not { } userId)
         {
             throw new ForbiddenException(OrderService.ForbiddenMessage);
         }
 
-        input = Normalize(input);
+        input = ApplyDealerCustomer(Normalize(input));
         await RegistrationSupport.ValidateAsync(validator, input, cancellationToken);
         var key = input.IdempotencyKey!;
 
@@ -103,6 +106,23 @@ public sealed class OrderCreationService(
         Items = input.Items?.Select(i => i is null ? i! : i with { Barcode = i.Barcode?.Trim() }).ToList(),
     };
 
+    /// <summary>
+    /// Bayinin müşterisi kullanıcısından alınır (D-044). Gövdede başka bir müşteri varsa, o müşteri var olsun
+    /// olmasın aynı 403 döner (varlığı sızmaz).
+    /// </summary>
+    private CreateOrderInput ApplyDealerCustomer(CreateOrderInput input)
+    {
+        if (currentUser.Role != UserRole.Dealer)
+        {
+            return input;
+        }
+        if (currentUser.CustomerId is not { } own || (input.CustomerId is { } requested && requested != own))
+        {
+            throw new ForbiddenException(DealerCustomerMessage);
+        }
+        return input with { CustomerId = own };
+    }
+
     private async Task<OrderCreationResult?> FindExistingAsync(string key, int userId, CancellationToken cancellationToken)
     {
         // Silinmiş sipariş de anahtarı tutar (benzersiz indeks); onu geri döndürmek yerine çakışma sayılır.
@@ -145,15 +165,17 @@ public sealed class OrderCreationService(
 
     private void EnsureDiscountAllowed(IReadOnlyList<CreateOrderItemInput> items)
     {
-        if (currentUser.Role != UserRole.SalesRep)
+        if (currentUser.Role is not (UserRole.SalesRep or UserRole.Dealer))
         {
             return;
         }
-        var max = options.Value.SalesRepMaxDiscountRate;
+        var isDealer = currentUser.Role == UserRole.Dealer;
+        var max = isDealer ? 0m : options.Value.SalesRepMaxDiscountRate;
+        var message = isDealer ? DealerDiscountMessage : MaxDiscountMessage(max);
         var failures = items
             .Select((item, index) => (Rate: item.DiscountRate ?? 0m, index))
             .Where(x => x.Rate > max)
-            .Select(x => new FluentValidation.Results.ValidationFailure($"items[{x.index}].discountRate", MaxDiscountMessage(max)))
+            .Select(x => new FluentValidation.Results.ValidationFailure($"items[{x.index}].discountRate", message))
             .ToList();
         if (failures.Count > 0)
         {

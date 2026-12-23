@@ -64,11 +64,17 @@ public class OrderWorkflowTests
     }
 
     [Fact]
-    public void Dealer_can_change_nothing()
+    public void Dealer_can_only_cancel_a_submitted_order()
     {
-        foreach (var (from, to) in Valid)
+        foreach (var from in All)
         {
-            OrderWorkflow.IsAllowed(UserRole.Dealer, createdByUser: true, from, to).Should().BeFalse();
+            foreach (var to in All)
+            {
+                var expected = (from, to) == (OrderStatus.Submitted, OrderStatus.Cancelled);
+                // Siparişi firma da girmiş olabilir; sonuç değişmez (D-044).
+                OrderWorkflow.IsAllowed(UserRole.Dealer, createdByUser: true, from, to).Should().Be(expected, $"{from} → {to}");
+                OrderWorkflow.IsAllowed(UserRole.Dealer, createdByUser: false, from, to).Should().Be(expected, $"{from} → {to}");
+            }
         }
     }
 
@@ -91,6 +97,8 @@ public class OrderWorkflowTests
             .Should().Equal(OrderStatus.Submitted, OrderStatus.Cancelled);
         OrderWorkflow.AllowedFor(UserRole.SalesRep, true, OrderStatus.Submitted).Should().BeEmpty();
         OrderWorkflow.AllowedFor(UserRole.Dealer, true, OrderStatus.Draft).Should().BeEmpty();
+        OrderWorkflow.AllowedFor(UserRole.Dealer, false, OrderStatus.Submitted).Should().Equal(OrderStatus.Cancelled);
+        OrderWorkflow.AllowedFor(UserRole.Dealer, true, OrderStatus.Approved).Should().BeEmpty();
         OrderWorkflow.AllowedFor(null, true, OrderStatus.Draft).Should().BeEmpty();
     }
 

@@ -4,7 +4,7 @@ using KatalogSiparis.Domain.Enums;
 
 namespace KatalogSiparis.IntegrationTests;
 
-/// <summary>Rol politikalarının hangi rolleri kapsadığı (CLAUDE.md §4, D-028).</summary>
+/// <summary>Rol politikalarının hangi rolleri kapsadığı (CLAUDE.md §4, D-044).</summary>
 [Collection(ApiTestGroup.Name)]
 public sealed class PolicyTests(ApiFactory factory)
 {
@@ -12,8 +12,8 @@ public sealed class PolicyTests(ApiFactory factory)
     [InlineData(UserRole.Admin, HttpStatusCode.OK)]
     [InlineData(UserRole.Staff, HttpStatusCode.OK)] // Personel tüm müşteriler adına sipariş girer (kullanıcı kararı)
     [InlineData(UserRole.SalesRep, HttpStatusCode.OK)]
-    [InlineData(UserRole.Dealer, HttpStatusCode.Forbidden)] // bayi yalnızca görüntüler
-    public async Task CanPlaceOrders_allows_admin_staff_salesrep_and_forbids_dealer(UserRole role, HttpStatusCode expected)
+    [InlineData(UserRole.Dealer, HttpStatusCode.OK)] // bayi kendi müşterisi adına; denetim serviste (D-044)
+    public async Task CanPlaceOrders_allows_all_four_roles(UserRole role, HttpStatusCode expected)
     {
         using var client = await factory.CreateClientAsAsync(role);
 

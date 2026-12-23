@@ -114,6 +114,66 @@ public sealed class OrderCreateTests(ApiFactory factory)
         item.LineVat.Should().Be(expected.Vat);
     }
 
+    // ---------- Bayi (D-044) ----------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dealer_creates_submitted_order_for_own_customer_with_own_price(bool sendCustomerId)
+    {
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+        var own = await CustomerIdAsync(SeedData.DealerCustomerCode);
+        var special = await SpecialPriceAsync(own, SpecialBarcode);
+        var body = new
+        {
+            customerId = sendCustomerId ? own : (int?)null,
+            idempotencyKey = NewKey(),
+            items = new[] { Line(SpecialBarcode, 2) },
+        };
+
+        var response = await dealer.PostAsJsonAsync(Path, body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var order = (await response.Content.ReadFromJsonAsync<OrderDto>(JsonOptions))!;
+        order.Status.Should().Be(OrderStatus.Submitted);
+        order.CustomerId.Should().Be(own);
+        order.Items.Single().UnitPriceExVat.Should().Be(special);
+        order.History.Select(h => (h.FromStatus, h.ToStatus)).Should().Equal(
+            (null, OrderStatus.Draft), (OrderStatus.Draft, OrderStatus.Submitted));
+        order.History.Should().OnlyContain(h => h.ChangedByUserId == SeedUserId(UserRole.Dealer));
+    }
+
+    [Fact]
+    public async Task Dealer_discount_returns_400_and_creates_nothing()
+    {
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+        var own = await CustomerIdAsync(SeedData.DealerCustomerCode);
+        var key = NewKey();
+
+        var errors = await ValidationErrorsAsync(await dealer.PostAsJsonAsync(Path, Body(own, key, [Line(ListBarcode, 1, 5m)])));
+
+        errors.Should().ContainKey("items[0].discountRate").WhoseValue.Should().Contain(OrderCreationService.DealerDiscountMessage);
+        (await OrderCountAsync(key)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Dealer_same_key_returns_existing_order_with_200()
+    {
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+        var own = await CustomerIdAsync(SeedData.DealerCustomerCode);
+        var key = NewKey();
+
+        var first = await dealer.PostAsJsonAsync(Path, Body(own, key, [Line(ListBarcode, 1)]));
+        var second = await dealer.PostAsJsonAsync(Path, Body(own, key, [Line(ListBarcode, 1)]));
+
+        first.StatusCode.Should().Be(HttpStatusCode.Created, await first.Content.ReadAsStringAsync());
+        second.StatusCode.Should().Be(HttpStatusCode.OK, await second.Content.ReadAsStringAsync());
+        var a = (await first.Content.ReadFromJsonAsync<OrderDto>(JsonOptions))!;
+        var b = (await second.Content.ReadFromJsonAsync<OrderDto>(JsonOptions))!;
+        b.Id.Should().Be(a.Id);
+        (await OrderCountAsync(key)).Should().Be(1);
+    }
+
     // ---------- Idempotency ----------
 
     [Fact]
@@ -180,16 +240,20 @@ public sealed class OrderCreateTests(ApiFactory factory)
     }
 
     [Fact]
-    public async Task Dealer_cannot_create_order()
+    public async Task Dealer_cannot_create_order_for_another_or_unknown_customer()
     {
         using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
-        var customerId = await CustomerIdAsync(SeedData.DealerCustomerCode);
-        var key = NewKey();
+        var other = await CustomerIdAsync("C004");
 
-        await ShouldBeProblemAsync(
-            await dealer.PostAsJsonAsync(Path, Body(customerId, key, [Line(ListBarcode, 1)])),
-            HttpStatusCode.Forbidden, OrderService.ForbiddenMessage);
-        (await OrderCountAsync(key)).Should().Be(0);
+        // Var olan ve olmayan müşteri aynı yanıtı alır (varlığı sızmaz).
+        foreach (var customerId in new[] { other, 999_999 })
+        {
+            var key = NewKey();
+            await ShouldBeProblemAsync(
+                await dealer.PostAsJsonAsync(Path, Body(customerId, key, [Line(ListBarcode, 1)])),
+                HttpStatusCode.Forbidden, OrderCreationService.DealerCustomerMessage);
+            (await OrderCountAsync(key)).Should().Be(0);
+        }
     }
 
     [Fact]
