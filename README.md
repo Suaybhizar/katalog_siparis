@@ -21,10 +21,11 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] API: müşteri CRUD (rol bazlı görünürlük, KVKK denetimi), fiyat listeleri ve kalemleri, müşteriye özel fiyat, satır iskontosu alanları; fiyat önceliği uçtan uca testli
   - [x] İstemci: müşteri seçimi API'den (sayfalı, Türkçe sunucu araması)
   - [x] Yönetim sekmesi (yalnızca admin): müşteri ekle/düzenle/sil, fiyat listeleri (varsayılan, Istanbul gününe göre geçerlilik, ürün fiyatları), müşteriye özel fiyatlar
-- [ ] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
+- [x] **Faz 5 — Sepet ve sipariş:** idempotency, durum akışı, sipariş geçmişi
   - [x] İstemci: koli bazında sepet, KDV'li toplamlar, sipariş gönderme, sipariş listesi ve detayı
   - [x] Durum akışı: sunucuda geçiş kuralları (geçersiz geçiş 409), rol/sahiplik yetkisi, durum geçmişi tablosu; detay ekranında sonraki adım düğmeleri ve geçmiş
-  - [ ] Sipariş oluşturma ve listeleme API'si, idempotency
+  - [x] Sipariş oluşturma ve listeleme API'si, idempotency
+  - [x] `integration_test` akışı: giriş → katalog → sepet → sipariş → liste → detay
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
@@ -103,6 +104,7 @@ flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://
 ```
 flutter analyze
 flutter test
+flutter test integration_test -d <android-cihaz-id>   # cihaz/emülatör gerekir, CI'da çalışmaz
 ```
 
 `main` dalına her push ve pull request'te GitHub Actions iki iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.

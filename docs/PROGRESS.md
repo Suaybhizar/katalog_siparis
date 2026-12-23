@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 5 (Faz 4 tamamlandı, plan: [faz-4-plan.md](faz-4-plan.md))
+**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (Faz 5 tamamlandı)
 
 ## Faz durumu
 
@@ -14,7 +14,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 2 | Kimlik doğrulama, JWT + refresh token, roller | ✅ Tamamlandı (2026-12-16) |
 | 3 | Katalog API'den (arama, filtre, sayfalama, görseller) | ✅ Tamamlandı (2026-12-17) |
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
-| 5 | Sepet ve sipariş, idempotency, durum akışı | 🟡 Durum akışı (API + Flutter detay ekranı) bitti; sipariş oluşturma, liste ve idempotency sırada |
+| 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | — |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
@@ -394,9 +394,39 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 - [x] Yeni paket eklenmedi.
 
 ### Bilinen eksikler / notlar
-- Sipariş oluşturma (`POST /orders`), sipariş listesi (`GET /orders`) ve idempotency henüz yok. Bu yüzden gerçek API'de sipariş listesi ve sepetten gönderim hâlâ çalışmıyor. Detay ekranı ancak veritabanında sipariş varsa API ile denenebilir. Sahte modda akışın tamamı çalışıyor.
-- API satırı adet olarak döndürüyor. Flutter şimdilik koli içini 1 sayıyor ve toplamı satırlardan hesaplıyor; satır iskontosu yansımıyor. Sunucu toplamlarının ekranda gösterilmesi, sipariş oluşturma parçasıyla birlikte yapılacak.
+- ~~Sipariş oluşturma, sipariş listesi ve idempotency henüz yok~~ **Çözüldü:** `POST /orders`, `GET /orders` ve idempotency eklendi, Flutter API'ye bağlandı (aşağıdaki Faz 5 kapanış bölümü).
+- ~~Sunucu toplamları ve iskonto ekranda yok~~ **Çözüldü:** detay ekranı sunucu toplamlarını ve iskonto satırını gösteriyor.
 - `OrderStatusConstraints` ve `OrderItemDiscount` migration'ları geliştirme veritabanına henüz uygulanmadı; API ilk açılışta uygular.
+
+## Faz 5 — Kapanış (2026-12-23)
+
+### Bitti tanımı
+| Madde | Kanıt |
+|---|---|
+| Çift gönderimde tek sipariş | `OrderCreateTests`: `Same_key_returns_existing_order_with_200`, `Concurrent_requests_with_same_key_create_one_order`, `Key_of_another_user_returns_409` |
+| Geçersiz durum geçişi reddediliyor | `OrderStatusTests` (409) + `OrderWorkflow` birim testleri |
+| Giriş → katalog → sepet → sipariş → liste → detay | `integration_test/order_flow_test.dart` (aşağıya bak) |
+
+### Doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| `dotnet build` | 0 hata |
+| `dotnet test` | 205 birim + 283 entegrasyon geçti |
+| `flutter analyze` | No issues found (`integration_test/` dahil) |
+| `flutter test` | 305 test geçti |
+| `dotnet list package --vulnerable` | Tüm projelerde güvenlik açığı olan paket yok |
+| `flutter test integration_test` | **Çalıştırılamadı:** bağlı Android cihaz/emülatör yok; Windows masaüstü projesi yapılandırılmamış; Chrome'da testler bu bilgisayarda yüklenmiyor. Aynı akış geçici olarak sıradan widget testi olarak çalıştırıldı ve geçti (dosya silindi). Cihaz bağlanınca: `flutter test integration_test -d <id>`. CI'ya eklenmedi (cihaz gerektirir). |
+
+### Güvenlik (§8)
+- [x] Fiyat, KDV ve toplam istemciden alınmıyor: `Prices_come_from_server_and_client_price_fields_are_ignored`.
+- [x] Nesne bazlı yetki: temsilci yalnızca atanmış müşterisi, bayi yalnızca kendi siparişleri (404/403); bayi sipariş veremez.
+- [x] `pageSize` en fazla 100; girdi FluentValidation ile (boş/hatalı kalem 400, iskonto sınırı 400).
+- [x] Yeni dış paket yok (`integration_test` Flutter SDK'sından).
+
+### Bilinen eksikler
+- İskontoyu kimin, en fazla yüzde kaç verebileceği iş sahibiyle netleşmedi (şu an sunucu sınırı geçerli).
+- Stok, minimum sipariş tutarı, bildirim kapsam dışı.
+- `integration_test` gerçek cihazda henüz koşulmadı.
 
 ## Açık sorular (ilgili fazda sorulacak)
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi? (Faz 5)
@@ -408,13 +438,7 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 Yanıtlanan: Bayiler sipariş vermez, yalnızca görüntüler (2026-12-16, D-028). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
 
 ## Sıradaki adım
-1. **Faz 4'ü elle doğrula (önerilen):** API'yi başlat (`OrderItemDiscount` migration'ı uygulanır), Chrome'da Admin ile:
-   - Müşteri ekle ve düzenle.
-   - Bir fiyat listesini varsayılan yap.
-   - Özel fiyat gir, katalogda fiyat kaynağının değiştiğini gör.
-   - Temsilci ve bayi hesaplarıyla Yönetim sekmesinin görünmediğini kontrol et.
-2. **Faz 5 — 2. parça: sipariş oluşturma:**
-   - `POST /orders`: sunucuda fiyat çözümleme ve toplam (`LineAmounts`), `SP-2026-000123` numarası, idempotency anahtarı, ilk geçmiş kaydı.
-   - `GET /orders`: sayfalı, nesne bazlı görünürlük.
-   - Flutter'da gönderim ve listeyi API'ye bağlamak, ekranda sunucu toplamlarını göstermek.
-   - Başta sorulacaklar: iskontoyu kim, en fazla yüzde kaç verebilir? Stok, minimum sipariş ve bildirim (bu parçada kapsam dışı bırakıldı).
+1. **Faz 5'i elle doğrula (önerilen):** API'yi başlat, Chrome'da temsilciyle müşteri seç, ürün ekle, siparişi gönder; Siparişler'de numaralı siparişi aç, durumu ilerlet. Aynı anda iki sekmeden gönderimde tek sipariş oluştuğunu gör.
+2. **`integration_test`'i cihazda çalıştır:** Android cihaz/emülatör bağla, `flutter test integration_test -d <id>`.
+3. **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu), görsel yükleme (2 MB, Excel 5 MB sınırı). Başta sorulacak: mevcut ürün listesinin Excel sütunları.
+4. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
