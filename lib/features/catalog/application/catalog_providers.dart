@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
@@ -196,3 +198,20 @@ final productByBarcodeProvider =
       .watch(productRepositoryProvider)
       .getByBarcode(barcode, customerId: customerId);
 });
+
+/// Gorsel yukleme eylemi. autoDispose degil: ekran yukleme bitmeden kapansa
+/// da katalog yenilenir.
+class ProductImageUploader {
+  ProductImageUploader(this._ref);
+
+  final Ref _ref;
+
+  Future<void> upload(String barcode, Uint8List bytes) async {
+    await _ref.read(productRepositoryProvider).uploadImage(barcode, bytes);
+    _ref.invalidate(catalogProvider);
+    _ref.invalidate(productByBarcodeProvider(barcode));
+  }
+}
+
+final productImageUploaderProvider =
+    Provider<ProductImageUploader>(ProductImageUploader.new);

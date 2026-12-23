@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/core/barcode/ean13.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_catalog_data.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
+import 'package:katalog_siparis/features/catalog/domain/product_image_upload.dart';
 import 'package:katalog_siparis/features/catalog/domain/price_source.dart';
 import 'package:katalog_siparis/features/catalog/domain/product_query.dart';
 
@@ -124,5 +128,74 @@ void main() {
         ['Örnek Marka A', 'Örnek Marka B', 'Örnek Marka C']);
     final categories = await repo.getCategories();
     expect(categories.firstWhere((c) => c.name == 'Güneş Bakımı').parentId, 1);
+  });
+
+  group('gorsel yukleme', () {
+    final barcode = FakeCatalogData.barcodeOf(1);
+    final png =
+        Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]);
+    final webp = Uint8List.fromList('RIFF0000WEBP'.codeUnits);
+
+    Matcher problem(int status, [String? message]) => throwsA(
+          isA<DioException>()
+              .having((e) => e.response?.statusCode, 'status', status)
+              .having(
+                (e) => (e.response?.data as Map)['errors']?['file']?.single,
+                'errors.file',
+                message,
+              ),
+        );
+
+    test('liste, detay ve barkod sorgusunda musteriyle de gelir', () async {
+      final url = await repo.uploadImage(barcode, png);
+      expect(url, startsWith('data:image/png;base64,'));
+
+      for (final customerId in [null, 'C001']) {
+        final page = await repo
+            .getProducts(ProductQuery(pageSize: 100, customerId: customerId));
+        final listed = page.items.singleWhere((p) => p.barcode == barcode);
+        final detail = await repo.getByBarcode(barcode, customerId: customerId);
+        final many =
+            await repo.getByBarcodes([barcode], customerId: customerId);
+        expect([listed.imageUrl, detail?.imageUrl, many.single.imageUrl],
+            [url, url, url]);
+      }
+      expect((await repo.getByBarcode(barcode, customerId: 'C001'))?.priceKurus,
+          7500);
+      expect((await FakeProductRepository().getByBarcode(barcode))?.imageUrl,
+          isNull);
+    });
+
+    test('yeniden yukleme eskisini degistirir', () async {
+      await repo.uploadImage(barcode, png);
+      final url = await repo.uploadImage(barcode, webp);
+
+      expect(url, startsWith('data:image/webp;base64,'));
+      expect((await repo.getByBarcode(barcode))?.imageUrl, url);
+    });
+
+    test('2 MB sinirdir', () async {
+      Uint8List jpeg(int length) =>
+          Uint8List(length)..setAll(0, const [0xFF, 0xD8, 0xFF]);
+
+      await repo.uploadImage(barcode, jpeg(ProductImageUpload.maxBytes));
+      await expectLater(
+        repo.uploadImage(barcode, jpeg(ProductImageUpload.maxBytes + 1)),
+        problem(400, 'Görsel en fazla 2 MB olabilir.'),
+      );
+    });
+
+    test('bos ve desteklenmeyen icerik 400', () async {
+      await expectLater(repo.uploadImage(barcode, Uint8List(0)),
+          problem(400, 'Görsel seçilmelidir.'));
+      await expectLater(
+        repo.uploadImage(barcode, Uint8List.fromList('GIF89a'.codeUnits)),
+        problem(400, 'Yalnızca JPG, PNG veya WebP görsel yüklenebilir.'),
+      );
+    });
+
+    test('olmayan barkod 404', () async {
+      await expectLater(repo.uploadImage('0000000000000', png), problem(404));
+    });
   });
 }

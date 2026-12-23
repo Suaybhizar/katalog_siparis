@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
+import '../domain/product_image_upload.dart';
 import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
 import 'product_dto.dart';
@@ -11,10 +14,14 @@ import 'product_dto.dart';
 ///   GET /products?barcodes=a,b,c   (sepet, en fazla 100)
 ///   GET /products/{barcode}        (yoksa 404)
 ///   GET /brands, GET /categories
+///   PUT /products/{barcode}/image  (multipart `file`)
 class ApiProductRepository implements ProductRepository {
   ApiProductRepository(this._dio);
 
   final Dio _dio;
+
+  /// Yavas baglantida 2 MB'lik yukleme varsayilan sureleri asabilir.
+  static const _uploadTimeout = Duration(seconds: 60);
 
   @override
   Future<ProductPage> getProducts(ProductQuery query) async {
@@ -86,5 +93,26 @@ class ApiProductRepository implements ProductRepository {
     return (response.data ?? const [])
         .map((e) => categoryFromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  @override
+  Future<String> uploadImage(String barcode, Uint8List bytes) async {
+    // Desteklenmeyen icerikte tur gonderilmez; karari sunucu verir.
+    final type = ProductImageType.detect(bytes);
+    final response = await _dio.put<Map<String, dynamic>>(
+      '/products/${Uri.encodeComponent(barcode)}/image',
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(
+          bytes,
+          filename: type == null ? barcode : '$barcode.${type.extension}',
+          contentType: type == null ? null : DioMediaType.parse(type.mimeType),
+        ),
+      }),
+      options: Options(
+        sendTimeout: _uploadTimeout,
+        receiveTimeout: _uploadTimeout,
+      ),
+    );
+    return response.data!['imageUrl'] as String;
   }
 }

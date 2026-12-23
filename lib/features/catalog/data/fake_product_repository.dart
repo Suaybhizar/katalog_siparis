@@ -1,7 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../../core/network/fake_problem.dart';
 import '../../../core/text/turkish_text.dart';
 import '../domain/catalog_filters.dart';
 import '../domain/price_source.dart';
 import '../domain/product.dart';
+import '../domain/product_image_upload.dart';
 import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
 import 'fake_catalog_data.dart';
@@ -14,6 +19,10 @@ class FakeProductRepository implements ProductRepository {
       : _latency = latency;
 
   final Duration _latency;
+
+  /// Yuklenen gorseller (barkod → data URI). Ornek duzeyinde: testler
+  /// birbirini etkilemez; uygulama kapaninca kaybolur.
+  final Map<String, String> _images = {};
 
   static final List<Product> _general = [
     for (final r in FakeCatalogData.rows)
@@ -44,7 +53,7 @@ class FakeProductRepository implements ProductRepository {
     final term = normalizeForSearch(query.search);
     final categories =
         query.categoryId == null ? null : _withDescendants(query.categoryId!);
-    final matches = _priced(query.customerId).where((p) {
+    final matches = _catalog(query.customerId).where((p) {
       if (query.brandId != null && p.brandId != query.brandId) return false;
       if (categories != null && !categories.contains(p.categoryId)) {
         return false;
@@ -86,7 +95,7 @@ class FakeProductRepository implements ProductRepository {
   @override
   Future<Product?> getByBarcode(String barcode, {String? customerId}) async {
     await _wait();
-    for (final product in _priced(customerId)) {
+    for (final product in _catalog(customerId)) {
       if (product.barcode == barcode) return product;
     }
     return null;
@@ -99,7 +108,7 @@ class FakeProductRepository implements ProductRepository {
   }) async {
     await _wait();
     final wanted = barcodes.toSet();
-    return _priced(customerId)
+    return _catalog(customerId)
         .where((p) => wanted.contains(p.barcode))
         .toList();
   }
@@ -119,6 +128,30 @@ class FakeProductRepository implements ProductRepository {
         return c != 0 ? c : compareTurkish(a.name, b.name);
       });
   }
+
+  @override
+  Future<String> uploadImage(String barcode, Uint8List bytes) async {
+    await _wait();
+    final error = ProductImageUpload.validate(bytes);
+    if (error != null) {
+      throw fakeProblem(400, 'Gönderilen bilgiler geçersiz.', errors: {
+        'file': [error],
+      });
+    }
+    if (!_general.any((p) => p.barcode == barcode)) {
+      throw fakeProblem(404, 'Ürün bulunamadı.');
+    }
+    final type = ProductImageType.detect(bytes)!;
+    return _images[barcode] =
+        'data:${type.mimeType};base64,${base64Encode(bytes)}';
+  }
+
+  Iterable<Product> _catalog(String? customerId) => _priced(customerId).map(
+        (p) => switch (_images[p.barcode]) {
+          final url? => _copy(p, p.priceKurus, p.priceSource, imageUrl: url),
+          null => p,
+        },
+      );
 
   Future<void> _wait() =>
       _latency == Duration.zero ? Future.value() : Future.delayed(_latency);
@@ -153,15 +186,16 @@ class FakeProductRepository implements ProductRepository {
     return [
       for (final p in _general)
         if (special[p.barcode] case final price?)
-          _withPrice(p, price, PriceSource.special)
+          _copy(p, price, PriceSource.special)
         else if (listed[p.barcode] case final price?)
-          _withPrice(p, price, PriceSource.priceList)
+          _copy(p, price, PriceSource.priceList)
         else
           p,
     ];
   }
 
-  static Product _withPrice(Product p, int priceKurus, PriceSource source) =>
+  static Product _copy(Product p, int priceKurus, PriceSource source,
+          {String? imageUrl}) =>
       Product(
         barcode: p.barcode,
         name: p.name,
@@ -174,6 +208,6 @@ class FakeProductRepository implements ProductRepository {
         basePriceKurus: p.basePriceKurus,
         vatRate: p.vatRate,
         unitsPerCase: p.unitsPerCase,
-        imageUrl: p.imageUrl,
+        imageUrl: imageUrl ?? p.imageUrl,
       );
 }

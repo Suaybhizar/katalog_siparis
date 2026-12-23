@@ -55,6 +55,9 @@ class AuthInterceptor extends QueuedInterceptor {
     try {
       request.headers['Authorization'] = 'Bearer $token';
       request.extra[_retriedKey] = true;
+      // FormData bir kez okunabilir; tekrar icin kopyasi gerekir.
+      final data = request.data;
+      if (data is FormData) request.data = data.clone();
       handler.resolve(await _retryDio.fetch<dynamic>(request));
     } on DioException catch (e) {
       handler.next(e);

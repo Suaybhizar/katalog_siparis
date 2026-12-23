@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'catalog_filters.dart';
 import 'product.dart';
 import 'product_query.dart';
@@ -21,4 +23,7 @@ abstract interface class ProductRepository {
   Future<List<Brand>> getBrands();
 
   Future<List<Category>> getCategories();
+
+  /// Urunun gorselini yukler veya degistirir; yeni gorsel adresini dondurur.
+  Future<String> uploadImage(String barcode, Uint8List bytes);
 }

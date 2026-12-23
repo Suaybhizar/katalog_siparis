@@ -9,11 +9,15 @@ import 'package:katalog_siparis/core/network/auth_interceptor.dart';
 class _FakeServer implements HttpClientAdapter {
   String validToken = 'yeni';
   final seenAuth = <Object?>[];
+  final seenBodies = <List<int>>[];
 
   @override
   Future<ResponseBody> fetch(RequestOptions options,
       Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     seenAuth.add(options.headers['Authorization']);
+    if (requestStream != null) {
+      seenBodies.add(await requestStream.expand((chunk) => chunk).toList());
+    }
     final ok = options.headers['Authorization'] == 'Bearer $validToken';
     return ResponseBody.fromString(
       ok ? '{"ok":true}' : '{"title":"Oturum açmanız gerekiyor."}',
@@ -73,6 +77,19 @@ void main() {
     expect(response.statusCode, 200);
     expect(server.seenAuth, ['Bearer eski', 'Bearer yeni']);
     expect(refreshCalls, 1);
+  });
+
+  test('401 sonrasi dosya yuklemesi ayni govdeyle tekrarlanir', () async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes([1, 2, 3], filename: 'a.jpg'),
+    });
+
+    final response =
+        await dio.put<Map<String, dynamic>>('/products/1/image', data: form);
+
+    expect(response.statusCode, 200);
+    expect(server.seenBodies, hasLength(2));
+    expect(server.seenBodies.last, server.seenBodies.first);
   });
 
   test('ayni anda gelen iki 401 tek yenileme yapar', () async {

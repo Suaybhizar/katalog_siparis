@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_siparis/features/auth/application/auth_controller.dart';
@@ -56,6 +58,10 @@ class _RecordingRepository implements ProductRepository {
     brandCalls++;
     return _inner.getBrands();
   }
+
+  @override
+  Future<String> uploadImage(String barcode, Uint8List bytes) =>
+      _inner.uploadImage(barcode, bytes);
 
   @override
   Future<List<Category>> getCategories() {
@@ -231,6 +237,44 @@ void main() {
     expect(
         await container.read(productByBarcodeProvider('0000000000000').future),
         isNull);
+  });
+
+  group('gorsel yukleme', () {
+    final barcode = FakeCatalogData.barcodeOf(1);
+
+    Future<Product?> detail() =>
+        container.read(productByBarcodeProvider(barcode).future);
+
+    setUp(() async {
+      container.listen(productByBarcodeProvider(barcode), (_, __) {});
+      await loaded();
+      await detail();
+    });
+
+    test('basarili yukleme katalog ve detayi yeniler', () async {
+      await container
+          .read(productImageUploaderProvider)
+          .upload(barcode, Uint8List.fromList([0xFF, 0xD8, 0xFF, 0]));
+
+      expect((await detail())?.imageUrl, startsWith('data:image/jpeg'));
+      await loaded();
+      expect(repo.queries, hasLength(2));
+      expect(repo.barcodeCalls, 2);
+    });
+
+    test('hatali yukleme hatayi iletir, hicbir seyi yenilemez', () async {
+      await expectLater(
+        container
+            .read(productImageUploaderProvider)
+            .upload(barcode, Uint8List(0)),
+        throwsA(isA<DioException>()),
+      );
+      await loaded();
+      await detail();
+
+      expect(repo.queries, hasLength(1));
+      expect(repo.barcodeCalls, 1);
+    });
   });
 
   group('kullanici degisince', () {
