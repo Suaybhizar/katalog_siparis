@@ -30,7 +30,7 @@ internal static partial class ImportCells
     private const int MaxNumberLength = 24;
 
     public static string AmbiguousPriceMessage(string text) =>
-        $"\"{text}\" belirsiz: binlik mi ondalık mı anlaşılmıyor. {text.Replace(".", "", StringComparison.Ordinal)} veya {text.Replace('.', ',')} biçiminde yazın.";
+        $"\"{text}\" belirsiz: nokta binlik ayracıysa {text.Replace(".", "", StringComparison.Ordinal)} yazın; kuruş için virgül kullanın, ör. 89,90.";
 
     public static Parsed<string> Text(ExcelCell cell) =>
         cell.Text.Length == 0 ? Parsed<string>.Fail(RequiredMessage) : cell.Text;

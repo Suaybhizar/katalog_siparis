@@ -69,7 +69,8 @@ internal sealed class ClosedXmlExcelReader : IExcelReader
                 }
             }
         }
-        catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)
+        // ArgumentException: yüklenen dosyanın akışı, bozuk zip dizinindeki geçersiz konuma gidilince bunu fırlatır.
+        catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException or ArgumentException)
         {
             throw Invalid(UnreadableMessage);
         }
