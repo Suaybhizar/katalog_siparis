@@ -59,6 +59,17 @@ public sealed class ModelConfigurationTests
     }
 
     [Fact]
+    public void Root_category_names_are_unique()
+    {
+        using var db = CreateContext();
+        var index = db.Model.FindEntityType(typeof(Category))!.GetIndexes()
+            .Single(i => i.Properties.Count == 1 && i.Properties[0].Name == nameof(Category.Name));
+
+        index.IsUnique.Should().BeTrue();
+        index.GetFilter().Should().Be("[ParentId] IS NULL");
+    }
+
+    [Fact]
     public void User_full_name_is_limited_to_200_characters_like_the_validator()
     {
         using var db = CreateContext();

@@ -164,6 +164,10 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[ParentId] IS NULL");
+
                     b.HasIndex("ParentId", "Name")
                         .IsUnique()
                         .HasFilter("[ParentId] IS NOT NULL");
