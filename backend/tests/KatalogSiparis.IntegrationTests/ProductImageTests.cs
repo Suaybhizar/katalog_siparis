@@ -85,6 +85,24 @@ public sealed class ProductImageTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Publishing_within_the_same_clock_tick_still_changes_version()
+    {
+        // Dosya saati adım adım ilerler; art arda iki yükleme aynı değişme zamanını alabilir.
+        await using var scope = factory.Services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<IProductImageStore>();
+        var fileName = "tick-" + Guid.NewGuid().ToString("N") + ".jpg";
+        await store.PublishAsync(await store.SaveTemporaryAsync(new MemoryStream([1])), fileName);
+        var first = File.GetLastWriteTimeUtc(PathOf(fileName));
+
+        var temporaryName = await store.SaveTemporaryAsync(new MemoryStream([2]));
+        File.SetLastWriteTimeUtc(PathOf(temporaryName), first);
+        await store.PublishAsync(temporaryName, fileName);
+
+        File.GetLastWriteTimeUtc(PathOf(fileName)).Should().BeAfter(first);
+        (await File.ReadAllBytesAsync(PathOf(fileName))).Should().Equal([2]);
+    }
+
+    [Fact]
     public async Task Successful_upload_writes_one_audit_log()
     {
         var barcode = await AddProductAsync();

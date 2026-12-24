@@ -33,7 +33,28 @@ public sealed class ProductImageStore(
     }
 
     public Task PublishAsync(string temporaryName, string fileName) =>
-        WithRetryAsync(() => File.Move(PathOf(temporaryName), PathOf(fileName), overwrite: true));
+        WithRetryAsync(() =>
+        {
+            EnsureNewerThanTarget(PathOf(temporaryName), PathOf(fileName));
+            File.Move(PathOf(temporaryName), PathOf(fileName), overwrite: true);
+        });
+
+    /// <summary>
+    /// Görsel adresinin sürümü değişme zamanıdır (D-041). Dosya saati adım adım ilerlediği (veya geri alınabildiği) için
+    /// art arda yüklemeler aynı zamanı alabilir; yeni dosya eskisinden her zaman daha yeni görünmeli.
+    /// </summary>
+    private static void EnsureNewerThanTarget(string source, string target)
+    {
+        if (!File.Exists(target))
+        {
+            return;
+        }
+        var previous = File.GetLastWriteTimeUtc(target);
+        if (File.GetLastWriteTimeUtc(source) <= previous)
+        {
+            File.SetLastWriteTimeUtc(source, previous.AddMilliseconds(1));
+        }
+    }
 
     public Task DeleteTemporaryAsync(string temporaryName) => TryDeleteAsync(temporaryName);
 
