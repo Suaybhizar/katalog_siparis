@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-23 · **Şu anki faz:** 6 (5B tamamlandı; Faz 6 kısmen yapıldı; sipariş özeti raporu Faz 9'dan öne alındı)
+**Son güncelleme:** 2026-12-24 · **Son biten faz:** 6 (elle deneme bekliyor) · **Sıradaki:** 7 (barkod okuma)
 
 ## Faz durumu
 
@@ -16,7 +16,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
 | 5B | Sipariş düzeltmeleri: bayi sepeti, adet bazlı miktar, bayinin onaydan önce iptali | ✅ Tamamlandı (2026-12-23) |
-| 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Sürüyor: görsel yükleme ve API uçları tamam; ürün, marka, kategori, Excel aktarımı ve kullanıcı yönetimi ekranları tamam (2026-12-24). Görevler: [faz-6-plan.md](faz-6-plan.md) |
+| 6 | Yönetim, Excel aktarımı, görsel yükleme | ✅ Tamamlandı (2026-12-24); elle deneme bekliyor. Plan: [faz-6-plan.md](faz-6-plan.md) |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
 | 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
@@ -441,9 +441,8 @@ Plan ve görev sırası: [faz-4-plan.md](faz-4-plan.md) (15 görevin hepsi ✅).
 - Personel/Satış Temsilcisi müdahalesinde "yönetici izni" nasıl işleyecek: kalıcı yetki mi, her müdahalede Admin onayı mı? (Faz 11 başında)
 - İskontoyu kim, en fazla yüzde kaç verebilir? (Faz 5)
 - Sipariş bildirimi e-posta/WhatsApp ile olacak mı? (Faz 5)
-- Mevcut ürün listesinin Excel sütunları? (Faz 6)
 
-Yanıtlanan: Bayi sepetle kendi adına sipariş verir; satış adet bazında (2026-12-23, D-044; D-028'in yerine). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
+Yanıtlanan: Hazır ürün Excel'i yok, uygulama şablon verir (2026-12-24, D-047). Bayi sepetle kendi adına sipariş verir; satış adet bazında (2026-12-23, D-044; D-028'in yerine). İskonto satır bazında, yüzde olarak (2026-12-17, D-035).
 
 ## Sipariş özeti raporu (2026-12-23, Faz 9'dan öne alındı)
 - Sunucu: `GET /api/v1/reports/order-summary?from=yyyy-MM-dd&to=yyyy-MM-dd`, yalnızca Admin ve Personel (`StaffOrAdmin`). Günler Europe/Istanbul'a göre gruplanır, iki uç dahil, en fazla 366 gün. İptal edilen siparişler hariç. Ayrıntı: D-042.
@@ -486,11 +485,40 @@ Testler (faz kapanışı): Flutter 355, backend 229 birim + 333 entegrasyon geç
 - "İptal edilen sipariş özette kalıyor": rapor ekranı sekme değişince açık kalıyor ve eski veriyi gösteriyordu. Yönetim sekmesine dokununca yenileniyor; rapora durumlara göre dağılım eklendi (D-045).
 - Siparişler listesine durum filtresi eklendi (Tümü, Onay bekleyen, Onaylanan, Hazırlanan, Sevk edilen, Teslim edilen, İptal edilen); süzme sunucuda, sonraki sayfalar da aynı filtreyle gelir.
 - Son durum: Flutter 365, backend 230 birim testi geçiyor. Entegrasyonda 333 testin 332'si geçti; kalan `Kestrel_request_limit_is_reported_as_400`, geliştirme API'si açıkken 5000 portu dolu olduğu için kalıyor. API kapalıyken yeniden çalıştırılmalı.
-- `Same_format_replaces_content_and_changes_version` (görsel yükleme) bir çalıştırmada kaldı, sonraki 5 çalıştırmada geçti; nedeni araştırılmadı.
+- `Same_format_replaces_content_and_changes_version` (görsel yükleme) bir çalıştırmada kaldı, sonraki 5 çalıştırmada geçti. Faz 6'da nedeni bulundu ve düzeltildi (D-048).
+
+## Faz 6 — Yönetim ve Excel aktarımı (2026-12-24)
+
+Görevler: [faz-6-plan.md](faz-6-plan.md). Kararlar: D-046, D-047, D-048.
+
+**Yapılanlar**
+- **Sunucu:** ürün, marka ve kategori yönetim uçları; Excel ile ürün ve fiyat aktarımı, geçmiş, şablon ve hata raporu; küçük görsel; kullanıcı yanıtında bayinin müşteri unvanı.
+- **Uygulama (yalnızca Admin):** Yönetim altında Ürünler, Marka ve kategoriler, Excel aktarımı, Kullanıcılar. Katalog kartlarında küçük görsel. Sayfalı liste parçaları `core/paging/`'de ortak.
+- **Migration:** `CategoryRootNameUnique`. Geliştirme veritabanına henüz uygulanmadı; API ilk açılışta uygular. Tekrar eden üst kategori adı yok (2026-12-24'te bakıldı).
+
+**Bitti tanımı**
+- [x] Hatalı satırlı Excel'de rapor üretiliyor: `ImportTests.Ten_row_file_imports_valid_rows_and_reports_invalid_ones`
+- [x] Geçerli satırlar aktarılıyor: aynı test (ekleme, güncelleme ve geri getirme ayrı doğrulanır)
+- [x] Düzeltilen rapor yeniden yüklenebiliyor: `ImportTests.Corrected_error_file_can_be_uploaded_again`
+
+**Güvenlik (Bölüm 8, bu fazın maddeleri)**
+- [x] Yeni uçlar yalnızca Admin; diğer roller için 403 testleri
+- [x] Girdiler doğrulanıyor, DTO'lar yalnızca izinli alanları alıyor
+- [x] Dosya yükleme sınırları (görsel 2 MB, Excel 5 MB, tür ve imza, zip bombası)
+- [x] Sayfalama en fazla 100; şifre yanıtlarda ve denetim kaydında yok
+- [x] `dotnet list package --vulnerable --include-transitive` temiz
+
+**Son doğrulama:** Flutter 467 test, `flutter analyze` temiz; backend 337 birim ve 421 entegrasyon testi geçti, uyarı yok. Web yayın derlemesi başarılı. **Android derlenemedi:** bu bilgisayarda Flutter Android SDK'yı bulamıyor.
+
+**Henüz denenmedi:** ekranlar gerçek API ile Chrome'da ve Android cihazda elle açılmadı.
+
+**Faz 10'a not:** ana `AndroidManifest.xml`'de internet izni görünmüyor; yayın sürümü sunucuya bağlanamayabilir, kontrol edilmeli.
 
 ## Sıradaki adım
-1. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
-2. **`integration_test`'i cihazda çalıştır:** Android cihaz/emülatör bağla, `flutter test integration_test -d <id>`.
-3. **Faz 6 — kalanlar:** ürün/fiyat yönetimi, Excel ile toplu aktarım (hata raporlu, 5 MB sınırı). Görsel yüklemeyi Chrome ve Android'de elle dene. Başta sorulacak: mevcut ürün listesinin Excel sütunları.
-4. **Sipariş özetini elle dene:** API'yi başlat, Admin ve Personel ile Chrome'da Yönetim → Sipariş özeti ekranını aç. Gece yarısına yakın verilen bir siparişin doğru güne düştüğünü kontrol et.
-5. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
+1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
+2. **Android cihazda dene:** önce Android SDK'yı kur (Android Studio veya komut satırı araçları, ücretsiz; `flutter doctor` ile denetle). Sonra: Excel seçme, şablon ve rapor kaydetme, görsel yükleme; kartlardaki küçük görsel yeterince net mi?
+3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
+4. **`integration_test`'i cihazda çalıştır:** `flutter test integration_test -d <id>`.
+5. **Sipariş özetini elle dene:** Admin ve Personel ile Yönetim → Sipariş özeti.
+6. **Faz 7:** barkod okuma (`/faz-planla 7`).
+7. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.

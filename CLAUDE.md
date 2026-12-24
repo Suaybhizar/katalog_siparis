@@ -233,7 +233,7 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 - ~~İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?~~ **Yanıtlandı (2026-12-17):** satır bazında yüzde (D-035). Kimin, en fazla yüzde kaç verebileceği Faz 5'te sorulacak.
 - ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı, sonra değişti (2026-12-23):** evet, bayi sepetle kendi adına sipariş verir (D-044, D-028'in yerine).
 - Siparişler e-posta/WhatsApp ile bildirilecek mi?
-- Ürün listesi şu an hangi formatta (Excel sütunları)?
+- ~~Ürün listesi şu an hangi formatta (Excel sütunları)?~~ **Yanıtlandı (2026-12-24):** hazır liste yok; uygulama şablon indirir, fiyatlar KDV hariç, kayıtlı barkod güncellenir, bilinmeyen marka/kategori satır hatasıdır (D-047).
 
 ---
 

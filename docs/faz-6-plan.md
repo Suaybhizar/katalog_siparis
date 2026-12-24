@@ -87,7 +87,7 @@ sürüm `Directory.Packages.props` içinde sabitlenir.
 | ✅ 15 | Katalog kartlarında küçük görsel | Flutter | `product.dart`, `product_dto.dart`, `product_card.dart` | Ana | 9 | `product_dto_test`, null ise büyük görsel |
 | ✅ 16 | Yeni ekranların widget testleri | Flutter test | `test/features/{catalog,imports,users}/` | test-yazici | 11–15 | `flutter test` |
 | ✅ 17 | Analiz uyarıları (çıkarsa) | Flutter | — | analiz-duzeltici | 16 | `flutter analyze` temiz |
-| 18 | Belgeler: D-046 ürün yönetimi, D-047 Excel kuralları, D-048 küçük görsel; PROGRESS, README, CLAUDE.md §10 | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
+| ✅ 18 | Belgeler: D-046 ürün yönetimi, D-047 Excel kuralları, D-048 küçük görsel; PROGRESS, README, CLAUDE.md §10 | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
 
 Görevler tek tek, bu sırayla yürür. Her görevden sonra fark kontrol edilir ve commit mesajı önerilir; commit onayla atılır.
 

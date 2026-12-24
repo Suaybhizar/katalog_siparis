@@ -331,3 +331,38 @@
 - Durum, siparişin şu anki durumudur; gün, siparişin oluşturulduğu gündür. Bugün iptal edilen eski bir sipariş, verildiği günün aralığında görünür.
 - Siparişler ve Yönetim sekmesine dokununca açık liste ve rapor yeniden yüklenir; iki ekranda da "Yenile" düğmesi vardır.
 **Neden:** İptaller toplamdan sessizce düşünce kullanıcı siparişin nereye gittiğini göremiyordu. Ayrı satır, ciroyu bozmadan iptalleri ve onay bekleyen işi gösterir. Sekmeler durumunu koruduğu için ekranlar eski veriyle açık kalıyordu.
+
+## D-046 · Ürün, marka, kategori ve kullanıcı yönetimi: kurallar tek serviste, silme kuralı kayda göre
+**Tarih:** 2026-12-24
+**Karar:**
+- Ürün ekleme, güncelleme ve geri getirme kuralları tek serviste; yönetim ekranı ile Excel aktarımı aynı servisi kullanır. Barkod sonradan değişmez (ürünün kimliği ve görsel dosyasının adıdır).
+- Ürün soft delete edilir. Marka ve kategori kalıcı silinir, ama ürünü (silinmişler dahil) veya alt kategorisi varsa 409. Kullanıcı silinmez, pasif yapılır.
+- Marka ve kategori adı büyük/küçük harf ve I/İ/ı/i farkı sayılmadan benzersizdir. Üst kategoriler için ayrı filtreli benzersiz indeks var (`CategoryRootNameUnique`). Kategori kendi altına taşınamaz; adında `>` olamaz (Excel'de "Üst > Alt" ayracı).
+- Güncellemeler `rowVersion` ister. Görsel yükleme ve şifre sıfırlama sürümü değiştirir; form yeni sürümü alır, kaydedilmemiş değişiklikler korunur.
+- `UserDto` bayinin müşteri unvanını taşır: ekran yalnızca adı göstermek için kişisel veri içeren müşteri ayrıntısını açmaz (KVKK).
+
+**Neden:** İki giriş yolu (form ve Excel) ayrı kural taşırsa zamanla ayrışır. Silinmiş ürün geri getirilebildiği için markası ve kategorisi durmalıdır.
+**Bilinen sınırlar:** Ürün silme `rowVersion` istemez. Sunucu ondalık KDV kabul eder, istemci tam sayı kullanır; ondalıklı oran formdan kaydedilirse yuvarlanır. Üst kategori tam ekleme anında silinirse yanıt 500 olur. İki yönetici aynı anda ters yönde taşırsa kategori döngüsü oluşabilir; ağaç okuması buna dayanıklıdır.
+
+## D-047 · Excel aktarımı: satır satır, istek içinde, düzeltilip yeniden yüklenebilen rapor
+**Tarih:** 2026-12-24
+**Karar:** (Kullanıcı kararları: hazır liste yok, uygulama şablon verir; fiyatlar KDV hariç; kayıtlı barkod güncellenir; bilinmeyen marka/kategori satır hatasıdır.)
+- Yalnızca `.xlsx`, en fazla 5 MB ve 5.000 satır. Sütunlar başlık adıyla bulunur; eksik başlıkta dosyanın tamamı reddedilir.
+- Her satır ayrı kaydedilir, hatalı satır diğerlerini durdurmaz. Hata raporu, hatalı satırların özgün değerleri + "Hata" sütunudur; düzeltilip aynen yüklenebilir.
+- Belirsiz değer tahmin edilmez: metin olarak `1.234` hatadır. Formül çalıştırılmaz, Excel'in kayıtlı sonucu okunur. Silinmiş ürün geri gelir ve aktif olur; mevcut üründe aktiflik ve görsel korunur.
+- Aktarım istek içinde çalışır, aynı anda tek aktarım olur (ikincisi 409). İstemci yanıtı 15 dakika bekler. Bağlantı koparsa sonuç belirsiz sayılır ve kullanıcı geçmişe yönlendirilir. Yarıda kesilirse satır arasında durur, durum "Yarıda kesildi" olur.
+- Güvenlik: içerik türü ve zip imzası denetlenir, açılmış boyut okurken sayılır (50 MB, zip bombası), dosya diske yazılmaz, adı loglanmaz, rapor hücreleri formüle dönüşmez.
+- Paketler: ClosedXML (MIT), SixLabors.Fonts 1.0.0'a sabitlendi (Apache 2.0; sonraki sürümlerin lisansı farklı), `file_picker` (MIT).
+
+**Neden:** Arka plan kuyruğu bu ölçekte gereksiz karmaşıklık olurdu: 5.000 yeni satır geliştirme bilgisayarında 16 sn sürdü, değişikliksiz tekrar 5 sn.
+**Bilinen sınırlar:** Tek aktarım kilidi süreç içindedir; API birden çok sunucuda çalışırsa veritabanı kilidi gerekir.
+
+## D-048 · Küçük görsel yüklemede üretilir, eskileri için büyük görsel kullanılır
+**Tarih:** 2026-12-24
+**Karar:**
+- Yüklemede en uzun kenarı 320 px'i geçmeyen WebP kopya SkiaSharp (MIT) ile üretilir; EXIF yönü uygulanır, görsel büyütülmez, 40 megapikselden büyüğü çözülmez.
+- Kopya üretilemezse yükleme yine başarılıdır. `thumbnailUrl` null ise istemci büyük görseli gösterir; ayrıntı ekranı hep büyüğünü kullanır.
+- Aynı biçimde art arda yüklemede sürüm (`?v`) değişmeyebiliyordu: dosya zamanı aynı saat adımına denk geliyordu. Yeni dosyanın zamanı artık eskisinden kesin büyüktür.
+
+**Neden:** Katalog ızgarası her kart için 2 MB'a varan dosya indirmesin. ImageSharp'ın ticari lisans şartı nedeniyle SkiaSharp seçildi.
+**Bilinen sınırlar:** Önceden yüklenmiş görsellerin küçük kopyası yok; görsel yeniden yüklenince oluşur.

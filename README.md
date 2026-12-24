@@ -27,7 +27,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Sipariş oluşturma ve listeleme API'si, idempotency; listede durum filtresi
   - [x] `integration_test` akışı: giriş → katalog → sepet → sipariş → liste → detay
 - [x] **Faz 5B — Sipariş düzeltmeleri:** bayi sepetle kendi adına sipariş verir, miktar adet bazında, bayi onaydan önce iptal edebilir
-- [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
+- [x] **Faz 6 — Yönetim:** ürün, marka, kategori ve kullanıcı yönetimi; Excel ile toplu ürün ve fiyat aktarımı (hata raporlu); görsel yükleme
   - [x] Görsel yükleme: API (yalnızca admin, JPG/PNG/WebP, en fazla 2 MB) ve ürün detayında "Görsel yükle" düğmesi
   - [x] Ürün yönetimi ekranı: liste (arama, marka, kategori, durum), ekleme, düzenleme, silme, görsel yükleme
   - [x] Marka ve kategori yönetimi ekranı (alt kategori, sıra; kullanılan kayıt silinemez)
