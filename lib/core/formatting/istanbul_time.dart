@@ -21,6 +21,15 @@ String formatIstanbulDate(DateTime instant) {
   return '${two(d.day)}.${two(d.month)}.${d.year}';
 }
 
+/// Istanbul saatiyle "15.12.2026 14:05" (D-037). Gelen deger UTC veya yerel
+/// olabilir; cihazin saat dilimi sonucu degistirmez.
+String formatIstanbulDateTime(DateTime value) {
+  final t = value.toUtc().add(istanbulOffset);
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(t.day)}.${two(t.month)}.${t.year} '
+      '${two(t.hour)}:${two(t.minute)}';
+}
+
 /// Gecerlilik araligi: ekranda gun bazinda ve iki uc dahil; sunucuda
 /// baslangic dahil, bitis haric (ValidFrom <= an < ValidTo).
 abstract final class ValidityRange {

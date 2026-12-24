@@ -23,6 +23,8 @@ import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/catalog/presentation/product_detail_screen.dart';
 import '../../features/customers/presentation/customer_select_screen.dart';
 import '../../features/customers/presentation/widgets/selected_customer_button.dart';
+import '../../features/imports/presentation/import_detail_screen.dart';
+import '../../features/imports/presentation/imports_screen.dart';
 import '../../features/orders/presentation/cart_screen.dart';
 import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
@@ -43,6 +45,7 @@ import 'auth_redirect.dart';
 ///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
 ///   /admin/products[/new|/:id]  Urun yonetimi
 ///   /admin/catalog        Marka ve kategoriler
+///   /admin/imports[/:id]  Excel aktarimi ve sonucu
 ///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
@@ -191,6 +194,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'catalog',
                     builder: (context, state) => const BrandCategoryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'imports',
+                    builder: (context, state) => const ImportsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) => ImportDetailScreen(
+                          importId: _intParam(state, 'id'),
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'customers',

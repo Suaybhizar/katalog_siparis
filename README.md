@@ -31,6 +31,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Görsel yükleme: API (yalnızca admin, JPG/PNG/WebP, en fazla 2 MB) ve ürün detayında "Görsel yükle" düğmesi
   - [x] Ürün yönetimi ekranı: liste (arama, marka, kategori, durum), ekleme, düzenleme, silme, görsel yükleme
   - [x] Marka ve kategori yönetimi ekranı (alt kategori, sıra; kullanılan kayıt silinemez)
+  - [x] Excel ile toplu ürün ve fiyat aktarımı: şablon, sonuç, geçmiş, düzeltilip yeniden yüklenebilen hata raporu
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**

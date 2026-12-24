@@ -54,6 +54,13 @@ const adminSections = [
     path: '/admin/catalog',
   ),
   AdminSection(
+    title: 'Excel aktarımı',
+    description: 'Ürünleri ve liste fiyatlarını Excel ile toplu aktar; hatalı '
+        'satırların raporunu indir.',
+    icon: Icons.upload_file_outlined,
+    path: '/admin/imports',
+  ),
+  AdminSection(
     title: 'Müşteriler',
     description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
         'müşteriye özel fiyatlar.',
