@@ -6,6 +6,12 @@ public sealed class ImageOptions
     public const string SectionName = "Images";
     public const string RequestPath = "/images/products";
 
+    /// <summary>Küçük görsellerin alt klasörü; aynı adres altında sunulur (/images/products/thumbs/{barkod}.webp).</summary>
+    public const string ThumbnailFolder = "thumbs";
+
+    /// <summary>Barkod başına tek görsel olduğundan küçük görselin adı barkoddur.</summary>
+    public static string ThumbnailFileName(string fileName) => Path.ChangeExtension(fileName, ".webp");
+
     /// <summary>Görsel klasörü. Göreliyse uygulama kök klasörüne (content root) göre.</summary>
     public string RootPath { get; set; } = Path.Combine("storage", "images", "products");
 

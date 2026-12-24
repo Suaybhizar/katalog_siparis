@@ -14,4 +14,9 @@ public interface IProductImageStore
 
     /// <summary>Aynı barkodun <paramref name="fileName"/> dışındaki uzantılı görsellerini siler.</summary>
     Task DeleteOtherFormatsAsync(string fileName);
+
+    /// <summary>
+    /// Yayınlanmış görselin küçük kopyasını yazar; içerik null ise eskisini siler. Dosya hatası yüklemeyi bozmaz, loglanır.
+    /// </summary>
+    Task ReplaceThumbnailAsync(string fileName, byte[]? content);
 }

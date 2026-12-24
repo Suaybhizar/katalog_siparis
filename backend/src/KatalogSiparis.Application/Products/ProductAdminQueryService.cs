@@ -78,6 +78,7 @@ public sealed class ProductAdminQueryService(
             p.BasePrice,
             p.IsActive,
             images.ProductImage(p.ImageFileName),
+            images.ProductThumbnail(p.ImageFileName),
             p.RowVersion);
     }
 

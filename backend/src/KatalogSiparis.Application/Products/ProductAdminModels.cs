@@ -19,6 +19,7 @@ public sealed record AdminProductDto(
     [property: JsonConverter(typeof(MoneyJsonConverter))] decimal BasePrice,
     bool IsActive,
     string? ImageUrl,
+    string? ThumbnailUrl,
     byte[] RowVersion);
 
 /// <summary>GET /admin/products sorgu parametreleri. Pasif ürünler dahildir.</summary>

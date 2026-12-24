@@ -159,6 +159,7 @@ public sealed class CatalogQueryService(
             price.Price,
             price.Source,
             currentUser.Role == UserRole.Dealer ? null : p.BasePrice,
-            images.ProductImage(p.ImageFileName));
+            images.ProductImage(p.ImageFileName),
+            images.ProductThumbnail(p.ImageFileName));
     }
 }

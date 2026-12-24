@@ -15,11 +15,36 @@ public sealed class ImageUrlBuilder(
 
     public string? ProductImage(string? fileName)
     {
-        if (string.IsNullOrWhiteSpace(fileName))
+        if (string.IsNullOrWhiteSpace(fileName) || BaseUrl() is not { } baseUrl)
         {
             return null;
         }
 
+        var file = new FileInfo(Path.Combine(_root, fileName));
+        return $"{baseUrl}/{Uri.EscapeDataString(fileName)}{(file.Exists ? Version(file) : "")}";
+    }
+
+    public string? ProductThumbnail(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || BaseUrl() is not { } baseUrl)
+        {
+            return null;
+        }
+
+        var name = ImageOptions.ThumbnailFileName(fileName);
+        var image = new FileInfo(Path.Combine(_root, fileName));
+        var thumbnail = new FileInfo(Path.Combine(_root, ImageOptions.ThumbnailFolder, name));
+        // Zamanı büyük görselden farklıysa kopya eski görsele aittir (ör. yenisi yazılamadı): gösterilmez.
+        return image.Exists && thumbnail.Exists && thumbnail.LastWriteTimeUtc == image.LastWriteTimeUtc
+            ? $"{baseUrl}/{ImageOptions.ThumbnailFolder}/{Uri.EscapeDataString(name)}{Version(image)}"
+            : null;
+    }
+
+    private static string Version(FileInfo file) =>
+        string.Create(CultureInfo.InvariantCulture, $"?v={file.LastWriteTimeUtc.Ticks}");
+
+    private string? BaseUrl()
+    {
         var baseUrl = options.Value.PublicBaseUrl?.TrimEnd('/');
         if (string.IsNullOrEmpty(baseUrl))
         {
@@ -31,9 +56,6 @@ public sealed class ImageUrlBuilder(
 
             baseUrl = $"{request.Scheme}://{request.Host.ToUriComponent()}{request.PathBase.ToUriComponent()}";
         }
-
-        var file = new FileInfo(Path.Combine(_root, fileName));
-        var version = file.Exists ? string.Create(CultureInfo.InvariantCulture, $"?v={file.LastWriteTimeUtc.Ticks}") : "";
-        return $"{baseUrl}{ImageOptions.RequestPath}/{Uri.EscapeDataString(fileName)}{version}";
+        return baseUrl + ImageOptions.RequestPath;
     }
 }

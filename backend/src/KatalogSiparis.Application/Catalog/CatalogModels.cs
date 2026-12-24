@@ -56,7 +56,8 @@ public sealed record ProductDto(
     PriceSource PriceSource,
     // Bayiye gönderilmez: genel fiyatı ve dolayısıyla indirimini görmesin.
     [property: JsonConverter(typeof(NullableMoneyJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? BasePrice,
-    string? ImageUrl);
+    string? ImageUrl,
+    string? ThumbnailUrl);
 
 public sealed record BrandDto(int Id, string Name, byte[] RowVersion);
 

@@ -1,6 +1,7 @@
 using KatalogSiparis.Application.Common.Interfaces;
 using KatalogSiparis.Infrastructure.Excel;
 using KatalogSiparis.Infrastructure.Identity;
+using KatalogSiparis.Infrastructure.Images;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Interceptors;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddSingleton<IProductSearch, SqlServerProductSearch>();
         services.AddSingleton<ICustomerSearch, SqlServerCustomerSearch>();
+        services.AddSingleton<IThumbnailGenerator, SkiaThumbnailGenerator>();
         services.AddSingleton<IExcelReader, ClosedXmlExcelReader>();
         services.AddSingleton<IExcelWriter, ClosedXmlExcelWriter>();
 

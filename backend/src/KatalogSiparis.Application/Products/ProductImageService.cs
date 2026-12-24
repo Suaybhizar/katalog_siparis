@@ -11,7 +11,7 @@ namespace KatalogSiparis.Application.Products;
 /// <summary>Yüklenen dosya. İstemcinin dosya adı bilerek taşınmaz; yalnızca uzantısı doğrulamada kullanılır.</summary>
 public sealed record ProductImageUpload(Stream Content, long Length, string Extension, string? ContentType);
 
-public sealed record ProductImageDto(string? ImageUrl);
+public sealed record ProductImageDto(string? ImageUrl, string? ThumbnailUrl);
 
 /// <summary>Kabul edilen görsel türü. <paramref name="Extension"/> diske yazılan uzantıdır.</summary>
 public sealed record ProductImageFormat(string Extension, string ContentType);
@@ -24,6 +24,7 @@ public sealed class ProductImageService(
     IAppDbContext db,
     IProductImageStore store,
     IImageUrlBuilder images,
+    IThumbnailGenerator thumbnails,
     ICurrentUser currentUser)
 {
     /// <summary>2 MB; tam sınır geçerlidir.</summary>
@@ -62,7 +63,8 @@ public sealed class ProductImageService(
         }
 
         var fileName = target.Barcode + format.Extension;
-        var temporaryName = await store.SaveTemporaryAsync(upload!.Content, cancellationToken);
+        var thumbnail = await CreateThumbnailAsync(upload!.Content, cancellationToken);
+        var temporaryName = await store.SaveTemporaryAsync(upload.Content, cancellationToken);
         try
         {
             await PublishLock.WaitAsync(cancellationToken);
@@ -70,6 +72,7 @@ public sealed class ProductImageService(
             {
                 await PublishAsync(target.Id, temporaryName, fileName);
                 await store.DeleteOtherFormatsAsync(fileName);
+                await store.ReplaceThumbnailAsync(fileName, thumbnail);
             }
             finally
             {
@@ -81,7 +84,16 @@ public sealed class ProductImageService(
             await store.DeleteTemporaryAsync(temporaryName);
         }
 
-        return new ProductImageDto(images.ProductImage(fileName));
+        return new ProductImageDto(images.ProductImage(fileName), images.ProductThumbnail(fileName));
+    }
+
+    /// <summary>Üretilemezse null: yükleme yine başarılıdır, listede büyük görsel kullanılır. Akışı başa sarar.</summary>
+    private async Task<byte[]?> CreateThumbnailAsync(Stream content, CancellationToken cancellationToken)
+    {
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancellationToken);
+        content.Position = 0;
+        return thumbnails.Create(copy.ToArray());
     }
 
     /// <summary>Dosyayı doğrular ve algılanan türü döner; akışı başa sarar.</summary>

@@ -70,6 +70,31 @@ public sealed class ProductImageStore(
         }
     }
 
+    public async Task ReplaceThumbnailAsync(string fileName, byte[]? content)
+    {
+        var name = Path.Combine(ImageOptions.ThumbnailFolder, ImageOptions.ThumbnailFileName(fileName));
+        if (content is null)
+        {
+            await TryDeleteAsync(name);
+            return;
+        }
+
+        var temporaryName = Path.Combine(ImageOptions.ThumbnailFolder, Guid.NewGuid().ToString("N") + TemporaryExtension);
+        try
+        {
+            Directory.CreateDirectory(PathOf(ImageOptions.ThumbnailFolder));
+            await File.WriteAllBytesAsync(PathOf(temporaryName), content);
+            // Aynı değişme zamanı "bu görselin kopyası" demektir; ImageUrlBuilder eski kopyayı böyle ayırır.
+            File.SetLastWriteTimeUtc(PathOf(temporaryName), File.GetLastWriteTimeUtc(PathOf(fileName)));
+            await WithRetryAsync(() => File.Move(PathOf(temporaryName), PathOf(name), overwrite: true));
+        }
+        catch (Exception ex) when (IsFileBusy(ex))
+        {
+            logger.LogWarning(ex, "Küçük görsel yazılamadı: {FileName}", fileName);
+            await TryDeleteAsync(temporaryName);
+        }
+    }
+
     /// <summary>Temizlik hatası, sonucu belli olmuş isteği bozmaz; artık dosya loglanır, sonraki yükleme yeniden dener.</summary>
     private async Task TryDeleteAsync(string name)
     {

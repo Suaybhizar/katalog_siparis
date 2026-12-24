@@ -13,6 +13,7 @@ using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 namespace KatalogSiparis.IntegrationTests;
 
@@ -100,6 +101,59 @@ public sealed class ProductImageTests(ApiFactory factory)
 
         File.GetLastWriteTimeUtc(PathOf(fileName)).Should().BeAfter(first);
         (await File.ReadAllBytesAsync(PathOf(fileName))).Should().Equal([2]);
+    }
+
+    [Fact]
+    public async Task Real_image_gets_a_thumbnail_served_from_detail_and_lists()
+    {
+        var barcode = await AddProductAsync();
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+
+        var response = await UploadAsync(admin, barcode, RealPng(800, 400), "a.png", "image/png");
+
+        var url = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("thumbnailUrl").GetString();
+        url.Should().Contain($"/images/products/thumbs/{barcode}.webp?v=");
+        using var anonymous = factory.CreateClient();
+        var thumbnail = await anonymous.GetAsync(url);
+        thumbnail.StatusCode.Should().Be(HttpStatusCode.OK);
+        thumbnail.Content.Headers.ContentType!.MediaType.Should().Be("image/webp");
+        using var bitmap = SKBitmap.Decode(await thumbnail.Content.ReadAsByteArrayAsync());
+        (bitmap.Width, bitmap.Height).Should().Be((320, 160));
+
+        (await admin.GetFromJsonAsync<JsonElement>($"/api/v1/products/{barcode}"))
+            .GetProperty("thumbnailUrl").GetString().Should().Be(url);
+        (await admin.GetFromJsonAsync<JsonElement>($"/api/v1/admin/products?search={barcode}"))
+            .GetProperty("items")[0].GetProperty("thumbnailUrl").GetString().Should().Be(url);
+    }
+
+    [Fact]
+    public async Task Undecodable_image_is_accepted_without_thumbnail_and_removes_the_old_one()
+    {
+        var barcode = await AddProductAsync();
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        (await UploadAsync(admin, barcode, RealPng(400, 400), "a.png", "image/png")).StatusCode.Should().Be(HttpStatusCode.OK);
+        File.Exists(PathOf(Path.Combine("thumbs", barcode + ".webp"))).Should().BeTrue();
+
+        // İmzası doğru, içeriği rastgele.
+        var response = await UploadAsync(admin, barcode, Image("image/jpeg"), "b.jpg", "image/jpeg");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("thumbnailUrl").ValueKind.Should().Be(JsonValueKind.Null);
+        File.Exists(PathOf(Path.Combine("thumbs", barcode + ".webp"))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Thumbnail_of_an_older_image_is_not_offered()
+    {
+        var barcode = await AddProductAsync();
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        await UploadAsync(admin, barcode, RealPng(400, 400), "a.png", "image/png");
+
+        // Büyük görsel değişti, küçük kopya yazılamadı.
+        File.SetLastWriteTimeUtc(PathOf(barcode + ".png"), DateTime.UtcNow.AddMinutes(1));
+
+        (await admin.GetFromJsonAsync<JsonElement>($"/api/v1/products/{barcode}"))
+            .GetProperty("thumbnailUrl").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
     [Fact]
@@ -327,6 +381,7 @@ public sealed class ProductImageTests(ApiFactory factory)
                 db,
                 services.GetRequiredService<IProductImageStore>(),
                 services.GetRequiredService<IImageUrlBuilder>(),
+                services.GetRequiredService<IThumbnailGenerator>(),
                 services.GetRequiredService<ICurrentUser>());
 
             await service.UploadAsync(barcode, new(new MemoryStream(bytes), bytes.Length, ".png", "image/png"));
@@ -363,6 +418,14 @@ public sealed class ProductImageTests(ApiFactory factory)
     private static string ImagePath(string barcode) => $"/api/v1/products/{barcode}/image";
 
     private string PathOf(string fileName) => Path.Combine(factory.ImagesRoot, fileName);
+
+    private static byte[] RealPng(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        bitmap.Erase(SKColors.Teal);
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
 
     private string[] FilesOf(string barcode) =>
         [.. Directory.EnumerateFiles(factory.ImagesRoot, barcode + ".*").Select(f => Path.GetFileName(f))];
