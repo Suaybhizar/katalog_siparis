@@ -9,10 +9,18 @@ import 'category_style.dart';
 /// Ortak ProductImage (core/widgets) yalnizca ag gorselini yukler.
 /// Katalog bu bilesenle kategoriye ozel bir gorunum ekler.
 class ProductArtwork extends StatelessWidget {
-  const ProductArtwork({super.key, required this.product, this.iconSize = 40});
+  const ProductArtwork({
+    super.key,
+    required this.product,
+    this.iconSize = 40,
+    this.thumbnail = false,
+  });
 
   final Product product;
   final double iconSize;
+
+  /// true: kucuk kopya varsa o indirilir (listeler).
+  final bool thumbnail;
 
   @override
   Widget build(BuildContext context) {
@@ -20,12 +28,14 @@ class ProductArtwork extends StatelessWidget {
       style: CategoryStyle.of(product.category),
       iconSize: iconSize,
     );
-    if (product.imageUrl == null) return placeholder;
+    final url =
+        thumbnail ? product.thumbnailUrl ?? product.imageUrl : product.imageUrl;
+    if (url == null) return placeholder;
     return Stack(
       fit: StackFit.expand,
       children: [
         placeholder,
-        ProductImage(imageUrl: product.imageUrl),
+        ProductImage(imageUrl: url),
       ],
     );
   }

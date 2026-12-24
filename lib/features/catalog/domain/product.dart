@@ -16,6 +16,7 @@ class Product {
     this.basePriceKurus,
     this.unitsPerCase,
     this.imageUrl,
+    this.thumbnailUrl,
   });
 
   /// Urun anahtari.
@@ -44,6 +45,10 @@ class Product {
   /// Koli ici adet (API'de packSize).
   final int? unitsPerCase;
   final String? imageUrl;
+
+  /// Listeler icin kucuk kopya (en fazla 320 px). Eski gorsellerde yoktur;
+  /// o zaman [imageUrl] kullanilir.
+  final String? thumbnailUrl;
 
   /// KDV dahil birim fiyat, kurusa yuvarlanmis.
   int get priceWithVatKurus => (priceKurus * (100 + vatRate) / 100).round();

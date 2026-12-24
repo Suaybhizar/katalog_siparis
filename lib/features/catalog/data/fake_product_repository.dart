@@ -192,5 +192,6 @@ class FakeProductRepository implements ProductRepository {
         vatRate: p.vatRate,
         unitsPerCase: p.unitsPerCase,
         imageUrl: p.imageUrl,
+        thumbnailUrl: p.thumbnailUrl,
       );
 }

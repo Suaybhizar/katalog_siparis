@@ -79,7 +79,7 @@ class _ProductCardState extends State<ProductCard> {
                   children: [
                     Hero(
                       tag: 'product-${product.barcode}',
-                      child: ProductArtwork(product: product),
+                      child: ProductArtwork(product: product, thumbnail: true),
                     ),
                     if (product.unitsPerCase != null)
                       Positioned(

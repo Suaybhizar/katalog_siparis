@@ -84,9 +84,9 @@ sürüm `Directory.Packages.props` içinde sabitlenir.
 | ✅ 12 | Marka ve kategori ekranı | Flutter | aynı klasör | Ana + /yeni-ozellik | 11 | 409 mesajı ekranda |
 | ✅ 13 | Excel aktarımı: tür ve liste seçimi, şablon indirme, yükleme, sonuç, geçmiş, rapor indirme | Flutter | yeni `features/imports/` | Ana + /yeni-ozellik | 8, 10 | Çift dokunuşta tek istek; uzun aktarımda zaman aşımı yok |
 | ✅ 14 | Kullanıcı yönetimi: liste (rol/aktiflik), ekle, düzenle, şifre sıfırla | Flutter | yeni `features/users/` | Ana + /yeni-ozellik | 10 | Bayi seçilince müşteri zorunlu |
-| 15 | Katalog kartlarında küçük görsel | Flutter | `product.dart`, `product_dto.dart`, `product_card.dart` | Ana | 9 | `product_dto_test`, null ise büyük görsel |
-| 16 | Yeni ekranların widget testleri | Flutter test | `test/features/{catalog,imports,users}/` | test-yazici | 11–15 | `flutter test` |
-| 17 | Analiz uyarıları (çıkarsa) | Flutter | — | analiz-duzeltici | 16 | `flutter analyze` temiz |
+| ✅ 15 | Katalog kartlarında küçük görsel | Flutter | `product.dart`, `product_dto.dart`, `product_card.dart` | Ana | 9 | `product_dto_test`, null ise büyük görsel |
+| ✅ 16 | Yeni ekranların widget testleri | Flutter test | `test/features/{catalog,imports,users}/` | test-yazici | 11–15 | `flutter test` |
+| ✅ 17 | Analiz uyarıları (çıkarsa) | Flutter | — | analiz-duzeltici | 16 | `flutter analyze` temiz |
 | 18 | Belgeler: D-046 ürün yönetimi, D-047 Excel kuralları, D-048 küçük görsel; PROGRESS, README, CLAUDE.md §10 | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
 
 Görevler tek tek, bu sırayla yürür. Her görevden sonra fark kontrol edilir ve commit mesajı önerilir; commit onayla atılır.

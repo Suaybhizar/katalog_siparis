@@ -36,6 +36,15 @@ void main() {
     expect(product.priceWithVatKurus, 9000);
   });
 
+  test('kucuk gorsel adresi okunur; eski gorselde null', () {
+    expect(ProductDto.fromJson(_json()).toDomain().thumbnailUrl, isNull);
+    final product = ProductDto.fromJson({
+      ..._json(),
+      'thumbnailUrl': 'https://localhost:7001/images/products/k.webp',
+    }).toDomain();
+    expect(product.thumbnailUrl, endsWith('/k.webp'));
+  });
+
   test('bayiye basePrice gelmez; null kalir', () {
     final product = ProductDto.fromJson(_json(basePrice: null)).toDomain();
     expect(product.basePriceKurus, isNull);

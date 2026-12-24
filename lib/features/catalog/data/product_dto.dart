@@ -33,6 +33,7 @@ class ProductDto {
       vatRate: (_json['vatRate'] as num).round(),
       unitsPerCase: (_json['packSize'] as num?)?.toInt(),
       imageUrl: _json['imageUrl'] as String?,
+      thumbnailUrl: _json['thumbnailUrl'] as String?,
     );
   }
 }

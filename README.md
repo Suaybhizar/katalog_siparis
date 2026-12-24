@@ -33,6 +33,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Marka ve kategori yönetimi ekranı (alt kategori, sıra; kullanılan kayıt silinemez)
   - [x] Excel ile toplu ürün ve fiyat aktarımı: şablon, sonuç, geçmiş, düzeltilip yeniden yüklenebilen hata raporu
   - [x] Kullanıcı yönetimi ekranı: ekleme, rol, bayinin müşterisi, pasife alma, şifre sıfırlama
+  - [x] Katalog kartlarında küçük boyutlu görsel (en fazla 320 px WebP)
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
