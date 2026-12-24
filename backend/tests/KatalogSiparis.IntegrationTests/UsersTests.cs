@@ -54,6 +54,32 @@ public sealed class UsersTests(ApiFactory factory)
         }
     }
 
+    // ---------- Müşteri unvanı ----------
+
+    [Fact]
+    public async Task Dealer_responses_include_customer_title_and_role_change_clears_it()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var customerId = await CustomerIdAsync("C002");
+        string title;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            title = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+                .Customers.Where(c => c.Id == customerId).Select(c => c.Title).SingleAsync();
+        }
+
+        var created = await admin.PostAsJsonAsync(UsersPath, NewUser("Dealer", customerId));
+        var user = (await created.Content.ReadFromJsonAsync<UserDto>())!;
+        user.CustomerTitle.Should().Be(title);
+        (await admin.GetFromJsonAsync<UserDto>($"{UsersPath}/{user.Id}"))!.CustomerTitle.Should().Be(title);
+        var list = await admin.GetFromJsonAsync<PagedResult<UserDto>>($"{UsersPath}?role=Dealer&pageSize=100");
+        list!.Items.Single(u => u.Id == user.Id).CustomerTitle.Should().Be(title);
+
+        var changed = await admin.PutAsJsonAsync($"{UsersPath}/{user.Id}",
+            new { fullName = "X", role = "Staff", customerId = (int?)null, isActive = true, rowVersion = user.RowVersion });
+        (await changed.Content.ReadFromJsonAsync<UserDto>())!.CustomerTitle.Should().BeNull();
+    }
+
     // ---------- Ekleme ----------
 
     [Fact]

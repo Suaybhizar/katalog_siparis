@@ -55,6 +55,7 @@ public sealed class UserService(
         }
         var total = await query.CountAsync(cancellationToken);
         var users = await query
+            .Include(u => u.Customer)
             .OrderBy(u => u.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -64,7 +65,7 @@ public sealed class UserService(
 
     public async Task<UserDto> GetAsync(int id, CancellationToken cancellationToken = default)
     {
-        var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
+        var user = await db.Users.AsNoTracking().Include(u => u.Customer).SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
         return ToDto(user, Now);
     }
@@ -94,6 +95,7 @@ public sealed class UserService(
 
         db.AuditLogs.Add(Audit(CreatedAction, user.Id, null, Snapshot(user)));
         await db.SaveChangesAsync(cancellationToken);
+        await db.Entry(user).Reference(u => u.Customer).LoadAsync(cancellationToken);
         return ToDto(user, Now);
     }
 
@@ -131,6 +133,7 @@ public sealed class UserService(
         {
             await db.RevokeAllRefreshTokensAsync(user.Id, Now, cancellationToken);
         }
+        await db.Entry(user).Reference(u => u.Customer).LoadAsync(cancellationToken);
         return ToDto(user, Now);
     }
 
@@ -164,7 +167,7 @@ public sealed class UserService(
     }
 
     private static UserDto ToDto(User u, DateTime now) => new(
-        u.Id, u.Email, u.FullName, u.Role.ToString(), u.CustomerId, u.IsActive, u.LockoutEnd > now, u.CreatedAt, u.RowVersion);
+        u.Id, u.Email, u.FullName, u.Role.ToString(), u.CustomerId, u.Customer?.Title, u.IsActive, u.LockoutEnd > now, u.CreatedAt, u.RowVersion);
 
     private static object Snapshot(User u) => new { Role = u.Role.ToString(), u.IsActive, u.CustomerId };
 

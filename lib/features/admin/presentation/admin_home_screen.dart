@@ -74,6 +74,13 @@ const adminSections = [
     icon: Icons.sell_outlined,
     path: '/admin/price-lists',
   ),
+  AdminSection(
+    title: 'Kullanıcılar',
+    description: 'Kullanıcı ekle, rolünü ve durumunu değiştir, şifresini '
+        'sıfırla.',
+    icon: Icons.people_outline,
+    path: '/admin/users',
+  ),
 ];
 
 class AdminHomeScreen extends ConsumerWidget {

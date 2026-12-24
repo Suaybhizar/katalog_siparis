@@ -32,6 +32,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Ürün yönetimi ekranı: liste (arama, marka, kategori, durum), ekleme, düzenleme, silme, görsel yükleme
   - [x] Marka ve kategori yönetimi ekranı (alt kategori, sıra; kullanılan kayıt silinemez)
   - [x] Excel ile toplu ürün ve fiyat aktarımı: şablon, sonuç, geçmiş, düzeltilip yeniden yüklenebilen hata raporu
+  - [x] Kullanıcı yönetimi ekranı: ekleme, rol, bayinin müşterisi, pasife alma, şifre sıfırlama
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
@@ -88,7 +89,7 @@ dotnet run --project src/KatalogSiparis.Api --launch-profile https
 
 Geliştirmede uygulama açılırken migration'ları uygular ve boş veritabanını örnek veriyle doldurur. Adresler: `https://localhost:7001/swagger`, `https://localhost:7001/health`. Seed kullanıcıları: `admin@`, `personel@`, `satis@`, `bayi@katalog.local`.
 
-Swagger'da `POST /api/v1/auth/login` ile giriş yapıp yanıttaki `accessToken`'ı "Authorize" düğmesine yapıştırın. Yeni kullanıcılar şimdilik `POST /api/v1/users` (yalnızca Admin) ile eklenir; yönetim ekranı Faz 6'da.
+Swagger'da `POST /api/v1/auth/login` ile giriş yapıp yanıttaki `accessToken`'ı "Authorize" düğmesine yapıştırın. Yeni kullanıcıları yönetici uygulamadaki Yönetim → Kullanıcılar ekranından ekler.
 
 Yeni migration: `dotnet ef migrations add <Ad> -p src/KatalogSiparis.Infrastructure -s src/KatalogSiparis.Api -o Persistence/Migrations`
 

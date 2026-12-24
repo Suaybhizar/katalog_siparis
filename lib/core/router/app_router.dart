@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/admin/presentation/admin_home_screen.dart';
+import '../../features/users/presentation/user_form_screen.dart';
+import '../../features/users/presentation/user_list_screen.dart';
 import '../../features/reports/presentation/order_summary_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
@@ -46,6 +48,7 @@ import 'auth_redirect.dart';
 ///   /admin/products[/new|/:id]  Urun yonetimi
 ///   /admin/catalog        Marka ve kategoriler
 ///   /admin/imports[/:id]  Excel aktarimi ve sonucu
+///   /admin/users[/new|/:id]  Kullanici yonetimi
 ///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
@@ -203,6 +206,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         path: ':id',
                         builder: (context, state) => ImportDetailScreen(
                           importId: _intParam(state, 'id'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    path: 'users',
+                    builder: (context, state) => const UserListScreen(),
+                    routes: [
+                      // 'new', ':id'den once tanimlanmali.
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => const UserFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) => UserFormScreen(
+                          userId: _intParam(state, 'id'),
                         ),
                       ),
                     ],

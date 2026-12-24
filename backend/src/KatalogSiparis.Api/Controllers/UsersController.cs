@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KatalogSiparis.Api.Controllers;
 
-/// <summary>Kullanıcı yönetimi, yalnızca admin. Yönetim ekranı Faz 6'da; o zamana kadar Swagger'dan kullanılır (D-027).</summary>
+/// <summary>Kullanıcı yönetimi, yalnızca admin (D-027).</summary>
 [Authorize(Policy = Policies.AdminOnly)]
 public sealed class UsersController(UserService users) : ApiControllerBase
 {

@@ -21,13 +21,17 @@ public interface IUserProfileInput
 
 public sealed record ResetPasswordInput(string NewPassword);
 
-/// <summary>Yönetim ekranı için kullanıcı. Şifre hash'i ve sayaçlar dışarı çıkmaz.</summary>
+/// <summary>
+/// Yönetim ekranı için kullanıcı. Şifre hash'i ve sayaçlar dışarı çıkmaz. <paramref name="CustomerTitle"/> bayinin
+/// müşterisinin unvanıdır: ekran adı göstermek için kişisel veri içeren müşteri ayrıntısını açmasın (KVKK).
+/// </summary>
 public sealed record UserDto(
     int Id,
     string Email,
     string FullName,
     string Role,
     int? CustomerId,
+    string? CustomerTitle,
     bool IsActive,
     bool IsLockedOut,
     DateTime CreatedAt,
