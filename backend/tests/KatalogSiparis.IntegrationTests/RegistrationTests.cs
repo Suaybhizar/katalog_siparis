@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.Products;
+using KatalogSiparis.Domain.Common;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -216,7 +217,8 @@ public sealed class RegistrationTests(ApiFactory factory)
     }
 
     // Test barkodları 2 ile başlar (mağaza içi aralık); seed barkodlarıyla (869...) çakışmaz.
-    private static string NewBarcode() => "2" + Random.Shared.NextInt64(0, 1_000_000_000_000).ToString("D12", CultureInfo.InvariantCulture);
+    private static string NewBarcode() => Ean13.WithCheckDigit(
+        "2" + Random.Shared.NextInt64(0, 100_000_000_000).ToString("D11", CultureInfo.InvariantCulture));
 
     private static string NewCustomerCode() => "T" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
 }

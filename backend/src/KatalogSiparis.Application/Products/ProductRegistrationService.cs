@@ -21,17 +21,10 @@ public sealed class ProductRegistrationService(
     public async Task<RegistrationResult<Product>> AddAsync(ProductInput input, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(input);
-        input = input with { Barcode = input.Barcode?.Trim() ?? "", Name = input.Name?.Trim() ?? "", Unit = input.Unit?.Trim() ?? "" };
+        input = Normalize(input);
         await RegistrationSupport.ValidateAsync(validator, input, cancellationToken);
 
-        if (!await db.Brands.AnyAsync(b => b.Id == input.BrandId, cancellationToken))
-        {
-            throw RegistrationSupport.Invalid(nameof(input.BrandId), "Seçilen marka bulunamadı.");
-        }
-        if (!await db.Categories.AnyAsync(c => c.Id == input.CategoryId, cancellationToken))
-        {
-            throw RegistrationSupport.Invalid(nameof(input.CategoryId), "Seçilen kategori bulunamadı.");
-        }
+        await EnsureReferencesAsync(input, cancellationToken);
 
         var existing = await db.Products
             .IgnoreQueryFilters()
@@ -59,6 +52,26 @@ public sealed class ProductRegistrationService(
         return new(product, Restored: false);
     }
 
+    internal static ProductInput Normalize(ProductInput input) => input with
+    {
+        Barcode = input.Barcode?.Trim() ?? "",
+        Name = input.Name?.Trim() ?? "",
+        Unit = input.Unit?.Trim() ?? "",
+    };
+
+    /// <summary>Marka ve kategori var mı? Yoksa ilgili alan için 400.</summary>
+    internal async Task EnsureReferencesAsync(IProductFields input, CancellationToken cancellationToken)
+    {
+        if (!await db.Brands.AnyAsync(b => b.Id == input.BrandId, cancellationToken))
+        {
+            throw RegistrationSupport.Invalid(nameof(input.BrandId), "Seçilen marka bulunamadı.");
+        }
+        if (!await db.Categories.AnyAsync(c => c.Id == input.CategoryId, cancellationToken))
+        {
+            throw RegistrationSupport.Invalid(nameof(input.CategoryId), "Seçilen kategori bulunamadı.");
+        }
+    }
+
     private async Task<RegistrationResult<Product>> RestoreAsync(
         Product product, ProductInput input, CancellationToken cancellationToken)
     {
@@ -82,7 +95,7 @@ public sealed class ProductRegistrationService(
         return new(product, Restored: true);
     }
 
-    private static void Apply(Product product, ProductInput input)
+    internal static void Apply(Product product, IProductFields input)
     {
         product.Name = input.Name;
         product.BrandId = input.BrandId;
@@ -94,7 +107,7 @@ public sealed class ProductRegistrationService(
         product.IsActive = input.IsActive;
     }
 
-    private static object Snapshot(Product p) => new
+    internal static object Snapshot(Product p) => new
     {
         p.Barcode, p.Name, p.BrandId, p.CategoryId, p.Unit, p.PackSize, p.VatRate, p.BasePrice, p.IsActive, p.IsDeleted, p.DeletedAt,
     };

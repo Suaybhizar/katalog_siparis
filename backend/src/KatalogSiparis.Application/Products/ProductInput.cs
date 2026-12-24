@@ -1,10 +1,25 @@
+using System.Text.Json.Serialization;
 using FluentValidation;
+using KatalogSiparis.Application.Common.Json;
+using KatalogSiparis.Domain.Common;
 
 namespace KatalogSiparis.Application.Products;
 
+/// <summary>Ekleme ve güncellemede ortak alanlar; kuralları tek yerde. Fiyat KDV hariçtir.</summary>
+public interface IProductFields
+{
+    string Name { get; }
+    int BrandId { get; }
+    int CategoryId { get; }
+    string Unit { get; }
+    int PackSize { get; }
+    decimal VatRate { get; }
+    decimal BasePrice { get; }
+    bool IsActive { get; }
+}
+
 /// <summary>
 /// Ürün ekleme girdisi. Yalnızca izinli alanlar (mass assignment yok); görsel dosya adı sunucuda belirlenir.
-/// Fiyat KDV hariçtir.
 /// </summary>
 public sealed record ProductInput(
     string Barcode,
@@ -14,17 +29,27 @@ public sealed record ProductInput(
     string Unit,
     int PackSize,
     decimal VatRate,
-    decimal BasePrice,
-    bool IsActive = true);
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal BasePrice,
+    bool IsActive = true) : IProductFields;
 
-internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
+/// <summary>
+/// Ürün güncelleme. Barkod değişmez: ürünün kimliği ve görsel dosyasının adıdır. <see cref="RowVersion"/> okunan sürüm.
+/// </summary>
+public sealed record UpdateProductInput(
+    string Name,
+    int BrandId,
+    int CategoryId,
+    string Unit,
+    int PackSize,
+    decimal VatRate,
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal BasePrice,
+    bool IsActive,
+    byte[] RowVersion) : IProductFields;
+
+internal sealed class ProductFieldRules : AbstractValidator<IProductFields>
 {
-    public ProductInputValidator()
+    public ProductFieldRules()
     {
-        RuleFor(p => p.Barcode)
-            .NotEmpty().WithMessage("Barkod zorunludur.")
-            .MaximumLength(32).WithMessage("Barkod en fazla 32 karakter olabilir.")
-            .Matches("^[0-9]+$").WithMessage("Barkod yalnızca rakamlardan oluşmalıdır.");
         RuleFor(p => p.Name)
             .NotEmpty().WithMessage("Ürün adı zorunludur.")
             .MaximumLength(200).WithMessage("Ürün adı en fazla 200 karakter olabilir.");
@@ -40,5 +65,30 @@ internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
         RuleFor(p => p.BasePrice)
             .GreaterThanOrEqualTo(0m).WithMessage("Fiyat negatif olamaz.")
             .PrecisionScale(18, 2, ignoreTrailingZeros: true).WithMessage("Fiyat en fazla 2 ondalık hane içerebilir.");
+    }
+}
+
+internal sealed class ProductInputValidator : AbstractValidator<ProductInput>
+{
+    public const string CheckDigitMessage = "Barkodun kontrol hanesi hatalı; barkodu kontrol edin.";
+
+    public ProductInputValidator()
+    {
+        RuleFor(p => p.Barcode)
+            .NotEmpty().WithMessage("Barkod zorunludur.")
+            .MaximumLength(32).WithMessage("Barkod en fazla 32 karakter olabilir.")
+            .Matches("^[0-9]+$").WithMessage("Barkod yalnızca rakamlardan oluşmalıdır.")
+            // 13 hane EAN-13 sayılır (D-023). Diğer uzunluklar (EAN-8, koli kodu, iç kod) olduğu gibi kabul edilir.
+            .Must(b => b is not { Length: 13 } || !b.All(char.IsAsciiDigit) || Ean13.IsValid(b)).WithMessage(CheckDigitMessage);
+        Include(new ProductFieldRules());
+    }
+}
+
+internal sealed class UpdateProductInputValidator : AbstractValidator<UpdateProductInput>
+{
+    public UpdateProductInputValidator()
+    {
+        Include(new ProductFieldRules());
+        RuleFor(p => p.RowVersion).NotEmpty().WithMessage("Kayıt sürümü (rowVersion) zorunludur.");
     }
 }

@@ -22,10 +22,27 @@ public class RegistrationValidatorTests
     [Theory]
     [InlineData("", "Barcode")]
     [InlineData("869000000001A", "Barcode")]
+    [InlineData("8690000000011", "Barcode")] // kontrol hanesi 2 olmalı
     [InlineData("123456789012345678901234567890123", "Barcode")] // 33 hane
     public void Invalid_barcode_fails(string barcode, string property) =>
         Validator<ProductInput>().Validate(ValidProduct with { Barcode = barcode })
             .Errors.Should().Contain(e => e.PropertyName == property);
+
+    [Theory]
+    [InlineData("96385074")]       // EAN-8
+    [InlineData("18690000000019")] // 14 haneli koli kodu
+    [InlineData("1001")]           // iç kod
+    public void Barcodes_of_other_lengths_pass(string barcode) =>
+        Validator<ProductInput>().Validate(ValidProduct with { Barcode = barcode }).IsValid.Should().BeTrue();
+
+    [Fact]
+    public void Update_requires_row_version_and_shares_field_rules()
+    {
+        var errors = Validator<UpdateProductInput>()
+            .Validate(new UpdateProductInput("", 1, 1, "Adet", 1, 20m, -1m, true, [])).Errors.Select(e => e.PropertyName);
+
+        errors.Should().Contain([nameof(UpdateProductInput.Name), nameof(UpdateProductInput.BasePrice), nameof(UpdateProductInput.RowVersion)]);
+    }
 
     [Theory]
     [InlineData(-0.01, 20, 1)]
