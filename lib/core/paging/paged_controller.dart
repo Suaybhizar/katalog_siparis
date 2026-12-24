@@ -51,11 +51,13 @@ class PagedState<T> {
   }
 }
 
-/// Sayfali liste (sonsuz kaydirma). [watchInputs]'taki arama degisince ilk
-/// sayfa yeniden yuklenir; eski isteklerin yaniti atilir.
-abstract class PagedController<T, A>
-    extends AutoDisposeFamilyAsyncNotifier<PagedState<T>, A> {
+/// Sayfali yuklemenin ortak kismi (sonsuz kaydirma). Eski isteklerin yaniti
+/// atilir.
+mixin _PagedLoading<T> {
   int _generation = 0;
+
+  AsyncValue<PagedState<T>> get state;
+  set state(AsyncValue<PagedState<T>> value);
 
   Future<PagedResult<T>> load(int page);
 
@@ -64,8 +66,7 @@ abstract class PagedController<T, A>
 
   Object keyOf(T item);
 
-  @override
-  Future<PagedState<T>> build(A arg) async {
+  Future<PagedState<T>> _loadFirst() async {
     _generation++;
     watchInputs();
     return PagedState.first(await load(1));
@@ -91,4 +92,19 @@ abstract class PagedController<T, A>
       state = AsyncData(current.copyWith(loadMoreError: error));
     }
   }
+}
+
+/// Bir ust kayda bagli sayfali liste ([arg]: fiyat listesi, musteri).
+abstract class PagedController<T, A>
+    extends AutoDisposeFamilyAsyncNotifier<PagedState<T>, A>
+    with _PagedLoading<T> {
+  @override
+  Future<PagedState<T>> build(A arg) => _loadFirst();
+}
+
+/// Tek basina sayfali liste (urunler).
+abstract class PagedListController<T>
+    extends AutoDisposeAsyncNotifier<PagedState<T>> with _PagedLoading<T> {
+  @override
+  Future<PagedState<T>> build() => _loadFirst();
 }

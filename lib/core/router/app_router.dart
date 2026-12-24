@@ -16,6 +16,8 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/widgets/user_menu_button.dart';
 
+import '../../features/catalog/presentation/admin/product_admin_list_screen.dart';
+import '../../features/catalog/presentation/admin/product_form_screen.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/catalog/presentation/product_detail_screen.dart';
 import '../../features/customers/presentation/customer_select_screen.dart';
@@ -38,6 +40,7 @@ import 'auth_redirect.dart';
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
 ///   /admin                 Yonetim (sekme 4, admin; Personel yalnizca raporlar)
 ///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
+///   /admin/products[/new|/:id]  Urun yonetimi
 ///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
@@ -165,6 +168,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'reports/order-summary',
                     builder: (context, state) => const OrderSummaryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'products',
+                    builder: (context, state) => const ProductAdminListScreen(),
+                    routes: [
+                      // 'new', ':id'den once tanimlanmali.
+                      GoRoute(
+                        path: 'new',
+                        builder: (context, state) => const ProductFormScreen(),
+                      ),
+                      GoRoute(
+                        path: ':id',
+                        builder: (context, state) => ProductFormScreen(
+                          productId: _intParam(state, 'id'),
+                        ),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: 'customers',

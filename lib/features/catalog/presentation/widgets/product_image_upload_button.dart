@@ -9,11 +9,19 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../application/catalog_providers.dart';
 import '../../application/product_image_picker.dart';
 
-/// Urun detayinda gorselin altindaki yukleme dugmesi (yalnizca admin).
+/// Urun detayi ve urun formunda gorselin altindaki yukleme dugmesi (yalnizca
+/// admin).
 class ProductImageUploadButton extends ConsumerStatefulWidget {
-  const ProductImageUploadButton({super.key, required this.barcode});
+  const ProductImageUploadButton({
+    super.key,
+    required this.barcode,
+    this.onUploaded,
+  });
 
   final String barcode;
+
+  /// Basarili yuklemeden sonra (ekran hala aciksa) cagrilir.
+  final VoidCallback? onUploaded;
 
   @override
   ConsumerState<ProductImageUploadButton> createState() =>
@@ -44,7 +52,10 @@ class _ProductImageUploadButtonState
         await ref
             .read(productImageUploaderProvider)
             .upload(widget.barcode, bytes);
-        if (mounted) _notify('Görsel güncellendi');
+        if (mounted) {
+          _notify('Görsel güncellendi');
+          widget.onUploaded?.call();
+        }
       } catch (error) {
         if (mounted) _notify(apiErrorMessage(error));
       }

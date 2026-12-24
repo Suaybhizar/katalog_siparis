@@ -7,16 +7,23 @@ import '../../../core/network/api_client.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../customers/application/customer_providers.dart';
 import '../data/api_product_repository.dart';
+import '../data/fake_catalog_store.dart';
 import '../data/fake_product_repository.dart';
 import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
 import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
 
+/// Sahte modda katalog ve yonetim depolarinin ortak verisi.
+final fakeCatalogStoreProvider =
+    Provider<FakeCatalogStore>((ref) => FakeCatalogStore());
+
 /// Sahte/gercek secimi tek yerde yapilir; ekranlar bundan habersizdir.
 /// Testlerde overrideWithValue ile baska bir repository verilebilir.
 final productRepositoryProvider = Provider<ProductRepository>((ref) {
-  if (Env.useFakeApi) return FakeProductRepository();
+  if (Env.useFakeApi) {
+    return FakeProductRepository(store: ref.watch(fakeCatalogStoreProvider));
+  }
   return ApiProductRepository(ref.watch(dioProvider));
 });
 

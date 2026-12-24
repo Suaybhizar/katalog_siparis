@@ -10,36 +10,40 @@ import '../domain/product_image_upload.dart';
 import '../domain/product_query.dart';
 import '../domain/product_repository.dart';
 import 'fake_catalog_data.dart';
+import 'fake_catalog_store.dart';
 
 /// Ornek verilerle calisir (USE_FAKE_API=true); backend olmadan gelistirme
 /// ve testler icin. Sunucunun davranisini taklit eder: filtre, Turkce arama,
 /// fiyat cozumu (ozel → musteri listesi → genel), siralama ve sayfalama.
 class FakeProductRepository implements ProductRepository {
-  FakeProductRepository({Duration latency = Duration.zero})
-      : _latency = latency;
+  FakeProductRepository({
+    Duration latency = Duration.zero,
+    FakeCatalogStore? store,
+  })  : _latency = latency,
+        _store = store ?? FakeCatalogStore();
 
   final Duration _latency;
 
-  /// Yuklenen gorseller (barkod → data URI). Ornek duzeyinde: testler
-  /// birbirini etkilemez; uygulama kapaninca kaybolur.
-  final Map<String, String> _images = {};
+  final FakeCatalogStore _store;
 
-  static final List<Product> _general = [
-    for (final r in FakeCatalogData.rows)
-      Product(
-        barcode: FakeCatalogData.barcodeOf(r.$1),
-        name: r.$2,
-        brandId: r.$3,
-        brand: FakeCatalogData.brands.firstWhere((b) => b.id == r.$3).name,
-        categoryId: r.$4,
-        category:
-            FakeCatalogData.categories.firstWhere((c) => c.id == r.$4).name,
-        priceKurus: r.$5,
-        basePriceKurus: r.$5,
-        vatRate: 20,
-        unitsPerCase: r.$6,
-      ),
-  ];
+  /// Katalogda yalnizca aktif urunler gorunur.
+  List<Product> get _general => [
+        for (final p in _store.products)
+          if (p.isActive && !p.isDeleted)
+            Product(
+              barcode: p.barcode,
+              name: p.name,
+              brandId: p.brandId,
+              brand: _store.brandName(p.brandId),
+              categoryId: p.categoryId,
+              category: _store.categoryName(p.categoryId),
+              priceKurus: p.basePriceKurus,
+              basePriceKurus: p.basePriceKurus,
+              vatRate: p.vatRate,
+              unitsPerCase: p.packSize,
+              imageUrl: p.imageUrl,
+            ),
+      ];
 
   @override
   Future<ProductPage> getProducts(ProductQuery query) async {
@@ -51,8 +55,9 @@ class FakeProductRepository implements ProductRepository {
     await _wait();
 
     final term = normalizeForSearch(query.search);
-    final categories =
-        query.categoryId == null ? null : _withDescendants(query.categoryId!);
+    final categories = query.categoryId == null
+        ? null
+        : _store.withDescendants(query.categoryId!);
     final matches = _catalog(query.customerId).where((p) {
       if (query.brandId != null && p.brandId != query.brandId) return false;
       if (categories != null && !categories.contains(p.categoryId)) {
@@ -116,14 +121,13 @@ class FakeProductRepository implements ProductRepository {
   @override
   Future<List<Brand>> getBrands() async {
     await _wait();
-    return [...FakeCatalogData.brands]
-      ..sort((a, b) => compareTurkish(a.name, b.name));
+    return [..._store.brands]..sort((a, b) => compareTurkish(a.name, b.name));
   }
 
   @override
   Future<List<Category>> getCategories() async {
     await _wait();
-    return [...FakeCatalogData.categories]..sort((a, b) {
+    return [..._store.categories]..sort((a, b) {
         final c = a.sortOrder.compareTo(b.sortOrder);
         return c != 0 ? c : compareTurkish(a.name, b.name);
       });
@@ -138,20 +142,15 @@ class FakeProductRepository implements ProductRepository {
         'file': [error],
       });
     }
-    if (!_general.any((p) => p.barcode == barcode)) {
-      throw fakeProblem(404, 'Ürün bulunamadı.');
-    }
+    final product = _store.products
+        .where((p) => p.barcode == barcode && !p.isDeleted)
+        .firstOrNull;
+    if (product == null) throw fakeProblem(404, 'Ürün bulunamadı.');
     final type = ProductImageType.detect(bytes)!;
-    return _images[barcode] =
+    product.version++;
+    return product.imageUrl =
         'data:${type.mimeType};base64,${base64Encode(bytes)}';
   }
-
-  Iterable<Product> _catalog(String? customerId) => _priced(customerId).map(
-        (p) => switch (_images[p.barcode]) {
-          final url? => _copy(p, p.priceKurus, p.priceSource, imageUrl: url),
-          null => p,
-        },
-      );
 
   Future<void> _wait() =>
       _latency == Duration.zero ? Future.value() : Future.delayed(_latency);
@@ -165,22 +164,7 @@ class FakeProductRepository implements ProductRepository {
 
   static final RegExp _digits = RegExp(r'^\d+$');
 
-  static Set<int> _withDescendants(int id) {
-    final result = <int>{};
-    final pending = [id];
-    while (pending.isNotEmpty) {
-      final current = pending.removeLast();
-      if (!result.add(current)) continue;
-      pending.addAll(FakeCatalogData.categories
-          .where((c) => c.parentId == current)
-          .map((c) => c.id));
-    }
-    return result
-        .where((c) => FakeCatalogData.categories.any((x) => x.id == c))
-        .toSet();
-  }
-
-  static List<Product> _priced(String? customerId) {
+  List<Product> _catalog(String? customerId) {
     final special = FakeCatalogData.specialPricesOf(customerId);
     final listed = FakeCatalogData.listPricesOf(customerId);
     return [
@@ -194,8 +178,7 @@ class FakeProductRepository implements ProductRepository {
     ];
   }
 
-  static Product _copy(Product p, int priceKurus, PriceSource source,
-          {String? imageUrl}) =>
+  static Product _copy(Product p, int priceKurus, PriceSource source) =>
       Product(
         barcode: p.barcode,
         name: p.name,
@@ -208,6 +191,6 @@ class FakeProductRepository implements ProductRepository {
         basePriceKurus: p.basePriceKurus,
         vatRate: p.vatRate,
         unitsPerCase: p.unitsPerCase,
-        imageUrl: imageUrl ?? p.imageUrl,
+        imageUrl: p.imageUrl,
       );
 }

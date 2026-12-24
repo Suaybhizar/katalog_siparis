@@ -40,6 +40,13 @@ const adminSections = [
     adminOnly: false,
   ),
   AdminSection(
+    title: 'Ürünler',
+    description: 'Ürün ekle, düzenle, pasife al veya sil; genel fiyatı ve '
+        'görseli belirle.',
+    icon: Icons.inventory_2_outlined,
+    path: '/admin/products',
+  ),
+  AdminSection(
     title: 'Müşteriler',
     description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
         'müşteriye özel fiyatlar.',

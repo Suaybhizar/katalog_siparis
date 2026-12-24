@@ -29,6 +29,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
 - [x] **Faz 5B — Sipariş düzeltmeleri:** bayi sepetle kendi adına sipariş verir, miktar adet bazında, bayi onaydan önce iptal edebilir
 - [ ] **Faz 6 — Yönetim:** ürün/fiyat yönetimi, Excel aktarımı, görsel yükleme
   - [x] Görsel yükleme: API (yalnızca admin, JPG/PNG/WebP, en fazla 2 MB) ve ürün detayında "Görsel yükle" düğmesi
+  - [x] Ürün yönetimi ekranı: liste (arama, marka, kategori, durum), ekleme, düzenleme, silme, görsel yükleme
 - [ ] **Faz 7 — Barkod okuma**
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
