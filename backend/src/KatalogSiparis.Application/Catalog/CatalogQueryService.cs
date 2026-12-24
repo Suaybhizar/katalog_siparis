@@ -123,7 +123,7 @@ public sealed class CatalogQueryService(
 
         if (query.CategoryId is { } categoryId)
         {
-            var ids = await CategoryWithDescendantsAsync(categoryId, ct);
+            var ids = await CategoryTree.WithDescendantsAsync(db, categoryId, ct);
             products = products.Where(p => ids.Contains(p.CategoryId));
         }
 
@@ -142,34 +142,6 @@ public sealed class CatalogQueryService(
     }
 
     private IQueryable<Product> Visible() => db.Products.AsNoTracking().Where(p => p.IsActive);
-
-    /// <summary>Kategori ağacı küçük: tamamı okunur, alt kategoriler bellekte bulunur (her derinlik).</summary>
-    private async Task<List<int>> CategoryWithDescendantsAsync(int categoryId, CancellationToken ct)
-    {
-        var all = await db.Categories.AsNoTracking().Select(c => new { c.Id, c.ParentId }).ToListAsync(ct);
-        var result = new List<int>();
-        var pending = new Queue<int>();
-        if (all.Exists(c => c.Id == categoryId))
-        {
-            pending.Enqueue(categoryId);
-        }
-
-        while (pending.TryDequeue(out var id))
-        {
-            if (result.Contains(id))
-            {
-                continue; // bozuk veride döngüye karşı
-            }
-
-            result.Add(id);
-            foreach (var child in all.Where(c => c.ParentId == id))
-            {
-                pending.Enqueue(child.Id);
-            }
-        }
-
-        return result;
-    }
 
     private ProductDto ToDto(PricedProduct x)
     {
