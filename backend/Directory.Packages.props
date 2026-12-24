@@ -21,6 +21,13 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <!-- Güvenlik: JwtBearer → IdentityModel dolaylı olarak 10.0.2 getiriyor (CVE-2026-128145, GHSA-jhxf-6qff-p2jg). -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <!-- Excel aktarımı (Faz 6). SixLabors.Fonts dolaylı gelir: 1.0.0 Apache-2.0; yeni sürümlerin lisansı değişebileceği için sabit. -->
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <PackageVersion Include="SixLabors.Fonts" Version="1.0.0" />
+    <!-- Küçük boyutlu ürün görseli (Faz 6, MIT). -->
+    <PackageVersion Include="SkiaSharp" Version="4.153.1" />
+    <!-- CI ve olası Linux sunucu için yerel kitaplık; fontconfig istemez. -->
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
     <!-- Test -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
