@@ -16,6 +16,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 import '../../features/auth/presentation/widgets/user_menu_button.dart';
 
+import '../../features/catalog/presentation/admin/brand_category_screen.dart';
 import '../../features/catalog/presentation/admin/product_admin_list_screen.dart';
 import '../../features/catalog/presentation/admin/product_form_screen.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
@@ -41,6 +42,7 @@ import 'auth_redirect.dart';
 ///   /admin                 Yonetim (sekme 4, admin; Personel yalnizca raporlar)
 ///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
 ///   /admin/products[/new|/:id]  Urun yonetimi
+///   /admin/catalog        Marka ve kategoriler
 ///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
@@ -185,6 +187,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                     ],
+                  ),
+                  GoRoute(
+                    path: 'catalog',
+                    builder: (context, state) => const BrandCategoryScreen(),
                   ),
                   GoRoute(
                     path: 'customers',

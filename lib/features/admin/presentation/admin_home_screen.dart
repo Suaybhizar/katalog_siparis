@@ -47,6 +47,13 @@ const adminSections = [
     path: '/admin/products',
   ),
   AdminSection(
+    title: 'Marka ve kategoriler',
+    description: 'Marka ve kategori ekle, adını değiştir, alt kategori '
+        'oluştur veya sil.',
+    icon: Icons.category_outlined,
+    path: '/admin/catalog',
+  ),
+  AdminSection(
     title: 'Müşteriler',
     description: 'Müşteri ekle, düzenle; fiyat listesi, temsilci ve '
         'müşteriye özel fiyatlar.',

@@ -5,8 +5,20 @@ import 'fake_catalog_data.dart';
 /// paylasir: yonetimde degisen urun katalogda da gorunur. Uygulama kapaninca
 /// ornek veriye doner.
 class FakeCatalogStore {
-  final List<Brand> brands = [...FakeCatalogData.brands];
-  final List<Category> categories = [...FakeCatalogData.categories];
+  final List<Brand> brands = [
+    for (final b in FakeCatalogData.brands)
+      Brand(id: b.id, name: b.name, rowVersion: '1'),
+  ];
+  final List<Category> categories = [
+    for (final c in FakeCatalogData.categories)
+      Category(
+        id: c.id,
+        name: c.name,
+        parentId: c.parentId,
+        sortOrder: c.sortOrder,
+        rowVersion: '1',
+      ),
+  ];
   final List<FakeProduct> products = [
     for (final r in FakeCatalogData.rows)
       FakeProduct(
@@ -26,18 +38,7 @@ class FakeCatalogStore {
 
   String categoryName(int id) => categories.firstWhere((c) => c.id == id).name;
 
-  /// Kategori ve tum alt kategorileri; kategori yoksa bos.
-  Set<int> withDescendants(int id) {
-    final result = <int>{};
-    final pending = [id];
-    while (pending.isNotEmpty) {
-      final current = pending.removeLast();
-      if (!result.add(current)) continue;
-      pending.addAll(
-          categories.where((c) => c.parentId == current).map((c) => c.id));
-    }
-    return result.where((c) => categories.any((x) => x.id == c)).toSet();
-  }
+  Set<int> withDescendants(int id) => categoryWithDescendants(categories, id);
 }
 
 class FakeProduct {

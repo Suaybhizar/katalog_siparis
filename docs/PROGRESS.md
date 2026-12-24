@@ -16,7 +16,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 4 | Müşteriler ve fiyatlandırma | ✅ Tamamlandı (2026-12-17) |
 | 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
 | 5B | Sipariş düzeltmeleri: bayi sepeti, adet bazlı miktar, bayinin onaydan önce iptali | ✅ Tamamlandı (2026-12-23) |
-| 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Sürüyor: görsel yükleme ve API uçları tamam; ürün yönetimi ekranı tamam (2026-12-24). Görevler: [faz-6-plan.md](faz-6-plan.md) |
+| 6 | Yönetim, Excel aktarımı, görsel yükleme | 🟡 Sürüyor: görsel yükleme ve API uçları tamam; ürün, marka ve kategori yönetimi ekranları tamam (2026-12-24). Görevler: [faz-6-plan.md](faz-6-plan.md) |
 | 7 | Barkod okuma | — |
 | 8 | Çevrimdışı katalog | — |
 | 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |

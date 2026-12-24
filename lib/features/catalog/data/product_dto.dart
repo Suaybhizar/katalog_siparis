@@ -53,12 +53,16 @@ ProductPage productPageFromJson(Map<String, dynamic> json) => ProductPage(
       totalCount: (json['totalCount'] as num).toInt(),
     );
 
-Brand brandFromJson(Map<String, dynamic> json) =>
-    Brand(id: (json['id'] as num).toInt(), name: json['name'] as String);
+Brand brandFromJson(Map<String, dynamic> json) => Brand(
+      id: (json['id'] as num).toInt(),
+      name: json['name'] as String,
+      rowVersion: json['rowVersion'] as String? ?? '',
+    );
 
 Category categoryFromJson(Map<String, dynamic> json) => Category(
       id: (json['id'] as num).toInt(),
       name: json['name'] as String,
       parentId: (json['parentId'] as num?)?.toInt(),
       sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
+      rowVersion: json['rowVersion'] as String? ?? '',
     );

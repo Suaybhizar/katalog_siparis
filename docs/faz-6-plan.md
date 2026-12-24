@@ -81,7 +81,7 @@ sürüm `Directory.Packages.props` içinde sabitlenir.
 | ✅ 9 | Küçük görsel üretimi ve `ThumbnailUrl`. Bir kez kalan `Same_format_replaces_content_and_changes_version` testinin nedeni de araştırılır. | Application + Api | `Api/Images/*`, `ProductImageService.cs`, `CatalogModels.cs` | Ana | 1 | Boyut ve yön testi; bozuk görselde yükleme başarılı |
 | ✅ 10 | Ortak sayfalama `core/paging/`'e taşınır (`PagedState`, `PagedController`, `PagedSearchField`, sayfa modeli) | Flutter | `features/pricing/**` → `core/paging/` | Ana | — | Mevcut pricing testleri geçer |
 | ✅ 11 | Ürün yönetimi: liste, form, silme, görsel yükleme | Flutter | yeni `features/catalog/presentation/admin/`, repository, `app_router.dart` | Ana + /yeni-ozellik | 4, 5, 10 | Telefon ve geniş ekran |
-| 12 | Marka ve kategori ekranı | Flutter | aynı klasör | Ana + /yeni-ozellik | 11 | 409 mesajı ekranda |
+| ✅ 12 | Marka ve kategori ekranı | Flutter | aynı klasör | Ana + /yeni-ozellik | 11 | 409 mesajı ekranda |
 | 13 | Excel aktarımı: tür ve liste seçimi, şablon indirme, yükleme, sonuç, geçmiş, rapor indirme | Flutter | yeni `features/imports/` | Ana + /yeni-ozellik | 8, 10 | Çift dokunuşta tek istek; uzun aktarımda zaman aşımı yok |
 | 14 | Kullanıcı yönetimi: liste (rol/aktiflik), ekle, düzenle, şifre sıfırla | Flutter | yeni `features/users/` | Ana + /yeni-ozellik | 10 | Bayi seçilince müşteri zorunlu |
 | 15 | Katalog kartlarında küçük görsel | Flutter | `product.dart`, `product_dto.dart`, `product_card.dart` | Ana | 9 | `product_dto_test`, null ise büyük görsel |

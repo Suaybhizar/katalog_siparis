@@ -80,9 +80,12 @@ class CatalogPicker extends StatelessWidget {
         child: const LinearProgressIndicator(minHeight: 2),
       );
     }
+    // Listede olmayan deger (arada silinmis) secili gosterilmez. Alan degeri
+    // icinde tuttugu icin kayit listeden dusunce bastan kurulur.
+    final missing = value != null && !list.any((o) => o.id == value);
     return DropdownButtonFormField<int?>(
-      // Listede olmayan deger (arada silinmis) secili gosterilmez.
-      initialValue: list.any((o) => o.id == value) ? value : null,
+      key: ValueKey(missing),
+      initialValue: missing ? null : value,
       isExpanded: true,
       decoration: decoration,
       validator: validator,
