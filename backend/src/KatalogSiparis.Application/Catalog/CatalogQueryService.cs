@@ -65,13 +65,13 @@ public sealed class CatalogQueryService(
 
     public async Task<IReadOnlyList<BrandDto>> ListBrandsAsync(CancellationToken ct) =>
         await search.OrderBrandsByName(db.Brands.AsNoTracking())
-            .Select(b => new BrandDto(b.Id, b.Name))
+            .Select(b => new BrandDto(b.Id, b.Name, b.RowVersion))
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<CategoryDto>> ListCategoriesAsync(CancellationToken ct) =>
         await db.Categories.AsNoTracking()
             .OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ThenBy(c => c.Id)
-            .Select(c => new CategoryDto(c.Id, c.Name, c.ParentId, c.SortOrder))
+            .Select(c => new CategoryDto(c.Id, c.Name, c.ParentId, c.SortOrder, c.RowVersion))
             .ToListAsync(ct);
 
     /// <summary>Virgülle ayrılmış barkodları ayırır; boşlukları ve tekrarları atar.</summary>

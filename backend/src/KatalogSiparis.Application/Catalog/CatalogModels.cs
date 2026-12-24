@@ -58,9 +58,9 @@ public sealed record ProductDto(
     [property: JsonConverter(typeof(NullableMoneyJsonConverter)), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? BasePrice,
     string? ImageUrl);
 
-public sealed record BrandDto(int Id, string Name);
+public sealed record BrandDto(int Id, string Name, byte[] RowVersion);
 
-public sealed record CategoryDto(int Id, string Name, int? ParentId, int SortOrder);
+public sealed record CategoryDto(int Id, string Name, int? ParentId, int SortOrder, byte[] RowVersion);
 
 internal sealed class ProductListQueryValidator : AbstractValidator<ProductListQuery>
 {

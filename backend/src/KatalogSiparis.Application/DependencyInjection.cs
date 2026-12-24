@@ -29,6 +29,8 @@ public static class DependencyInjection
 
         services.AddScoped<PriceResolver>();
         services.AddScoped<CatalogQueryService>();
+        services.AddScoped<BrandService>();
+        services.AddScoped<CategoryService>();
 
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
