@@ -4,12 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/price_format.dart';
 import '../../../core/network/api_error.dart';
+import '../../../core/paging/paged_list_parts.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_view.dart';
 import '../application/pricing_providers.dart';
 import '../domain/price_list.dart';
 import 'widgets/price_input_dialog.dart';
-import 'widgets/paged_list_parts.dart';
 import 'widgets/price_list_labels.dart';
 import 'widgets/product_picker_dialog.dart';
 

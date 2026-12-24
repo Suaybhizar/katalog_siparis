@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/core/paging/paged_result.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
 import 'package:katalog_siparis/features/catalog/domain/product_query.dart';
@@ -27,7 +28,7 @@ class _RecordingPricingRepository extends FakePricingRepository {
   final requests = <(String, int)>[];
 
   @override
-  Future<PricingPage<PriceListItem>> getItems(
+  Future<PagedResult<PriceListItem>> getItems(
     int listId, {
     String search = '',
     int page = 1,

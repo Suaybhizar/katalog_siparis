@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/paging/paged_result.dart';
+import '../../../core/paging/paged_result_dto.dart';
 import '../domain/customer_price.dart';
 import '../domain/price_list.dart';
 import '../domain/pricing_repository.dart';
@@ -26,7 +28,7 @@ class ApiPricingRepository implements PricingRepository {
         '/price-lists',
         queryParameters: {'page': page, 'pageSize': _maxPageSize},
       );
-      final data = pricingPageFromJson(
+      final data = pagedResultFromJson(
         response.data ?? const {},
         priceListFromJson,
         pageSize: _maxPageSize,
@@ -68,7 +70,7 @@ class ApiPricingRepository implements PricingRepository {
   Future<void> deletePriceList(int id) => _dio.delete<void>('/price-lists/$id');
 
   @override
-  Future<PricingPage<PriceListItem>> getItems(
+  Future<PagedResult<PriceListItem>> getItems(
     int listId, {
     String search = '',
     int page = 1,
@@ -83,7 +85,7 @@ class ApiPricingRepository implements PricingRepository {
         if (term.isNotEmpty) 'q': term,
       },
     );
-    return pricingPageFromJson(
+    return pagedResultFromJson(
       response.data ?? const {},
       priceListItemFromJson,
       pageSize: pageSize,
@@ -108,7 +110,7 @@ class ApiPricingRepository implements PricingRepository {
       _dio.delete<void>('/price-lists/$listId/items/$productId');
 
   @override
-  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+  Future<PagedResult<CustomerPrice>> getCustomerPrices(
     String customerId, {
     String search = '',
     int page = 1,
@@ -123,7 +125,7 @@ class ApiPricingRepository implements PricingRepository {
         if (term.isNotEmpty) 'q': term,
       },
     );
-    return pricingPageFromJson(
+    return pagedResultFromJson(
       response.data ?? const {},
       customerPriceFromJson,
       pageSize: pageSize,
@@ -159,7 +161,7 @@ class ApiPricingRepository implements PricingRepository {
         'pageSize': _productResultLimit,
       },
     );
-    return pricingPageFromJson(
+    return pagedResultFromJson(
       response.data ?? const {},
       productOptionFromJson,
       pageSize: _productResultLimit,

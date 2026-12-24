@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_error.dart';
-import '../../application/pricing_providers.dart';
+import '../network/api_error.dart';
+import 'paged_controller.dart';
 
 /// Sayfali listenin arama alani. Arama sunucuda: yazma [debounce] kadar
 /// durunca [provider] guncellenir; Enter veya temizle beklemeden uygular.

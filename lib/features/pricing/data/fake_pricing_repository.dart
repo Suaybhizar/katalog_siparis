@@ -1,4 +1,5 @@
 import '../../../core/network/fake_problem.dart';
+import '../../../core/paging/paged_result.dart';
 import '../../../core/text/turkish_text.dart';
 import '../../catalog/data/fake_catalog_data.dart';
 import '../domain/customer_price.dart';
@@ -133,7 +134,7 @@ class FakePricingRepository implements PricingRepository {
   }
 
   @override
-  Future<PricingPage<PriceListItem>> getItems(
+  Future<PagedResult<PriceListItem>> getItems(
     int listId, {
     String search = '',
     int page = 1,
@@ -148,7 +149,7 @@ class FakePricingRepository implements PricingRepository {
           _item(p, list.prices[p.id]!),
     ]..sort((a, b) => normalizeForSearch(a.productName)
         .compareTo(normalizeForSearch(b.productName)));
-    return PricingPage(
+    return PagedResult(
       items: matches.skip((page - 1) * pageSize).take(pageSize).toList(),
       page: page,
       pageSize: pageSize,
@@ -178,7 +179,7 @@ class FakePricingRepository implements PricingRepository {
   }
 
   @override
-  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+  Future<PagedResult<CustomerPrice>> getCustomerPrices(
     String customerId, {
     String search = '',
     int page = 1,
@@ -192,7 +193,7 @@ class FakePricingRepository implements PricingRepository {
           _customerPrice(customerId, p, prices[p.id]!),
     ]..sort((a, b) => normalizeForSearch(a.productName)
         .compareTo(normalizeForSearch(b.productName)));
-    return PricingPage(
+    return PagedResult(
       items: matches.skip((page - 1) * pageSize).take(pageSize).toList(),
       page: page,
       pageSize: pageSize,

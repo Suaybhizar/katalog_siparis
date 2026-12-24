@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:katalog_siparis/core/network/fake_problem.dart';
+import 'package:katalog_siparis/core/paging/paged_result.dart';
 import 'package:katalog_siparis/features/catalog/application/catalog_providers.dart';
 import 'package:katalog_siparis/features/catalog/data/fake_product_repository.dart';
 import 'package:katalog_siparis/features/customers/application/customer_providers.dart';
@@ -9,7 +10,6 @@ import 'package:katalog_siparis/features/customers/data/fake_customer_repository
 import 'package:katalog_siparis/features/pricing/application/pricing_providers.dart';
 import 'package:katalog_siparis/features/pricing/data/fake_pricing_repository.dart';
 import 'package:katalog_siparis/features/pricing/domain/customer_price.dart';
-import 'package:katalog_siparis/features/pricing/domain/price_list.dart';
 import 'package:katalog_siparis/features/pricing/domain/pricing_repository.dart';
 import 'package:katalog_siparis/features/pricing/presentation/customer_prices_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +32,7 @@ class _FlakyPricingRepository extends FakePricingRepository {
   int calls = 0;
 
   @override
-  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+  Future<PagedResult<CustomerPrice>> getCustomerPrices(
     String customerId, {
     String search = '',
     int page = 1,

@@ -1,3 +1,4 @@
+import '../../../core/paging/paged_result.dart';
 import 'customer_price.dart';
 import 'price_list.dart';
 
@@ -22,7 +23,7 @@ abstract interface class PricingRepository {
   /// Varsayilan veya aktif musteriye atanmis liste silinemez (409).
   Future<void> deletePriceList(int id);
 
-  Future<PricingPage<PriceListItem>> getItems(
+  Future<PagedResult<PriceListItem>> getItems(
     int listId, {
     String search = '',
     int page = 1,
@@ -36,7 +37,7 @@ abstract interface class PricingRepository {
 
   /// Musteriye ozel fiyatlar (yalnizca admin; bayi kendi fiyatini
   /// katalogda gorur). Musteri gorunmuyorsa 404.
-  Future<PricingPage<CustomerPrice>> getCustomerPrices(
+  Future<PagedResult<CustomerPrice>> getCustomerPrices(
     String customerId, {
     String search = '',
     int page = 1,

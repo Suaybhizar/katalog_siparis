@@ -55,20 +55,6 @@ ProductOption productOptionFromJson(Map<String, dynamic> json) {
   );
 }
 
-PricingPage<T> pricingPageFromJson<T>(
-  Map<String, dynamic> json,
-  T Function(Map<String, dynamic>) fromJson, {
-  required int pageSize,
-}) =>
-    PricingPage(
-      items: (json['items'] as List<dynamic>? ?? const [])
-          .map((e) => fromJson(e as Map<String, dynamic>))
-          .toList(),
-      page: (json['page'] as num?)?.toInt() ?? 1,
-      pageSize: (json['pageSize'] as num?)?.toInt() ?? pageSize,
-      totalCount: (json['totalCount'] as num?)?.toInt() ?? 0,
-    );
-
 /// GET/PUT /customers/{id}/prices ogesi.
 CustomerPrice customerPriceFromJson(Map<String, dynamic> json) => CustomerPrice(
       productId: (json['productId'] as num).toInt(),

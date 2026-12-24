@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/paging/paged_controller.dart';
+import '../../../core/paging/paged_result.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../customers/application/customer_admin_providers.dart';
 import '../data/api_pricing_repository.dart';
@@ -31,99 +33,8 @@ final priceListProvider =
 final priceListItemSearchProvider =
     StateProvider.autoDispose.family<String, int>((ref, listId) => '');
 
-/// Yuklenmis sayfalar (liste kalemleri, musteri fiyatlari).
-class PagedState<T> {
-  const PagedState({
-    required this.items,
-    required this.page,
-    required this.totalCount,
-    required this.hasMore,
-    this.loadingMore = false,
-    this.loadMoreError,
-  });
-
-  factory PagedState.first(PricingPage<T> page) => PagedState(
-        items: page.items,
-        page: page.page,
-        totalCount: page.totalCount,
-        hasMore: page.hasMore,
-      );
-
-  final List<T> items;
-  final int page;
-  final int totalCount;
-  final bool hasMore;
-  final bool loadingMore;
-
-  /// Sonraki sayfa yuklenemediyse; liste yerinde kalir, altta "Tekrar dene".
-  final Object? loadMoreError;
-
-  PagedState<T> copyWith({bool? loadingMore, Object? loadMoreError}) =>
-      PagedState(
-        items: items,
-        page: page,
-        totalCount: totalCount,
-        hasMore: hasMore,
-        loadingMore: loadingMore ?? this.loadingMore,
-        loadMoreError: loadMoreError,
-      );
-
-  /// Sonraki sayfayi ekler; arada veri degistiyse tekrar eden oge atlanir.
-  PagedState<T> append(PricingPage<T> next, Object Function(T) keyOf) {
-    final seen = {for (final i in items) keyOf(i)};
-    return PagedState(
-      items: [...items, ...next.items.where((i) => seen.add(keyOf(i)))],
-      page: next.page,
-      totalCount: next.totalCount,
-      hasMore: next.hasMore,
-    );
-  }
-}
-
 typedef PriceListItemsState = PagedState<PriceListItem>;
 typedef CustomerPricesState = PagedState<CustomerPrice>;
-
-/// Sayfali liste (sonsuz kaydirma). [watchInputs]'taki arama degisince ilk
-/// sayfa yeniden yuklenir; eski isteklerin yaniti atilir.
-abstract class PagedController<T, A>
-    extends AutoDisposeFamilyAsyncNotifier<PagedState<T>, A> {
-  int _generation = 0;
-
-  Future<PricingPage<T>> load(int page);
-
-  /// Degisince listeyi bastan yukleyen girdiler (repository, arama).
-  void watchInputs();
-
-  Object keyOf(T item);
-
-  @override
-  Future<PagedState<T>> build(A arg) async {
-    _generation++;
-    watchInputs();
-    return PagedState.first(await load(1));
-  }
-
-  Future<void> loadMore() async {
-    final current = state.valueOrNull;
-    if (current == null ||
-        state.isLoading ||
-        !current.hasMore ||
-        current.loadingMore) {
-      return;
-    }
-
-    final generation = _generation;
-    state = AsyncData(current.copyWith(loadingMore: true));
-    try {
-      final next = await load(current.page + 1);
-      if (generation != _generation) return;
-      state = AsyncData(current.append(next, keyOf));
-    } catch (error) {
-      if (generation != _generation) return;
-      state = AsyncData(current.copyWith(loadMoreError: error));
-    }
-  }
-}
 
 /// Bir listenin sayfali kalemleri.
 class PriceListItemsController extends PagedController<PriceListItem, int> {
@@ -134,7 +45,7 @@ class PriceListItemsController extends PagedController<PriceListItem, int> {
   }
 
   @override
-  Future<PricingPage<PriceListItem>> load(int page) =>
+  Future<PagedResult<PriceListItem>> load(int page) =>
       ref.read(pricingRepositoryProvider).getItems(
             arg,
             search: ref.read(priceListItemSearchProvider(arg)).trim(),
@@ -162,7 +73,7 @@ class CustomerPricesController extends PagedController<CustomerPrice, String> {
   }
 
   @override
-  Future<PricingPage<CustomerPrice>> load(int page) =>
+  Future<PagedResult<CustomerPrice>> load(int page) =>
       ref.read(pricingRepositoryProvider).getCustomerPrices(
             arg,
             search: ref.read(customerPriceSearchProvider(arg)).trim(),

@@ -90,22 +90,6 @@ class ProductOption {
   final int basePriceKurus;
 }
 
-class PricingPage<T> {
-  const PricingPage({
-    required this.items,
-    required this.page,
-    required this.pageSize,
-    required this.totalCount,
-  });
-
-  final List<T> items;
-  final int page;
-  final int pageSize;
-  final int totalCount;
-
-  bool get hasMore => page * pageSize < totalCount;
-}
-
 /// Form ve fiyat dogrulamasi: sunucudaki kurallarla ayni.
 abstract final class PricingRules {
   /// 1.000.000 TL.
