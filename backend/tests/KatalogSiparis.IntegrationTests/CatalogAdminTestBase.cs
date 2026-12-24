@@ -116,6 +116,8 @@ public abstract class CatalogAdminTestBase(ApiFactory factory) : IAsyncLifetime
 
         public EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class => inner.Entry(entity);
 
+        public void ClearTracking() => inner.ClearTracking();
+
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             if (pending is { } action)

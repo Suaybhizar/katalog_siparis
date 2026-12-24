@@ -25,6 +25,9 @@ public interface IAppDbContext
     /// <summary>Kaydetme başarısız olursa izlenen kaydı bırakmak için (ör. Excel aktarımında sonraki satır etkilenmesin).</summary>
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 
+    /// <summary>İzlenen bütün kayıtları bırakır (toplu aktarımda satırlar arasında). Kaydedilmemiş değişiklikler kaybolur.</summary>
+    void ClearTracking();
+
     /// <summary>Benzersiz indeks ihlalinde <see cref="Exceptions.UniqueConstraintException"/> fırlatır.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
