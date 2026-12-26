@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- Release derlemede de gerekir; eklentilerin eklemesine guvenilmez. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Barkod okuma. Kamera zorunlu degil: kamerasiz tablete de kurulur. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any"
@@ -12,10 +14,14 @@
         tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         tools:node="remove" />
+    <!-- Yedekleme kapali: musteri fiyatlari ve bekleyen siparisler cihazdan
+         cikmaz (D-050). Android 12+ icin ayrica dataExtractionRules gerekir. -->
     <application
         android:label="katalog_siparis"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
