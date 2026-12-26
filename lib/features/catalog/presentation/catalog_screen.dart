@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -9,6 +10,7 @@ import '../application/catalog_providers.dart';
 import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
 import '../domain/product_query.dart';
+import 'scan/barcode_camera.dart';
 import 'widgets/catalog_search_field.dart';
 import 'widgets/category_filter.dart';
 import 'widgets/product_card.dart';
@@ -259,9 +261,36 @@ class _Header extends StatelessWidget {
         const SizedBox(height: AppSpace.lg),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: const CatalogSearchField(),
+          child: const Row(
+            children: [
+              Expanded(child: CatalogSearchField()),
+              SizedBox(width: AppSpace.sm),
+              _ScanButton(),
+            ],
+          ),
         ),
       ],
+    );
+  }
+}
+
+/// Barkod ekranini acar; kamera yoksa (web) orada barkod elle girilir.
+class _ScanButton extends ConsumerWidget {
+  const _ScanButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return IconButton.filledTonal(
+      tooltip: ref.watch(barcodeCameraProvider) == null
+          ? 'Barkod gir'
+          : 'Barkod okut',
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.plumSoft,
+        foregroundColor: AppColors.plum,
+      ),
+      icon: const Icon(Icons.barcode_reader),
+      onPressed: () => context.push('/scan'),
     );
   }
 }

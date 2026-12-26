@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +22,7 @@ import '../../features/catalog/presentation/admin/product_admin_list_screen.dart
 import '../../features/catalog/presentation/admin/product_form_screen.dart';
 import '../../features/catalog/presentation/catalog_screen.dart';
 import '../../features/catalog/presentation/product_detail_screen.dart';
+import '../../features/catalog/presentation/scan/scan_screen.dart';
 import '../../features/customers/presentation/customer_select_screen.dart';
 import '../../features/customers/presentation/widgets/selected_customer_button.dart';
 import '../../features/imports/presentation/import_detail_screen.dart';
@@ -33,6 +33,7 @@ import '../../features/orders/presentation/orders_screen.dart';
 import '../../features/orders/presentation/widgets/add_to_cart_button.dart';
 import '../../features/orders/presentation/widgets/customer_price_text.dart';
 import '../../features/orders/presentation/widgets/product_order_panel.dart';
+import '../../features/orders/presentation/widgets/scan_add_panel.dart';
 import 'app_shell.dart';
 import 'auth_redirect.dart';
 
@@ -42,6 +43,7 @@ import 'auth_redirect.dart';
 ///   /cart                  Sepet              (sekme 2)
 ///   /orders                Siparisler         (sekme 3)
 ///   /orders/:id            Siparis detayi
+///   /scan                  Barkod okutma/girme (tam ekran, tum roller)
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
 ///   /admin                 Yonetim (sekme 4, admin; Personel yalnizca raporlar)
 ///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
@@ -286,6 +288,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/scan',
+        builder: (context, state) => Consumer(
+          builder: (context, ref, _) {
+            final canOrder =
+                ref.watch(currentUserProvider)?.role.canPlaceOrders ?? false;
+            return ScanScreen(
+              actions: [
+                if (canOrder)
+                  TextButton(
+                    onPressed: () => context.go('/cart'),
+                    child: const Text('Sepete git'),
+                  ),
+              ],
+              priceBuilder: (product) => CustomerPriceText(product: product),
+              actionBuilder: canOrder
+                  ? (product, onDone) =>
+                      ScanAddPanel(product: product, onDone: onDone)
+                  : null,
+            );
+          },
+        ),
       ),
       GoRoute(
         path: '/customers',
