@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-26 · **Son biten faz:** 6 (elle deneme bekliyor) · **Sürüyor:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
+**Son güncelleme:** 2026-12-27 · **Son biten faz:** 8 (gerçek telefonda deneme bekliyor) · **Açık kalan:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
 
 ## Faz durumu
 
@@ -18,7 +18,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 5B | Sipariş düzeltmeleri: bayi sepeti, adet bazlı miktar, bayinin onaydan önce iptali | ✅ Tamamlandı (2026-12-23) |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | ✅ Tamamlandı (2026-12-24); elle deneme bekliyor. Plan: [faz-6-plan.md](faz-6-plan.md) |
 | 7 | Barkod okuma | 🟡 Emülatörde doğrulandı (2026-12-26); gerçek telefonda deneme bekliyor. Plan: [faz-7-plan.md](faz-7-plan.md) |
-| 8 | Çevrimdışı katalog | — |
+| 8 | Çevrimdışı katalog ve sipariş kuyruğu (Android) | ✅ Tamamlandı (2026-12-27); gerçek telefonda deneme bekliyor. Plan: [faz-8-plan.md](faz-8-plan.md) |
 | 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
 | 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | — (2026-12-23'te eklendi; biçimi bu fazda kararlaştırılacak) |
@@ -540,12 +540,43 @@ Görevler: [faz-7-plan.md](faz-7-plan.md). Karar: D-049. Backend ve veritabanı 
 
 **Proje klasörü taşındı (2026-12-26):** `C:\Users\Suayb\develop\katalog_siparis`. Eski yolda "Masaüstü" geçiyordu; Android derleme aracı Windows'ta ASCII dışı yolu reddediyor.
 
+## Faz 8 — Çevrimdışı katalog ve sipariş kuyruğu (2026-12-27)
+
+Görevler: [faz-8-plan.md](faz-8-plan.md). Kararlar: D-050, D-051. Yalnızca Android; web internet ister. Migration yok.
+
+**Yapılanlar**
+- Katalog, marka, kategori ve fiyatlar cihazdaki drift veritabanına iner; bağlantı hatasında oradan okunur. Bayi kendi fiyatını, Temsilci atanmış müşterilerinin fiyatlarını, Admin ve Personel yalnızca genel fiyatları görür.
+- Çevrimdışı sipariş telefonda bekler, bağlantı gelince aynı idempotency anahtarıyla gider. Fiyat değiştiyse sipariş açılmaz; eski ve yeni toplam gösterilip onay istenir.
+- Çevrimdışı şeridi, "Bekleyen siparişler" ekranı, menüde "Çevrimdışı veriyi güncelle" ve gönderilmemiş siparişle çıkış uyarısı.
+- API: `GET /api/v1/offline/customer-prices` (yalnızca Satış Temsilcisi) ve sipariş isteğinde `expectedGrandTotal` (yalnızca karşılaştırılır).
+- Deneme sırasında bulunup düzeltilen eski hata (Faz 5): sipariş listesindeki tarihler UTC işareti olmadan dönüyordu, telefon saati 3 saat geri gösteriyordu.
+
+**Bitti tanımı**
+- [x] İnternet yokken katalog açılıyor: emülatörde uçak modunda sıfırdan açılış, 30 ürün (Temsilci ve Bayi)
+- [x] Sipariş kuyruğa alınıyor: `pending_orders_test`, `offline_order_flow_test`; emülatörde kapatıp açınca sipariş duruyor, bağlantı gelince sunucuda tek sipariş oluşuyor
+
+**Güvenlik (Bölüm 8, bu fazın maddeleri)**
+- [x] Yeni uç yalnızca temsilcinin kendi müşterilerini döner; 401, 403 ve başka temsilcinin müşterisi testli
+- [x] Fiyat ve toplam istemciden alınmıyor; `expectedGrandTotal` yalnızca reddetmeye yarar
+- [x] Sayfalama üst sınırı 20; token cihaz veritabanına yazılmıyor
+- [x] KVKK: telefonda müşteriden yalnızca kod, unvan ve şehir; çıkışta silinir. Android yedeklemesi kapalı
+- [x] `dotnet list package --vulnerable` temiz; yeni paketlerin lisansları MIT veya BSD
+
+**Son doğrulama:** Flutter 597, backend 339 birim + 442 entegrasyon testi geçti; `flutter analyze` temiz; web yayın derlemesi, demo bilgisi denetimi ve debug APK derlemesi başarılı.
+
+**Emülatörde denenenler (gerçek API, ayrı deneme veritabanı):** çevrimdışı arama, filtre, ayrıntı, elle barkod ve müşteri fiyatı; kuyruktayken fiyat değişimi (onaydan önce sipariş açılmadı); bekleyen siparişle çıkış (sonra giren bayi siparişi görmedi, temsilci dönünce gitti).
+
+**Bilinen sınırlar**
+- Gerçek telefonda ve zayıf sinyalde denenmedi.
+- Gönderim yalnızca uygulama açıkken yapılır. Uygulama açılmadan kaybolan telefondaki veri uzaktan silinemez.
+- Daha önce açılmamış görseller çevrimdışıyken yer tutucu görünür.
+
 ## Sıradaki adım
-0. **Faz 7'yi bitir:** telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı.
+0. **Faz 7'yi bitir:** telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı. **Aynı telefonda Faz 8:** uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, bağlantı gelince tek sipariş.
 1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
 2. **Android cihazda dene:** önce Android SDK'yı kur (Android Studio veya komut satırı araçları, ücretsiz; `flutter doctor` ile denetle). Sonra: Excel seçme, şablon ve rapor kaydetme, görsel yükleme; kartlardaki küçük görsel yeterince net mi?
 3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
 4. **`integration_test`'i cihazda çalıştır:** `flutter test integration_test -d <id>`.
 5. **Sipariş özetini elle dene:** Admin ve Personel ile Yönetim → Sipariş özeti.
-6. **Faz 8:** çevrimdışı katalog (`/faz-planla 8`), Faz 7 kapandıktan sonra.
+6. **Faz 9:** raporlar (`/faz-planla 9`), telefon denemelerinden sonra.
 7. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.

@@ -78,18 +78,18 @@ Katalog bugün her açılışta sunucudan geliyor. Sahada bağlantı kesilince �
 
 | # | Görev | Katman | Dosyalar | Kim yapar | Bağımlı | Doğrulama |
 |---|---|---|---|---|---|---|
-| 1 | Paketler, tablolar, veritabanını açma (web'de `null`); lisans kontrolü | Altyapı | `pubspec.yaml`, `lib/core/database/` | Ana | - | `flutter test`, `flutter build web`, `flutter build apk --debug` |
-| 2 | Android: `allowBackup=false`, `INTERNET` iznini ana manifest'e açıkça ekle (şu an yalnızca eklentilerden gelebilir) | Android | `AndroidManifest.xml`, `ci.yml` | Ana | - | CI izin kontrolü |
-| 3 | Müşteri fiyatları servisi, `SalesRepOnly` politikası | Application, Api | `Application/Offline/`, `Policies.cs` | Ana | - | Birim testi |
-| 4 | Uç, DTO, validator ve entegrasyon testleri | Api | `OfflineController.cs`, `OfflinePricesTests.cs` | backend-yazici | 3 | 200, 400, 401, 403; aşağıdaki eşitlik testi |
-| 5 | `expectedGrandTotal` kontrolü | Application, Api | `OrderCreationService.cs`, `OrderModels.cs`, hata eşlemesi, `OrderCreateTests.cs` | Ana | - | Eşit → 201; farklı → 409 ve kayıt yok; mevcut anahtar → 200; alan yok → bugünkü gibi |
-| 6 | Bağlantı durumu ve yoklama | core | `lib/core/network/connection_status.dart` | Ana | - | Birim testi |
-| 7 | Yerel ürün ve müşteri depoları, sarmalayıcılar | catalog, customers | `data/offline_*_repository.dart`, iki `*_providers.dart` | Ana + /yeni-ozellik | 1, 6 | Yerel ve sahte depo aynı sorguda aynı sonuç; 403 yerele düşmez |
-| 8 | Eşitleme ve kullanıcı değişince temizlik | offline | `lib/features/offline/`, `app.dart` | Ana | 4, 7 | Yarıda kesilen eşitleme eskiyi bozmaz; başka kullanıcı veriyi görmez |
-| 9 | Kuyruk: saklama, gönderim, sonuç eşlemesi | orders | `pending_order*.dart`, `order_providers.dart`, `api_order_repository.dart` | Ana | 1, 5, 6 | Zaman aşımı + tekrar = tek sipariş; tablodaki her satır için test |
-| 10 | Şerit, bekleyen siparişler, menü, çıkış uyarısı, rozet | presentation | `app_shell.dart`, `orders_screen.dart`, `cart_screen.dart`, `user_menu_button.dart` | Ana + /yeni-ozellik | 8, 9 | `flutter analyze`, büyük yazı ve dar ekran |
-| 11 | Widget testleri | test | `test/features/offline/`, `test/features/orders/` | test-yazici | 10 | `flutter test` |
-| 12 | Uyarılar, `/kontrol`, belgeler | hepsi | `PROGRESS`, `DECISIONS` (D-050 çevrimdışı veri, D-051 kuyruk ve fiyat kontrolü), README, CLAUDE.md §4 notu | analiz-duzeltici, Ana | 11 | Aşağıdaki kapanış |
+| 1 ✅ | Paketler, tablolar, veritabanını açma (web'de `null`); lisans kontrolü | Altyapı | `pubspec.yaml`, `lib/core/database/` | Ana | - | `flutter test`, `flutter build web`, `flutter build apk --debug` |
+| 2 ✅ | Android: `allowBackup=false`, `INTERNET` iznini ana manifest'e açıkça ekle (şu an yalnızca eklentilerden gelebilir) | Android | `AndroidManifest.xml`, `ci.yml` | Ana | - | CI izin kontrolü |
+| 3 ✅ | Müşteri fiyatları servisi, `SalesRepOnly` politikası | Application, Api | `Application/Offline/`, `Policies.cs` | Ana | - | Birim testi |
+| 4 ✅ | Uç, DTO, validator ve entegrasyon testleri | Api | `OfflineController.cs`, `OfflinePricesTests.cs` | backend-yazici | 3 | 200, 400, 401, 403; aşağıdaki eşitlik testi |
+| 5 ✅ | `expectedGrandTotal` kontrolü | Application, Api | `OrderCreationService.cs`, `OrderModels.cs`, hata eşlemesi, `OrderCreateTests.cs` | Ana | - | Eşit → 201; farklı → 409 ve kayıt yok; mevcut anahtar → 200; alan yok → bugünkü gibi |
+| 6 ✅ | Bağlantı durumu ve yoklama | core | `lib/core/network/connection_status.dart` | Ana | - | Birim testi |
+| 7 ✅ | Yerel ürün ve müşteri depoları, sarmalayıcılar | catalog, customers | `data/offline_*_repository.dart`, iki `*_providers.dart` | Ana + /yeni-ozellik | 1, 6 | Yerel ve sahte depo aynı sorguda aynı sonuç; 403 yerele düşmez |
+| 8 ✅ | Eşitleme ve kullanıcı değişince temizlik | offline | `lib/features/offline/`, `app.dart` | Ana | 4, 7 | Yarıda kesilen eşitleme eskiyi bozmaz; başka kullanıcı veriyi görmez |
+| 9 ✅ | Kuyruk: saklama, gönderim, sonuç eşlemesi | orders | `pending_order*.dart`, `order_providers.dart`, `api_order_repository.dart` | Ana | 1, 5, 6 | Zaman aşımı + tekrar = tek sipariş; tablodaki her satır için test |
+| 10 ✅ | Şerit, bekleyen siparişler, menü, çıkış uyarısı, rozet | presentation | `app_shell.dart`, `orders_screen.dart`, `cart_screen.dart`, `user_menu_button.dart` | Ana + /yeni-ozellik | 8, 9 | `flutter analyze`, büyük yazı ve dar ekran |
+| 11 ✅ | Widget testleri | test | `test/features/offline/`, `test/features/orders/` | test-yazici | 10 | `flutter test` |
+| 12 ✅ | Uyarılar, `/kontrol`, belgeler | hepsi | `PROGRESS`, `DECISIONS` (D-050 çevrimdışı veri, D-051 kuyruk ve fiyat kontrolü), README, CLAUDE.md §4 notu | analiz-duzeltici, Ana | 11 | Aşağıdaki kapanış |
 
 Görevler tek tek yapılır. Her birinin sonunda commit mesajı önerilir; onaysız commit atılmaz.
 

@@ -35,7 +35,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Kullanıcı yönetimi ekranı: ekleme, rol, bayinin müşterisi, pasife alma, şifre sıfırlama
   - [x] Katalog kartlarında küçük boyutlu görsel (en fazla 320 px WebP)
 - [ ] **Faz 7 — Barkod okuma:** kamera (Android) ve elle giriş (web dahil) ile ürün bulma, adet seçip sepete ekleme. Kod ve testler hazır, emülatörde doğrulandı, gerçek telefonda deneme bekliyor
-- [ ] **Faz 8 — Çevrimdışı katalog**
+- [x] **Faz 8 — Çevrimdışı katalog (Android):** internet yokken katalog ve müşteri fiyatları cihazdan açılır; sipariş kuyruğa girer, bağlantı gelince bir kez gönderilir, fiyat değiştiyse onay istenir. Emülatörde doğrulandı, gerçek telefonda deneme bekliyor
 - [ ] **Faz 9 — Raporlar**
   - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım
 - [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
@@ -142,6 +142,8 @@ test/
   features/auth/auth_redirect_test.dart          Router koruması: girişsiz → /login, bayi müşteri seçimine giremez, dış yönlendirme yok
   features/auth/auth_controller_test.dart        Oturum yükleme/saklama, giriş/çıkış, eşzamanlı yenileme
   features/auth/login_flow_test.dart             Giriş ekranı, hata mesajı, buton kilidi, bayi arayüzü, çıkış
+  features/offline/                              Yerel arama ve fiyat, eşitleme, çevrimdışı şeridi, çevrimdışı sipariş akışı
+  features/orders/pending_orders_test.dart       Kuyruk: tekrar denemede tek sipariş, fiyat değişimi, kullanıcıya bağlılık
 ```
 
 Birim testleri `productRepositoryProvider`'ı `overrideWithValue` ile küçük, sabit bir listeye bağlar; örnek veri değişse de testler bozulmaz.
@@ -207,4 +209,4 @@ Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
 
 ## Teknoloji
 
-Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), image_picker (galeriden görsel seçme), flutter_zxing (barkod okuma, açık kaynak zxing-cpp motoru), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).
+Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), image_picker (galeriden görsel seçme), flutter_zxing (barkod okuma, açık kaynak zxing-cpp motoru), drift (cihazdaki SQLite veritabanı: çevrimdışı katalog ve sipariş kuyruğu), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).

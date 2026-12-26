@@ -112,8 +112,7 @@ void main() {
 
   testWidgets('hiç indirilmediyse "Henüz indirilmedi"', (tester) async {
     await pumpMenu(tester,
-        sync: const OfflineSyncState(supported: true),
-        store: _Store(const []));
+        sync: const OfflineSyncState(supported: true), store: _Store(const []));
     await openMenu(tester);
 
     expect(find.text('Henüz indirilmedi'), findsOneWidget);
