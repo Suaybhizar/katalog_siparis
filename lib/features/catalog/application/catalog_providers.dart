@@ -3,12 +3,16 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/database/app_database_provider.dart';
+import '../../../core/database/offline_fallback_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connection_status.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../customers/application/customer_providers.dart';
 import '../data/api_product_repository.dart';
 import '../data/fake_catalog_store.dart';
 import '../data/fake_product_repository.dart';
+import '../data/offline_product_repository.dart';
 import '../domain/catalog_filters.dart';
 import '../domain/product.dart';
 import '../domain/product_query.dart';
@@ -18,13 +22,28 @@ import '../domain/product_repository.dart';
 final fakeCatalogStoreProvider =
     Provider<FakeCatalogStore>((ref) => FakeCatalogStore());
 
-/// Sahte/gercek secimi tek yerde yapilir; ekranlar bundan habersizdir.
-/// Testlerde overrideWithValue ile baska bir repository verilebilir.
-final productRepositoryProvider = Provider<ProductRepository>((ref) {
+/// Sahte/gercek secimi tek yerde yapilir. Cihazdaki veriye hic bakmaz;
+/// esitleme bunu kullanir.
+final remoteProductRepositoryProvider = Provider<ProductRepository>((ref) {
   if (Env.useFakeApi) {
     return FakeProductRepository(store: ref.watch(fakeCatalogStoreProvider));
   }
   return ApiProductRepository(ref.watch(dioProvider));
+});
+
+/// Ekranlarin kullandigi depo: baglanti yoksa cihazdaki katalog (D-050).
+/// Testlerde overrideWithValue ile baska bir repository verilebilir.
+final productRepositoryProvider = Provider<ProductRepository>((ref) {
+  final remote = ref.watch(remoteProductRepositoryProvider);
+  final db = ref.watch(appDatabaseProvider);
+  final fallback = ref.watch(offlineFallbackProvider);
+  if (db == null || fallback == null) return remote;
+  return OfflineFirstProductRepository(
+    remote,
+    LocalProductRepository(db,
+        currentUser: () => ref.read(currentUserProvider)),
+    fallback,
+  );
 });
 
 /// Oturumdaki kullanicinin kimligi. Sunucu fiyati ve gorunen alanlari
@@ -139,6 +158,9 @@ class CatalogController extends AsyncNotifier<CatalogState> {
   Future<CatalogState> build() async {
     _generation++;
     ref.watch(catalogSessionProvider);
+    // Baglanti gelince veya gidince bastan: sunucunun ve cihazin sayfalari
+    // ayni listede karismasin.
+    ref.watch(connectionProvider);
     final query = ref.watch(catalogQueryProvider);
     final page = await ref.watch(productRepositoryProvider).getProducts(query);
     return CatalogState.first(page);
@@ -174,6 +196,7 @@ final catalogProvider = AsyncNotifierProvider<CatalogController, CatalogState>(
 /// Kategoriler API'den; ust kategori ardindan alt kategorileri gelecek
 /// sekilde siralanir (alt kategori girintili gosterilir).
 final categoriesProvider = FutureProvider<List<Category>>((ref) async {
+  ref.watch(connectionProvider);
   ref.watch(catalogSessionProvider);
   final all = await ref.watch(productRepositoryProvider).getCategories();
   final ordered = <Category>[];
@@ -191,6 +214,7 @@ final categoriesProvider = FutureProvider<List<Category>>((ref) async {
 });
 
 final brandsProvider = FutureProvider<List<Brand>>((ref) {
+  ref.watch(connectionProvider);
   ref.watch(catalogSessionProvider);
   return ref.watch(productRepositoryProvider).getBrands();
 });
@@ -199,6 +223,7 @@ final brandsProvider = FutureProvider<List<Brand>>((ref) {
 /// bellekten atilir.
 final productByBarcodeProvider =
     FutureProvider.autoDispose.family<Product?, String>((ref, barcode) {
+  ref.watch(connectionProvider);
   ref.watch(catalogSessionProvider);
   final customerId = ref.watch(pricingCustomerIdProvider);
   return ref

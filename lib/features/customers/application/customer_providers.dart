@@ -1,17 +1,31 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/database/app_database_provider.dart';
+import '../../../core/database/offline_fallback_provider.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/connection_status.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/api_customer_repository.dart';
 import '../data/fake_customer_repository.dart';
+import '../data/offline_customer_repository.dart';
 import '../domain/customer.dart';
 import '../domain/customer_query.dart';
 import '../domain/customer_repository.dart';
 
-final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+/// Yalnizca sunucu; cihazdaki veriye bakmaz (esitleme icin).
+final remoteCustomerRepositoryProvider = Provider<CustomerRepository>((ref) {
   if (Env.useFakeApi) return FakeCustomerRepository();
   return ApiCustomerRepository(ref.watch(dioProvider));
+});
+
+/// Baglanti yoksa musteri listesi cihazdan gelir (D-050).
+final customerRepositoryProvider = Provider<CustomerRepository>((ref) {
+  final remote = ref.watch(remoteCustomerRepositoryProvider);
+  final db = ref.watch(appDatabaseProvider);
+  final fallback = ref.watch(offlineFallbackProvider);
+  if (db == null || fallback == null) return remote;
+  return OfflineFirstCustomerRepository(remote, db, fallback);
 });
 
 /// Musteri listesinin nerede kullanildigi. Secim ekrani yalnizca aktif
@@ -97,6 +111,7 @@ class CustomerListController
     // Gorunen musteriler kullaniciya gore degisir (D-036).
     ref.watch(currentUserProvider.select((u) => u?.id));
     ref.watch(customerSearchQueryProvider(arg));
+    ref.watch(connectionProvider);
     final page =
         await ref.watch(customerRepositoryProvider).getCustomers(_query());
     return CustomerListState.first(page);

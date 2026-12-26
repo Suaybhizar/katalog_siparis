@@ -1,10 +1,13 @@
 import 'package:dio/dio.dart';
 
+import 'offline_fallback.dart';
+
 /// Sunucu hatasini kullaniciya gosterilecek Turkce mesaja cevirir.
 ///
 /// API hatalari ProblemDetails bicimindedir: `title` Turkce ve kullaniciya
 /// gosterilebilir; dogrulama hatalarinda `errors` alan bazinda mesaj icerir.
 String apiErrorMessage(Object error) {
+  if (error is OfflineDataException) return error.message;
   if (error is! DioException) return 'Beklenmeyen bir hata oluştu.';
 
   switch (error.type) {
@@ -43,7 +46,10 @@ bool isConnectionError(Object error) =>
     (error.type == DioExceptionType.connectionError ||
         error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
-        error.type == DioExceptionType.receiveTimeout);
+        error.type == DioExceptionType.receiveTimeout ||
+        // Yanit yarida kesildi (dart:io HttpException; web'de yok).
+        (error.type == DioExceptionType.unknown &&
+            '${error.error}'.startsWith('HttpException')));
 
 /// Sunucu 409 dondu mu (eszamanli degisiklik, tekrar eden kayit, bagli kayit)?
 bool isConflict(Object error) =>
