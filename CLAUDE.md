@@ -46,6 +46,7 @@ lib/
     text/                       # Türkçe küçük harf, arama normalleştirme
     widgets/                    # ortak bileşenler
     storage/                    # flutter_secure_storage (token)
+    database/                   # drift: cihazdaki veritabanı (yalnızca Android)
   features/<özellik>/
     domain/        # saf Dart modelleri + Repository arayüzü
     data/          # DTO (fromJson/toJson) + Fake...Repository + Api...Repository
@@ -53,9 +54,9 @@ lib/
     presentation/  # ekranlar + widgets/
 ```
 
-- Paketler: flutter_riverpod 2.x, go_router, dio, cached_network_image, flutter_secure_storage, intl, flutter_zxing (barkod, D-049).
-  Sonraki fazlarda: drift (çevrimdışı katalog).
-- Özellikler: `auth`, `catalog`, `customers`, `pricing`, `cart`, `orders`, `admin`.
+- Paketler: flutter_riverpod 2.x, go_router, dio, cached_network_image, flutter_secure_storage, intl, flutter_zxing (barkod, D-049), drift (çevrimdışı katalog ve sipariş kuyruğu, yalnızca Android, D-050).
+  Tablo değişince: `dart run build_runner build`; `app_database.g.dart` commit'lenir.
+- Özellikler: `auth`, `catalog`, `customers`, `pricing`, `cart`, `orders`, `offline`, `admin`.
 - **Önce `Fake` repository ile çalışan ekran, sonra API bağlantısı.**
 
 ### 3.2 Backend (`backend/`) — Onion / Clean Architecture
@@ -88,7 +89,7 @@ backend/
 - KDV ve satır toplamı yuvarlaması: satır bazında, 2 hane, `MidpointRounding.AwayFromZero`.
 - **Fiyat önceliği:** müşteriye özel ürün fiyatı → müşterinin fiyat listesi → genel liste.
 - Sipariş satırında fiyat, KDV oranı ve ürün adı **sipariş anında kopyalanır** (sonradan fiyat değişse de sipariş bozulmaz).
-- **Toplamları her zaman sunucu hesaplar.** İstemciden gelen fiyat/toplam asla kabul edilmez.
+- **Toplamları her zaman sunucu hesaplar.** İstemciden gelen fiyat/toplam asla kabul edilmez. `expectedGrandTotal` yalnızca karşılaştırılır: tutmazsa sipariş açılmaz (D-051).
 - Sipariş durumları: Taslak → Gönderildi → Onaylandı → Hazırlanıyor → Sevk edildi → Teslim edildi. Teslimden önceki her aşamadan İptal. Geçersiz geçişler reddedilir, her geçiş geçmiş tablosuna yazılır.
 - Sipariş numarası okunabilir olmalı: `SP-2026-000123`.
 - Roller: **Admin, Personel, Satış Temsilcisi, Bayi.**

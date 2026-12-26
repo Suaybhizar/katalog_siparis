@@ -380,3 +380,32 @@
 
 **Neden:** Otomatik ekleme daha hızlıdır ama yanlış okunan ürün fark edilmeden siparişe girer.
 **Bilinen sınırlar:** Paketin geliştiricisine göre hasarlı ve uzaktaki barkodu ML tabanlı okuyucular daha iyi okur. Motor C++ kaynağından derlenir: `flutter test` için bilgisayarda C++ derleyicisi gerekir (Windows'ta Visual Studio "Desktop development with C++").
+
+## D-050 · Çevrimdışı katalog: önce sunucu, bağlantı yoksa cihazdaki kopya
+**Tarih:** 2026-12-26
+**Karar:** (Kullanıcı kararları: yalnızca Android; temsilcide atanmış tüm müşterilerin fiyatları, Admin ve Personel'de yalnızca genel fiyatlar.)
+- Cihazdaki veritabanı `drift` (MIT, SQLite). Web'de ve örnek veri modunda açılmaz; uygulama orada eskisi gibi çalışır. `drift_flutter` kullanılmadı, çünkü bakımı biten SQLite paketlerini de getiriyor.
+- Ekranlar aynı depo arayüzünü kullanır. Sarmalayıcı önce sunucuya sorar, **yalnızca bağlantı hatasında** cihazdaki kopyayı okur. 401, 403 ve 404 yerel veriye düşmez: sunucunun reddettiği bilgi cihazdan gösterilmez.
+- Bağlantı durumu cihazın Wi-Fi simgesinden değil, gerçek isteklerin sonucundan anlaşılır. Kopunca 3 saniye sonra, ardından 30 saniyede bir `GET /auth/me` ile yoklanır. Ek paket yok.
+- Temsilcinin müşteri fiyatları `GET /api/v1/offline/customer-prices` ucundan iner (yalnızca Satış Temsilcisi, sayfa en fazla 20 müşteri). Yalnızca genel fiyattan ayrılan satırlar gelir ve öncelik sunucuda çözülmüştür (D-032). Telefon "satır varsa o, yoksa genel fiyat" der. Bu sonucun katalogla aynı olduğu, her müşteri ve ürün için entegrasyon testiyle kanıtlanır.
+- Fiyatı inmemiş müşteri seçiliyse genel fiyat gösterilmez, bunun yerine açıklama çıkar.
+- İndirme bellekte toplanır ve tek işlemde yazılır; yarıda kesilirse eski veri kalır. Girişte, bağlantı veya uygulama geri gelince (1 saatten eskiyse) ve menüden elle yenilenir.
+- Veri kullanıcıya bağlıdır; çıkışta ve oturum düşünce silinir. Müşteriden yalnızca kod, unvan ve şehir saklanır.
+- Android yedeklemesi kapatıldı (`allowBackup`, `dataExtractionRules`).
+
+**Neden:** Sunucu önce geldiği için internet varken fiyat her zaman günceldir ve çevrimiçi davranış değişmez. Önceliği telefonda çözmek aynı kuralın iki yerde yaşaması demekti.
+**Bilinen sınırlar:** Veritabanı ayrıca şifrelenmez; uygulamanın özel klasörüne ve cihazın kendi şifrelemesine güvenilir. Kaybolan telefondaki veri uzaktan silinemez. Görsellerden yalnızca daha önce açılmış olanlar görünür.
+
+## D-051 · Sipariş kuyruğu: aynı anahtar, onaylanan toplam
+**Tarih:** 2026-12-26
+**Karar:** (Kullanıcı kararları: otomatik gönderim, fiyat değiştiyse sor; çıkışta uyar ve siparişi sakla.)
+- Bağlantı yoksa Temsilci ve Bayinin siparişi cihazda saklanır, sepet boşalır. Admin ve Personel eskisi gibi hata görür, sepetleri kalır.
+- Kuyruktaki sipariş her denemede **ilk idempotency anahtarını** kullanır (D-040). İlk istek sunucuya ulaşmış ama yanıtı kaybolmuşsa ikinci sipariş açılmaz.
+- `POST /orders` isteğe bağlı `expectedGrandTotal` alır: kullanıcının gördüğü toplam. Yalnızca karşılaştırılır, siparişe yazılmaz. Sunucunun toplamı farklıysa sipariş açılmaz; 409, `code: "price-changed"` ve `currentGrandTotal` döner. Kullanıcı yeni toplamı onaylarsa sipariş onunla gönderilir.
+- Karşılaştırma anahtar aramasından sonra yapılır: zaten açılmış sipariş, fiyat değişse de 200 ile döner.
+- Diğer 4xx yanıtları siparişi "Gönderilemedi" yapar; kullanıcı sepete alır veya siler. Bağlantı hatası, 401, 429 ve 5xx'te sipariş bekler.
+- Sunucuya ulaşmış olabilecek sipariş kesin yanıt gelene kadar silinemez.
+- Sipariş yalnızca onu giren kullanıcının oturumunda görünür ve gönderilir. Gönderim uygulama açıkken yapılır.
+
+**Neden:** Fiyatı göndermeden önce ayrı bir istekle sormak, iki istek arasında fiyatın değişmesine açık kalırdı. Karşılaştırmayı sunucu sipariş açarken yapınca bu boşluk yok. "Toplamı her zaman sunucu hesaplar" kuralı bozulmaz: gönderilen toplam bir siparişi yalnızca durdurabilir.
+**Bilinen sınırlar:** Uygulama kapalıyken gönderim yapılmaz. Gönderilmemiş sepet uygulama kapanınca kaybolur; kuyruktaki sipariş kaybolmaz.
