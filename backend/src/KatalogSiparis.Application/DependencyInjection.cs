@@ -3,6 +3,7 @@ using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Application.Catalog;
 using KatalogSiparis.Application.Customers;
 using KatalogSiparis.Application.DataImport;
+using KatalogSiparis.Application.Offline;
 using KatalogSiparis.Application.Orders;
 using KatalogSiparis.Application.Pricing;
 using KatalogSiparis.Application.Products;
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<OrderService>();
         services.AddScoped<OrderCreationService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<OfflinePriceService>();
         return services;
     }
 }

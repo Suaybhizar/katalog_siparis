@@ -45,6 +45,18 @@ public sealed class PolicyTests(ApiFactory factory)
     }
 
     [Theory]
+    [InlineData(UserRole.Admin, HttpStatusCode.Forbidden)]
+    [InlineData(UserRole.Staff, HttpStatusCode.Forbidden)]
+    [InlineData(UserRole.SalesRep, HttpStatusCode.OK)]
+    [InlineData(UserRole.Dealer, HttpStatusCode.Forbidden)]
+    public async Task SalesRepOnly_allows_only_sales_rep(UserRole role, HttpStatusCode expected)
+    {
+        using var client = await factory.CreateClientAsAsync(role);
+
+        (await client.GetAsync($"{ApiFactory.PolicyPath}/{Policies.SalesRepOnly}")).StatusCode.Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData(Policies.AdminOnly)]
     [InlineData(Policies.StaffOrAdmin)]
     [InlineData(Policies.CanPlaceOrders)]
