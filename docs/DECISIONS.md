@@ -366,3 +366,17 @@
 
 **Neden:** Katalog ızgarası her kart için 2 MB'a varan dosya indirmesin. ImageSharp'ın ticari lisans şartı nedeniyle SkiaSharp seçildi.
 **Bilinen sınırlar:** Önceden yüklenmiş görsellerin küçük kopyası yok; görsel yeniden yüklenince oluşur.
+
+## D-049 · Barkod okuma: açık kaynak motor, onaylı ekleme, web'de elle giriş
+**Tarih:** 2026-12-26
+**Karar:** (Kullanıcı kararları: motor açık kaynak; okuma önce ürün kartını açar; web'de yalnızca elle giriş, mobilde kamera ve elle giriş; ekran tüm rollere açık.)
+- Kamerada `flutter_zxing` 4.2 (MIT; motoru zxing-cpp, Apache 2.0). Planlanan `mobile_scanner` Android'de Google ML Kit kullandığı için seçilmedi. Paket yalnızca `barcode_camera.dart` içinde geçer; motor değişirse tek dosya değişir.
+- Okuma cihazda ve internetsiz yapılır; görüntü saklanmaz, sunucuya gitmez.
+- Okunan ürün sepete kendiliğinden girmez: kart açılır, adet seçilir, "Sepete ekle"ye basılır. Kart açıkken yeni okuma alınmaz. Aynı barkod kameradan 2 sn çıkmadan yeniden okunmaz.
+- Okunan biçimler: EAN-13, EAN-8, UPC-A, Code 128, ITF. 12 haneli UPC-A ile başında 0 olan 13 haneli yazım birlikte aranır, birebir eşleşen önceliklidir.
+- Ürün mevcut `GET /products?barcodes=` ucuyla bulunur; fiyatı ve yetkiyi yine sunucu çözer. Backend değişmedi.
+- İzin reddedilirse açıklama, "Ayarları aç" ve "Tekrar dene" görünür; elle giriş her durumda çalışır. Ayar sayfası küçük bir `MethodChannel` ile açılır, ek paket yok.
+- `camera` paketinin manifest'e eklediği mikrofon ve depolama izinleri kaldırıldı; kamerasız cihaza da kurulur. CI, derlenen APK'nın izinlerini denetler.
+
+**Neden:** Otomatik ekleme daha hızlıdır ama yanlış okunan ürün fark edilmeden siparişe girer.
+**Bilinen sınırlar:** Paketin geliştiricisine göre hasarlı ve uzaktaki barkodu ML tabanlı okuyucular daha iyi okur. Motor C++ kaynağından derlenir: `flutter test` için bilgisayarda C++ derleyicisi gerekir (Windows'ta Visual Studio "Desktop development with C++").

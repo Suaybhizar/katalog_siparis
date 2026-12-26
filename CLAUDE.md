@@ -53,8 +53,8 @@ lib/
     presentation/  # ekranlar + widgets/
 ```
 
-- Paketler: flutter_riverpod 2.x, go_router, dio, cached_network_image, flutter_secure_storage, intl.
-  Sonraki fazlarda: mobile_scanner (barkod), drift (çevrimdışı katalog).
+- Paketler: flutter_riverpod 2.x, go_router, dio, cached_network_image, flutter_secure_storage, intl, flutter_zxing (barkod, D-049).
+  Sonraki fazlarda: drift (çevrimdışı katalog).
 - Özellikler: `auth`, `catalog`, `customers`, `pricing`, `cart`, `orders`, `admin`.
 - **Önce `Fake` repository ile çalışan ekran, sonra API bağlantısı.**
 
@@ -142,7 +142,7 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 | 5 | Sepet ve sipariş: sepet, sipariş oluşturma, idempotency, durum akışı, sipariş geçmişi | Çift gönderimde tek sipariş oluşuyor, geçersiz durum geçişi reddediliyor |
 | 5B | Sipariş düzeltmeleri: bayiye sepet ve sipariş verme, sepette miktar **adet bazında** (koli zorunluluğu yok), bayi kendi siparişini onaydan önce iptal edebilir | Bayi kendi adına sipariş veriyor, başka müşteri adına veremiyor; bayi Gönderildi durumundaki kendi siparişini iptal edebiliyor, başka geçiş ve başkasının siparişi reddediliyor (testli) |
 | 6 | Yönetim: ürün/fiyat yönetimi, Excel ile toplu ürün ve fiyat aktarımı (hata raporlu), görsel yükleme | Hatalı satırlı Excel'de rapor üretiliyor, geçerli satırlar aktarılıyor |
-| 7 | Barkod okuma (mobile_scanner) ile ürün bulma ve sepete ekleme | Kamera izni yönetiliyor, web'de manuel giriş var |
+| 7 | Barkod okuma (flutter_zxing, D-049) ile ürün bulma ve sepete ekleme | Kamera izni yönetiliyor, web'de manuel giriş var |
 | 8 | Çevrimdışı katalog (drift), senkronizasyon | İnternet yokken katalog açılıyor, sipariş kuyruğa alınıyor |
 | 9 | Raporlar: günlük/aylık sipariş, müşteri bazlı satış, en çok satanlar | Yönetici panelinde grafikler |
 | 10 | Sağlamlaştırma: güvenlik denetimi (Bölüm 8), performans, CI, Android release, README ve CV metni | Bölüm 8'deki tüm maddeler işaretli |

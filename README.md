@@ -34,7 +34,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Excel ile toplu ürün ve fiyat aktarımı: şablon, sonuç, geçmiş, düzeltilip yeniden yüklenebilen hata raporu
   - [x] Kullanıcı yönetimi ekranı: ekleme, rol, bayinin müşterisi, pasife alma, şifre sıfırlama
   - [x] Katalog kartlarında küçük boyutlu görsel (en fazla 320 px WebP)
-- [ ] **Faz 7 — Barkod okuma**
+- [ ] **Faz 7 — Barkod okuma:** kamera (Android) ve elle giriş (web dahil) ile ürün bulma, adet seçip sepete ekleme. Kod ve testler hazır, telefonda deneme bekliyor
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
   - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım
@@ -115,13 +115,15 @@ flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://
 
 ## Testler ve CI
 
+Barkod motoru kaynaktan derlendiği için `flutter test` bir C++ derleyicisi ister (Windows: Visual Studio, "Desktop development with C++"). İlk çalıştırma bu yüzden uzun sürer.
+
 ```
 flutter analyze
 flutter test
 flutter test integration_test -d <android-cihaz-id>   # cihaz/emülatör gerekir, CI'da çalışmaz
 ```
 
-`main` dalına her push ve pull request'te GitHub Actions iki iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
+`main` dalına her push ve pull request'te GitHub Actions üç iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test), Android (APK derlemesi ve izin denetimi) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
 
 ```
 test/
@@ -205,4 +207,4 @@ Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
 
 ## Teknoloji
 
-Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), image_picker (galeriden görsel seçme), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).
+Flutter, Riverpod (durum yönetimi), go_router (yönlendirme), Dio (HTTP), cached_network_image (ürün görselleri), image_picker (galeriden görsel seçme), flutter_zxing (barkod okuma, açık kaynak zxing-cpp motoru), gömülü fontlar (DM Serif Display, IBM Plex), intl + material_ui (Türkçe biçimler ve yerelleştirme).
