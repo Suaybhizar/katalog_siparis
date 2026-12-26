@@ -82,7 +82,7 @@ jobs:
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$aapt" dump permissions "$apk" | tee permissions.txt
           grep -q "android.permission.CAMERA" permissions.txt
-          ! grep -E "RECORD_AUDIO|WRITE_EXTERNAL_STORAGE" permissions.txt
+          ! grep -E "RECORD_AUDIO|EXTERNAL_STORAGE" permissions.txt
 
   backend:
     name: Backend build ve test
