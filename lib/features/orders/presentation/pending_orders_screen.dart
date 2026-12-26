@@ -23,17 +23,7 @@ class PendingOrdersScreen extends ConsumerWidget {
     final hasWaiting = pending.valueOrNull?.any((o) => !o.needsAction) ?? false;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bekleyen siparişler'),
-        actions: [
-          if (hasWaiting)
-            TextButton.icon(
-              icon: const Icon(Icons.send_rounded),
-              label: Text(sending ? 'Gönderiliyor…' : 'Şimdi gönder'),
-              onPressed: sending ? null : () => _sendNow(context, ref),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Bekleyen siparişler')),
       body: pending.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => const StatusView(
@@ -41,25 +31,42 @@ class PendingOrdersScreen extends ConsumerWidget {
           title: 'Bekleyen siparişler okunamadı',
         ),
         data: (orders) => orders.isEmpty
-            ? StatusView(
-                icon: Icons.check_circle_outline_rounded,
-                title: 'Bekleyen sipariş yok',
-                actionLabel: 'Siparişlere dön',
-                onAction: () => context.go('/orders'),
+            // Kisa ekranda ve buyuk yazida kaydirilabilir.
+            ? Center(
+                child: SingleChildScrollView(
+                  child: StatusView(
+                    icon: Icons.check_circle_outline_rounded,
+                    title: 'Bekleyen sipariş yok',
+                    actionLabel: 'Siparişlere dön',
+                    onAction: () => context.go('/orders'),
+                  ),
+                ),
               )
             : Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 900),
-                  child: ListView.separated(
+                  child: ListView(
                     padding: const EdgeInsets.all(AppSpace.lg),
-                    itemCount: orders.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppSpace.md),
-                    itemBuilder: (context, index) => _PendingOrderCard(
-                      key: ValueKey(orders[index].idempotencyKey),
-                      order: orders[index],
-                      locked: sending,
-                    ),
+                    children: [
+                      if (hasWaiting)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            icon: const Icon(Icons.send_rounded),
+                            label: Text(
+                                sending ? 'Gönderiliyor…' : 'Şimdi gönder'),
+                            onPressed:
+                                sending ? null : () => _sendNow(context, ref),
+                          ),
+                        ),
+                      for (final order in orders)
+                        Padding(
+                          key: ValueKey(order.idempotencyKey),
+                          padding: const EdgeInsets.only(bottom: AppSpace.md),
+                          child:
+                              _PendingOrderCard(order: order, locked: sending),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -79,11 +86,7 @@ class PendingOrdersScreen extends ConsumerWidget {
 }
 
 class _PendingOrderCard extends ConsumerWidget {
-  const _PendingOrderCard({
-    super.key,
-    required this.order,
-    required this.locked,
-  });
+  const _PendingOrderCard({required this.order, required this.locked});
 
   final PendingOrder order;
 

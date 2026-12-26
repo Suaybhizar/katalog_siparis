@@ -39,19 +39,27 @@ class OfflineBannerHost extends ConsumerWidget {
               color: color,
               child: SafeArea(
                 bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: AppSpace.lg),
-                  child: Row(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+                  // Dar ekranda veya buyuk yazida dugme alt satira gecer.
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.cloud_off_rounded, size: 18),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: Text(
-                          at == null
-                              ? 'Çevrimdışı · cihazda katalog yok'
-                              : 'Çevrimdışı · fiyatlar '
-                                  '${formatIstanbulDateTime(at)} tarihli',
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.cloud_off_rounded, size: 18),
+                          const SizedBox(width: AppSpace.sm),
+                          Flexible(
+                            child: Text(
+                              at == null
+                                  ? 'Çevrimdışı · cihazda katalog yok'
+                                  : 'Çevrimdışı · fiyatlar '
+                                      '${formatIstanbulDateTime(at)} tarihli',
+                            ),
+                          ),
+                        ],
                       ),
                       TextButton(
                         onPressed: () =>
