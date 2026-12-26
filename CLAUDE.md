@@ -21,11 +21,11 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 ## 2. Ortam
 
 - Windows 11, Flutter 3.50.x stable, Dart 3.14.x. SDK: `C:\Users\Suayb\develop\flutter`
-- Proje kökü: `C:\Users\Suayb\OneDrive\Masaüstü\katalog_siparis` (Flutter uygulaması kökte)
+- Proje kökü: `C:\Users\Suayb\develop\katalog_siparis` (Flutter uygulaması kökte). Yolda Türkçe karakter olmamalı: Android derlemesi Windows'ta durur.
 - Sunucu kodu: `backend/` klasörü (yoksa Faz 1'de oluştur)
 - .NET SDK 11 (`net10.0` hedefini derler) + .NET 10 çalışma zamanı, SQL Server 2025 Developer (`SUAYB`, Windows kimlik doğrulaması, SSMS 22), SQL Server LocalDB (`MSSQLLocalDB`, yalnızca testler), Git, VS Code
 - Bilgisayar: 8 GB RAM. **Docker kullanma**, aynı anda ağır süreçler başlatma.
-- Proje OneDrive içinde: `build/`, `bin/`, `obj/`, `.dart_tool/` klasörleri `.gitignore`'da olmalı. Dosya kilit hatası alırsan OneDrive senkronizasyonunu sebep olarak düşün.
+- `build/`, `bin/`, `obj/`, `.dart_tool/` klasörleri `.gitignore`'da olmalı.
 - Komutları kendin çalıştır (`flutter`, `dart`, `dotnet`, `git`). Uzun süren veya sistem genelini değiştiren komutlardan önce ne yapacağını söyle.
 
 ---

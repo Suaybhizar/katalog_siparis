@@ -538,10 +538,10 @@ Görevler: [faz-7-plan.md](faz-7-plan.md). Karar: D-049. Backend ve veritabanı 
 
 **Emülatörde denenenler:** sanal kameraya verilen EAN-13 görseli okundu ve doğru ürün açıldı; ekledikten sonra kamerada duran aynı barkod yeniden açılmadı; başka barkod yeni ürünü getirdi; arka plana geçince ve ekrandan çıkınca kamera kapandı, dönünce açıldı.
 
-**Android derlemesi bu klasörde çalışmıyor:** proje yolunda "Masaüstü" geçiyor, Android derleme aracı Windows'ta ASCII dışı yolu reddediyor. Denemeler, deponun ASCII yoldaki geçici kopyasında yapıldı. Kalıcı çözüm: projeyi örneğin `C:\Users\Suayb\develop\katalog_siparis` altına taşımak (kullanıcı kararı bekliyor).
+**Proje klasörü taşındı (2026-12-26):** `C:\Users\Suayb\develop\katalog_siparis`. Eski yolda "Masaüstü" geçiyordu; Android derleme aracı Windows'ta ASCII dışı yolu reddediyor.
 
 ## Sıradaki adım
-0. **Faz 7'yi bitir:** projeyi Türkçe karakter içermeyen bir klasöre taşı, telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı.
+0. **Faz 7'yi bitir:** telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı.
 1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
 2. **Android cihazda dene:** önce Android SDK'yı kur (Android Studio veya komut satırı araçları, ücretsiz; `flutter doctor` ile denetle). Sonra: Excel seçme, şablon ve rapor kaydetme, görsel yükleme; kartlardaki küçük görsel yeterince net mi?
 3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
