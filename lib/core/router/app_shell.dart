@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/orders/application/cart_controller.dart';
+import '../../features/offline/presentation/offline_banner.dart';
 import '../../features/orders/application/order_providers.dart';
+import '../../features/orders/application/pending_order_providers.dart';
 import '../../features/reports/application/report_providers.dart';
 import '../formatting/count_format.dart';
 import '../theme/app_colors.dart';
@@ -43,6 +45,21 @@ class AppShell extends ConsumerWidget {
           child: Icon(icon),
         );
 
+    // Karar bekleyen (fiyati degisen veya reddedilen) siparisler.
+    final pendingActions = ref.watch(pendingActionCountProvider);
+    Widget ordersIcon(IconData icon) => Badge(
+          isLabelVisible: pendingActions > 0,
+          label: Text(formatBadgeCount(pendingActions)),
+          child: Icon(icon),
+        );
+    ref.listen(pendingOrderSenderProvider.select((s) => s.sentCount),
+        (previous, next) {
+      final sent = next - (previous ?? 0);
+      if (sent <= 0) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bekleyen $sent sipariş gönderildi')));
+    });
+
     final role = ref.watch(currentUserProvider)?.role;
     final canOrder = role?.canPlaceOrders ?? false;
     final showAdmin =
@@ -63,8 +80,8 @@ class AppShell extends ConsumerWidget {
         ),
       (
         branch: 2,
-        icon: const Icon(Icons.receipt_long_outlined),
-        selected: const Icon(Icons.receipt_long_rounded),
+        icon: ordersIcon(Icons.receipt_long_outlined),
+        selected: ordersIcon(Icons.receipt_long_rounded),
         label: 'Siparişler',
       ),
       if (showAdmin)
@@ -118,14 +135,14 @@ class AppShell extends ConsumerWidget {
               thickness: 1,
               color: AppColors.line,
             ),
-            Expanded(child: navigationShell),
+            Expanded(child: OfflineBannerHost(child: navigationShell)),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: navigationShell,
+      body: OfflineBannerHost(child: navigationShell),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.line)),

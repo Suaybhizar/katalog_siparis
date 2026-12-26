@@ -6,7 +6,13 @@ import '../../application/auth_controller.dart';
 
 /// Baslik cubugunda kullanici menusu: ad, rol ve "Cikis yap".
 class UserMenuButton extends ConsumerWidget {
-  const UserMenuButton({super.key});
+  const UserMenuButton({super.key, this.items = const [], this.onSignOut});
+
+  /// "Cikis yap"tan once gosterilecek ek satirlar.
+  final List<PopupMenuEntry<void>> items;
+
+  /// Verilmezse dogrudan cikis yapilir.
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,8 +41,10 @@ class UserMenuButton extends ConsumerWidget {
           ),
         ),
         const PopupMenuDivider(),
+        ...items,
         PopupMenuItem<void>(
-          onTap: () => ref.read(authControllerProvider.notifier).signOut(),
+          onTap: onSignOut ??
+              () => ref.read(authControllerProvider.notifier).signOut(),
           child: const ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.logout),

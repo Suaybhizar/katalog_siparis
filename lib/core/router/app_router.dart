@@ -15,7 +15,6 @@ import '../../features/pricing/presentation/price_list_list_screen.dart';
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
-import '../../features/auth/presentation/widgets/user_menu_button.dart';
 
 import '../../features/catalog/presentation/admin/brand_category_screen.dart';
 import '../../features/catalog/presentation/admin/product_admin_list_screen.dart';
@@ -30,10 +29,12 @@ import '../../features/imports/presentation/imports_screen.dart';
 import '../../features/orders/presentation/cart_screen.dart';
 import '../../features/orders/presentation/order_detail_screen.dart';
 import '../../features/orders/presentation/orders_screen.dart';
+import '../../features/orders/presentation/pending_orders_screen.dart';
 import '../../features/orders/presentation/widgets/add_to_cart_button.dart';
 import '../../features/orders/presentation/widgets/customer_price_text.dart';
 import '../../features/orders/presentation/widgets/product_order_panel.dart';
 import '../../features/orders/presentation/widgets/scan_add_panel.dart';
+import 'account_menu.dart';
 import 'app_shell.dart';
 import 'auth_redirect.dart';
 
@@ -42,6 +43,7 @@ import 'auth_redirect.dart';
 ///   /product/:barcode      Urun detayi
 ///   /cart                  Sepet              (sekme 2)
 ///   /orders                Siparisler         (sekme 3)
+///   /orders/pending        Cihazda bekleyen siparisler (cevrimdisi)
 ///   /orders/:id            Siparis detayi
 ///   /scan                  Barkod okutma/girme (tam ekran, tum roller)
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
@@ -109,7 +111,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                         // Bayinin musterisi sabittir, degistiremez.
                         if (role?.canSelectCustomer ?? false)
                           const SelectedCustomerButton(),
-                        const UserMenuButton(),
+                        const AccountMenuButton(),
                       ],
                       cardPriceBuilder: (product) =>
                           CustomerPriceText(product: product),
@@ -158,6 +160,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: '/orders',
                 builder: (context, state) => const OrdersScreen(),
                 routes: [
+                  // 'pending', ':id'den once tanimlanmali.
+                  GoRoute(
+                    path: 'pending',
+                    builder: (context, state) => const PendingOrdersScreen(),
+                  ),
                   GoRoute(
                     path: ':id',
                     builder: (context, state) => OrderDetailScreen(

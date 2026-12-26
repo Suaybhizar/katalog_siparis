@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../auth/application/auth_controller.dart';
-import '../../auth/presentation/widgets/user_menu_button.dart';
+import '../../../core/router/account_menu.dart';
 
 /// Yonetim bolumu. Admin hepsini, Personel yalnizca [adminOnly] olmayanlari
 /// gorur (sekme ve /admin korumasi); bu yalnizca gorunum icindir, asil yetki
@@ -98,7 +98,7 @@ class AdminHomeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Yönetim'),
-        actions: const [UserMenuButton()],
+        actions: const [AccountMenuButton()],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

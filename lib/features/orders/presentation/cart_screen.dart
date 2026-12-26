@@ -239,6 +239,15 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
     final router = GoRouter.of(context);
     final order =
         await ref.read(orderSubmitProvider.notifier).submit(note: _note.text);
+    if (order == null && ref.read(orderSubmitProvider.notifier).queued) {
+      _note.clear();
+      messenger.showSnackBar(const SnackBar(
+        content: Text('Bağlantı yok. Sipariş cihazda saklandı, bağlantı '
+            'gelince gönderilecek.'),
+      ));
+      router.go('/orders/pending');
+      return;
+    }
     if (order == null) {
       final error = ref.read(orderSubmitProvider).error;
       messenger.showSnackBar(

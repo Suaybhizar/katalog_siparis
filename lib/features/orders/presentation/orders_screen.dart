@@ -10,6 +10,7 @@ import '../application/order_providers.dart';
 import '../domain/order_status.dart';
 import 'date_text.dart';
 import 'widgets/order_status_chip.dart';
+import 'widgets/pending_orders_tile.dart';
 
 class OrdersScreen extends ConsumerWidget {
   const OrdersScreen({super.key});
@@ -31,6 +32,7 @@ class OrdersScreen extends ConsumerWidget {
         ],
       ),
       body: Column(children: [
+        const PendingOrdersTile(),
         const _StatusFilter(),
         Expanded(
             child: orders.when(
