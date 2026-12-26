@@ -46,6 +46,44 @@ jobs:
       - name: Release paketinde demo bilgisi yok
         run: dart run tool/check_release_bundle.dart build/web
 
+  android:
+    name: Android derlemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@v4
+
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Paketleri indir
+        run: flutter pub get
+
+      # Barkod motoru (zxing-cpp) burada NDK ile derlenir.
+      - name: APK derle
+        run: flutter build apk --debug
+
+      # Birlesmis manifest'te beklenmeyen izin olmasin (camera paketi getirir).
+      - name: Gereksiz izin yok
+        run: |
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt" dump permissions "$apk" | tee permissions.txt
+          grep -q "android.permission.CAMERA" permissions.txt
+          ! grep -E "RECORD_AUDIO|WRITE_EXTERNAL_STORAGE" permissions.txt
+
   backend:
     name: Backend build ve test
     runs-on: ubuntu-latest
