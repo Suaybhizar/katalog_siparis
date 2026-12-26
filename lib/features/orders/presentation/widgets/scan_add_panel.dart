@@ -14,7 +14,9 @@ class ScanAddPanel extends ConsumerStatefulWidget {
   const ScanAddPanel({super.key, required this.product, required this.onDone});
 
   final Product product;
-  final VoidCallback onDone;
+
+  /// Eklenince, ekranda gosterilecek bilgiyle cagrilir.
+  final ValueChanged<String> onDone;
 
   @override
   ConsumerState<ScanAddPanel> createState() => _ScanAddPanelState();
@@ -25,15 +27,7 @@ class _ScanAddPanelState extends ConsumerState<ScanAddPanel> {
 
   void _add() {
     ref.read(cartProvider.notifier).add(widget.product, quantity: _quantity);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${widget.product.name}: $_quantity adet eklendi'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    widget.onDone();
+    widget.onDone('${widget.product.name}: $_quantity adet eklendi');
   }
 
   @override

@@ -13,10 +13,10 @@ import '../../domain/product.dart';
 import '../widgets/product_artwork.dart';
 import 'barcode_camera.dart';
 
-/// Urun kartinin altindaki eylem (sepete ekleme). Is bitince [onDone]
-/// cagrilir ve ekran siradaki barkodu bekler.
+/// Urun kartinin altindaki eylem (sepete ekleme). Is bitince onDone sonuc
+/// metniyle cagrilir ve ekran siradaki barkodu bekler.
 typedef ScanActionBuilder = Widget Function(
-    Product product, VoidCallback onDone);
+    Product product, ValueChanged<String> onDone);
 
 /// Barkodla urun bulma: kamera (Android) ve elle giris (her yerde; USB
 /// okuyucu da yazip Enter'a basar). Katalog sepeti bilmez (D-010); eylem ve
@@ -45,6 +45,10 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
   /// Yerlesim degisince (ekran donunce) kamera kapanip acilmasin.
   final _cameraKey = GlobalKey();
   String? _fieldError;
+
+  /// Son eklemenin sonucu. SnackBar degil: alttaki "Sepete ekle" ve sepetteki
+  /// gonder dugmesini ortuyordu.
+  String? _lastResult;
 
   @override
   void dispose() {
@@ -92,7 +96,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
     ref.read(activeBarcodeProvider.notifier).state = code;
   }
 
-  void _done() {
+  void _done([String? result]) {
+    setState(() => _lastResult = result);
     ref.read(activeBarcodeProvider.notifier).state = null;
     _field.clear();
     if (!_hasCamera) _refocus();
@@ -126,14 +131,15 @@ class _ScanScreenState extends ConsumerState<ScanScreen> {
             onSubmitted: _onSubmitted,
           ),
           const SizedBox(height: AppSpace.lg),
-          if (active == null)
+          if (active == null) ...[
+            if (_lastResult case final result?) _Added(text: result),
             _Hint(
               text: camera == null
                   ? 'Barkodu yazıp Enter\'a basın veya barkod okuyucuyla '
                       'okutun.'
                   : 'Barkodu kameraya gösterin veya yukarıya yazın.',
-            )
-          else
+            ),
+          ] else
             _Result(
               key: ValueKey(active),
               barcode: active,
@@ -253,7 +259,7 @@ class _Result extends ConsumerWidget {
   });
 
   final String barcode;
-  final VoidCallback onDone;
+  final void Function([String? result]) onDone;
   final Widget Function(Product product)? priceBuilder;
   final ScanActionBuilder? actionBuilder;
 
@@ -358,6 +364,27 @@ class _ProductResult extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Added extends StatelessWidget {
+  const _Added({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle_rounded, color: AppColors.sage),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(child: Text(text)),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Hint extends StatelessWidget {
