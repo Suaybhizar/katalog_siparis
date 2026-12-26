@@ -46,6 +46,8 @@ class _BarcodeCameraState extends ConsumerState<BarcodeCamera> {
       BarcodeFormat.itf,
     },
     detection: DetectionMode.continuous,
+    // Urun barkodlari enlidir; varsayilan cerceve kare.
+    scanWindow: const ScanWindow.centered(width: 0.9, aspectRatio: 1.8),
   );
 
   @override
@@ -73,7 +75,9 @@ class _BarcodeCameraState extends ConsumerState<BarcodeCamera> {
           onDetect: (capture) => widget.onRead(capture.barcode.text),
           placeholderBuilder: (context) => const ColoredBox(
             color: AppColors.ink,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
           ),
           errorBuilder: (context, error) => CameraProblemView(
             problem: _problemOf(error),
