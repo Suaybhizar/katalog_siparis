@@ -51,6 +51,24 @@ public sealed class OrderCreateTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Dates_read_from_database_are_marked_as_utc()
+    {
+        // "Z" olmazsa telefon tarihi yerel saat sanır ve 3 saat geri gösterir.
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var customerId = await CustomerIdAsync(SeedData.DealerCustomerCode);
+        var created = await admin.PostAsJsonAsync(Path, Body(customerId, NewKey(), [Line(ListBarcode, 1)]));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var detail = await admin.GetFromJsonAsync<JsonElement>(created.Headers.Location);
+        var list = await admin.GetFromJsonAsync<JsonElement>($"{Path}?page=1&pageSize=1");
+
+        detail.GetProperty("createdAt").GetString().Should().EndWith("Z");
+        detail.GetProperty("submittedAt").GetString().Should().EndWith("Z");
+        detail.GetProperty("history")[0].GetProperty("changedAt").GetString().Should().EndWith("Z");
+        list.GetProperty("items")[0].GetProperty("createdAt").GetString().Should().EndWith("Z");
+    }
+
+    [Fact]
     public async Task Prices_come_from_server_and_client_price_fields_are_ignored()
     {
         using var admin = await factory.CreateClientAsAsync(UserRole.Admin);

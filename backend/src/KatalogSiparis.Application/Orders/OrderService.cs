@@ -79,6 +79,12 @@ public sealed class OrderService(
                 o.VatTotal,
                 o.GrandTotal))
             .ToListAsync(cancellationToken);
+        // Veritabanından gelen tarih "Z" taşımaz; istemci onu yerel saat sanmasın.
+        items = [.. items.Select(o => o with
+        {
+            CreatedAt = AsUtc(o.CreatedAt),
+            SubmittedAt = o.SubmittedAt is { } submitted ? AsUtc(submitted) : null,
+        })];
         return new PagedResult<OrderSummaryDto>(items, query.Page, query.PageSize, total);
     }
 
