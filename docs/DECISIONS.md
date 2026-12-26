@@ -376,7 +376,7 @@
 - Okunan biçimler: EAN-13, EAN-8, UPC-A, Code 128, ITF. 12 haneli UPC-A ile başında 0 olan 13 haneli yazım birlikte aranır, birebir eşleşen önceliklidir.
 - Ürün mevcut `GET /products?barcodes=` ucuyla bulunur; fiyatı ve yetkiyi yine sunucu çözer. Backend değişmedi.
 - İzin reddedilirse açıklama, "Ayarları aç" ve "Tekrar dene" görünür; elle giriş her durumda çalışır. Ayar sayfası küçük bir `MethodChannel` ile açılır, ek paket yok.
-- `camera` paketinin manifest'e eklediği mikrofon ve depolama izinleri kaldırıldı; kamerasız cihaza da kurulur. CI, derlenen APK'nın izinlerini denetler.
+- `camera` paketinin manifest'e eklediği mikrofon ve depolama izinleri kaldırıldı; `android.hardware.camera` zorunlu değil, kamerasız cihaza da kurulur. CI, derlenen APK'nın izinlerini denetler.
 
 **Neden:** Otomatik ekleme daha hızlıdır ama yanlış okunan ürün fark edilmeden siparişe girer.
 **Bilinen sınırlar:** Paketin geliştiricisine göre hasarlı ve uzaktaki barkodu ML tabanlı okuyucular daha iyi okur. Motor C++ kaynağından derlenir: `flutter test` için bilgisayarda C++ derleyicisi gerekir (Windows'ta Visual Studio "Desktop development with C++").

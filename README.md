@@ -34,7 +34,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Excel ile toplu ürün ve fiyat aktarımı: şablon, sonuç, geçmiş, düzeltilip yeniden yüklenebilen hata raporu
   - [x] Kullanıcı yönetimi ekranı: ekleme, rol, bayinin müşterisi, pasife alma, şifre sıfırlama
   - [x] Katalog kartlarında küçük boyutlu görsel (en fazla 320 px WebP)
-- [ ] **Faz 7 — Barkod okuma:** kamera (Android) ve elle giriş (web dahil) ile ürün bulma, adet seçip sepete ekleme. Kod ve testler hazır, telefonda deneme bekliyor
+- [ ] **Faz 7 — Barkod okuma:** kamera (Android) ve elle giriş (web dahil) ile ürün bulma, adet seçip sepete ekleme. Kod ve testler hazır, emülatörde doğrulandı, gerçek telefonda deneme bekliyor
 - [ ] **Faz 8 — Çevrimdışı katalog**
 - [ ] **Faz 9 — Raporlar**
   - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım
@@ -103,7 +103,7 @@ flutter pub get
 flutter run -d chrome
 ```
 
-Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırmak için telefonda USB hata ayıklamayı aç ve `flutter run` yaz.
+Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırmak için telefonda USB hata ayıklamayı aç ve `flutter run` yaz. Windows'ta proje yolunda Türkçe karakter (ör. "Masaüstü") olmamalı; Android derlemesi böyle bir yolda durur.
 
 ## Çalıştırma
 

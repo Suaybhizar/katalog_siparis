@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-26 · **Son biten faz:** 6 (elle deneme bekliyor) · **Sürüyor:** 7 (kod hazır, Android derlemesi ve telefonda deneme bekliyor)
+**Son güncelleme:** 2026-12-26 · **Son biten faz:** 6 (elle deneme bekliyor) · **Sürüyor:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
 
 ## Faz durumu
 
@@ -17,7 +17,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 5 | Sepet ve sipariş, idempotency, durum akışı | ✅ Tamamlandı (2026-12-23) |
 | 5B | Sipariş düzeltmeleri: bayi sepeti, adet bazlı miktar, bayinin onaydan önce iptali | ✅ Tamamlandı (2026-12-23) |
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | ✅ Tamamlandı (2026-12-24); elle deneme bekliyor. Plan: [faz-6-plan.md](faz-6-plan.md) |
-| 7 | Barkod okuma | 🟡 Kod ve testler hazır (2026-12-26); Android derlemesi ve telefonda deneme bekliyor. Plan: [faz-7-plan.md](faz-7-plan.md) |
+| 7 | Barkod okuma | 🟡 Emülatörde doğrulandı (2026-12-26); gerçek telefonda deneme bekliyor. Plan: [faz-7-plan.md](faz-7-plan.md) |
 | 8 | Çevrimdışı katalog | — |
 | 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
@@ -521,23 +521,27 @@ Görevler: [faz-7-plan.md](faz-7-plan.md). Karar: D-049. Backend ve veritabanı 
 **Yapılanlar**
 - `/scan` ekranı (katalogda arama alanının yanındaki düğme, tüm roller): web'de elle giriş ve USB okuyucu, Android'de ayrıca kamera ve fener. Okunan ürünün kartı müşteri fiyatıyla açılır; adet seçilip sepete eklenir, ekran sıradaki ürünü bekler.
 - Kamera izni reddedilince açıklama, "Ayarları aç" ve "Tekrar dene"; elle giriş çalışmaya devam eder.
-- CI'ya Android işi eklendi: APK derler, gereksiz izin olmadığını denetler. Henüz çalışmadı (push bekliyor).
+- CI'ya Android işi eklendi: APK derler, gereksiz izin olmadığını denetler.
 - Yazarken bulunup düzeltilen eski sorun: dar ekranda ve büyük sistem yazısında katalog başlığı bozuluyor, sıralama satırı taşıyordu.
 
 **Bitti tanımı**
 - [x] Web'de manuel giriş var: `scan_screen_test` (web grubu)
-- [ ] Kamera izni yönetiliyor: ekran testli (`CameraProblemView`), gerçek izin akışı telefonda denenmedi
+- [x] Kamera izni yönetiliyor: ekran testli (`CameraProblemView`); emülatörde (Android 17, API 37) izin ver, reddet, kalıcı reddet → ayarlardan aç → geri dön denendi
 
 **Güvenlik (Bölüm 8, bu fazın maddeleri)**
 - [x] Yeni uç yok; müşteri fiyatı yetkisi sunucudaki mevcut kuralla
 - [x] Barkod istemcide doğrulanıyor, fiyat ve toplam gönderilmiyor
 - [x] Görüntü saklanmıyor ve sunucuya gönderilmiyor; yeni paketlerin lisansları MIT, BSD veya Apache 2.0
-- [ ] Birleşmiş manifest'te yalnızca beklenen izinler: CI denetleyecek
+- [x] Birleşmiş manifest'te yalnızca beklenen izinler (kamera, internet, ağ durumu); kamera zorunlu değil. CI da izinleri denetler
 
-**Son doğrulama:** Flutter 525 test geçti, `flutter analyze` temiz, web yayın derlemesi başarılı. `integration_test` akışı geçici olarak sıradan widget testi biçiminde geçti; cihazda çalıştırılmadı.
+**Son doğrulama:** Flutter 525 test geçti, `flutter analyze` temiz, web yayın derlemesi başarılı. `integration_test` emülatörde geçti.
+
+**Emülatörde denenenler:** sanal kameraya verilen EAN-13 görseli okundu ve doğru ürün açıldı; ekledikten sonra kamerada duran aynı barkod yeniden açılmadı; başka barkod yeni ürünü getirdi; arka plana geçince ve ekrandan çıkınca kamera kapandı, dönünce açıldı.
+
+**Android derlemesi bu klasörde çalışmıyor:** proje yolunda "Masaüstü" geçiyor, Android derleme aracı Windows'ta ASCII dışı yolu reddediyor. Denemeler, deponun ASCII yoldaki geçici kopyasında yapıldı. Kalıcı çözüm: projeyi örneğin `C:\Users\Suayb\develop\katalog_siparis` altına taşımak (kullanıcı kararı bekliyor).
 
 ## Sıradaki adım
-0. **Faz 7'yi bitir:** push sonrası CI'daki Android işine bak. Android Studio'yu kur, telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), izin ver / reddet / kalıcı reddet → ayarlardan aç → geri dön, fener, arka plana alıp dönme, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı.
+0. **Faz 7'yi bitir:** projeyi Türkçe karakter içermeyen bir klasöre taşı, telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı.
 1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
 2. **Android cihazda dene:** önce Android SDK'yı kur (Android Studio veya komut satırı araçları, ücretsiz; `flutter doctor` ile denetle). Sonra: Excel seçme, şablon ve rapor kaydetme, görsel yükleme; kartlardaki küçük görsel yeterince net mi?
 3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.

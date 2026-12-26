@@ -57,18 +57,18 @@ Bu yüzden "Sepete ekle" Personel'e de görünür; mevcut `canPlaceOrders` kural
 
 | # | Görev | Katman | Dosyalar | Kim yapar | Bağımlı | Doğrulama |
 |---|---|---|---|---|---|---|
-| 🟡 1 | Paketi ekle; dolaylılar dahil lisans kontrolü (ML Kit/Play Services yok); CI'ya `flutter build apk --debug` adımı (yerelde SDK olmadan Android derlemesini gösterir) | Altyapı | `pubspec.yaml`, `.github/workflows/ci.yml` | Ana | — | `flutter pub deps`, `flutter test`, `flutter build web`; push onayından sonra CI yeşil |
+| ✅ 1 | Paketi ekle; dolaylılar dahil lisans kontrolü (ML Kit/Play Services yok); CI'ya `flutter build apk --debug` adımı (yerelde SDK olmadan Android derlemesini gösterir) | Altyapı | `pubspec.yaml`, `.github/workflows/ci.yml` | Ana | — | `flutter pub deps`, `flutter test`, `flutter build web`; push onayından sonra CI yeşil |
 | ✅ 2 | Barkod kuralları: temizleme, doğrulama, UPC-A eşdeğerleri, tekrar okuma kapısı (saat dışarıdan verilir) | Flutter core | yeni `lib/core/barcode/scanned_barcode.dart`, `scan_gate.dart` | Ana | — | Birim testler |
 | ✅ 3 | Tarama sağlayıcıları: etkin barkod, barkoddan ürün | Flutter application | yeni `catalog/application/scan_providers.dart` | Ana | 2 | Birim: bulunamadı, hata, UPC-A, müşteri değişimi |
 | ✅ 4 | Manuel girişli tarama ekranı, rota ve katalog düğmesi | Flutter | yeni `catalog/presentation/scan/`, `catalog_screen.dart`, `app_router.dart` | Ana + /yeni-ozellik | 3 | Web'de barkod yaz → kart |
 | ✅ 5 | Sepete ekleme paneli. `QuantityStepper`'a yazarken bildirme seçeneği: bugün adet, alan odağı kaybedince işleniyor; "Sepete ekle" eski adedi okumamalı | Flutter | yeni `orders/presentation/widgets/scan_add_panel.dart`, `quantity_stepper.dart` | Ana | 4 | Adet yaz, klavyeyi kapatmadan ekle → doğru adet |
-| 🟡 6 | Kamera, izin durumları, fener, yaşam döngüsü, ayarları açma | Flutter + Android | `catalog/presentation/scan/barcode_camera.dart`, `MainActivity.kt` | Ana | 1, 4 | Sahte kamerayla test; CI'da APK; telefonda elle |
+| ✅ 6 | Kamera, izin durumları, fener, yaşam döngüsü, ayarları açma | Flutter + Android | `catalog/presentation/scan/barcode_camera.dart`, `MainActivity.kt` | Ana | 1, 4 | Sahte kamerayla test; CI'da APK; telefonda elle |
 | ✅ 7 | Widget testleri: web/mobil yerleşim, izin reddi, bulunamadı, ekleme, dört rol, büyük yazı | Flutter test | `test/features/catalog/scan_screen_test.dart`, `test/features/orders/scan_add_panel_test.dart` | test-yazici | 5, 6 | `flutter test` |
-| 🟡 8 | Uçtan uca akışa manuel barkodla ekleme adımı | Flutter test | `integration_test/order_flow_test.dart` | Ana | 5 | Android cihazda `flutter test integration_test` |
+| ✅ 8 | Uçtan uca akışa manuel barkodla ekleme adımı | Flutter test | `integration_test/order_flow_test.dart` | Ana | 5 | Android cihazda `flutter test integration_test` |
 | ✅ 9 | Analiz uyarıları (çıkarsa) | Flutter | — | analiz-duzeltici | 7 | `flutter analyze` temiz |
 | ✅ 10 | Belgeler: D-049 barkod okuma ve motor seçimi; CLAUDE.md §3.1 ve §6'da `mobile_scanner` → `flutter_zxing`; PROGRESS, README | Docs | `docs/*`, `README.md`, `CLAUDE.md` | Ana | hepsi | — |
 
-🟡 = kod hazır, Android tarafı doğrulanmadı (1: CI derlemesi, 6: telefonda deneme, 8: cihazda çalıştırma).
+Android tarafı emülatörde doğrulandı; gerçek telefonda deneme (etiket okuma kalitesi, fener) bekliyor.
 
 Görevler tek tek, bu sırayla yürür. Her görevden sonra commit mesajı önerilir; commit ve push onayla yapılır.
 
