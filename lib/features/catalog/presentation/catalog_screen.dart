@@ -227,6 +227,11 @@ class _LoadMoreFooter extends ConsumerWidget {
   }
 }
 
+/// Sistem yazisi buyukse yan yana duran ogeler alt alta gecer; yoksa dar
+/// ekranda baslik harf harf bolunuyor, siralama satiri tasiyordu.
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 13;
+
 class _Header extends StatelessWidget {
   const _Header({required this.actions});
 
@@ -235,29 +240,31 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'TOPTAN KATALOG',
+          style: textTheme.labelSmall?.copyWith(color: AppColors.clay),
+        ),
+        const SizedBox(height: AppSpace.xs),
+        Text('Katalog', style: textTheme.headlineMedium),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'TOPTAN KATALOG',
-                    style:
-                        textTheme.labelSmall?.copyWith(color: AppColors.clay),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text('Katalog', style: textTheme.headlineMedium),
-                ],
-              ),
-            ),
-            ...actions,
-          ],
-        ),
+        if (_largeText(context)) ...[
+          title,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: actions,
+          ),
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [Expanded(child: title), ...actions],
+          ),
         const SizedBox(height: AppSpace.lg),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -314,44 +321,46 @@ class _ResultBar extends ConsumerWidget {
             .firstOrNull
             ?.name;
 
-    return Row(
-      children: [
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: count == null ? '' : '$count ürün',
-                  style: textTheme.titleSmall,
-                ),
-                if (category != null)
-                  TextSpan(
-                    text: '  ·  $category',
-                    style: textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.inkMuted),
-                  ),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    final summary = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: count == null ? '' : '$count ürün',
+            style: textTheme.titleSmall,
           ),
-        ),
-        const _BrandMenu(),
-        PopupMenuButton<ProductSort>(
-          tooltip: 'Sırala',
-          initialValue: sort,
-          color: AppColors.surface,
-          position: PopupMenuPosition.under,
-          onSelected: (value) =>
-              ref.read(catalogSortProvider.notifier).state = value,
-          itemBuilder: (context) => [
-            for (final option in ProductSort.values)
-              PopupMenuItem(value: option, child: Text(option.label)),
-          ],
-          child: _MenuLabel(icon: Icons.swap_vert_rounded, text: sort.label),
-        ),
-      ],
+          if (category != null)
+            TextSpan(
+              text: '  ·  $category',
+              style: textTheme.bodyMedium?.copyWith(color: AppColors.inkMuted),
+            ),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
+    final menus = [
+      const _BrandMenu(),
+      PopupMenuButton<ProductSort>(
+        tooltip: 'Sırala',
+        initialValue: sort,
+        color: AppColors.surface,
+        position: PopupMenuPosition.under,
+        onSelected: (value) =>
+            ref.read(catalogSortProvider.notifier).state = value,
+        itemBuilder: (context) => [
+          for (final option in ProductSort.values)
+            PopupMenuItem(value: option, child: Text(option.label)),
+        ],
+        child: _MenuLabel(icon: Icons.swap_vert_rounded, text: sort.label),
+      ),
+    ];
+    if (_largeText(context)) {
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [summary, ...menus],
+      );
+    }
+    return Row(children: [Expanded(child: summary), ...menus]);
   }
 }
 
