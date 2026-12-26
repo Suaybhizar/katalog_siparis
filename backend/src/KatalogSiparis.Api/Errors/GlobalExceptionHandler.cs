@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation;
 using KatalogSiparis.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
@@ -52,6 +53,13 @@ public sealed class GlobalExceptionHandler(
             case ConflictException conflict:
                 logger.LogWarning("Çakışma: {Method} {Path}: {Message}", httpContext.Request.Method, httpContext.Request.Path, conflict.Message);
                 problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = conflict.Message };
+                break;
+
+            case PriceChangedException changed:
+                problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = changed.Message };
+                problem.Extensions["code"] = PriceChangedException.Code;
+                // Para metin olarak gider (D-030).
+                problem.Extensions["currentGrandTotal"] = changed.CurrentGrandTotal.ToString("0.00", CultureInfo.InvariantCulture);
                 break;
 
             case UniqueConstraintException:

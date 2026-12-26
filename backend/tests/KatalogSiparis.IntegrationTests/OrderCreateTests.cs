@@ -330,6 +330,61 @@ public sealed class OrderCreateTests(ApiFactory factory)
         (await OrderCountAsync(key)).Should().Be(0);
     }
 
+    // ---------- Beklenen toplam (D-051) ----------
+
+    [Fact]
+    public async Task Matching_expected_total_creates_order()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var customerId = await CustomerIdAsync("C003");
+        var reference = await admin.PostAsJsonAsync(Path, Body(customerId, NewKey(), [Line(ListBarcode, 3)]));
+        var total = (await reference.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("grandTotal").GetString();
+
+        var response = await admin.PostAsJsonAsync(Path, ExpectedBody(customerId, NewKey(), 3, total!));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Different_expected_total_is_rejected_with_current_total_and_no_order()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var customerId = await CustomerIdAsync("C003");
+        var reference = await admin.PostAsJsonAsync(Path, Body(customerId, NewKey(), [Line(ListBarcode, 3)]));
+        var total = (await reference.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("grandTotal").GetString();
+        var key = NewKey();
+
+        var response = await admin.PostAsJsonAsync(Path, ExpectedBody(customerId, key, 3, "0.01"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync());
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("code").GetString().Should().Be("price-changed");
+        problem.GetProperty("currentGrandTotal").GetString().Should().Be(total);
+        (await OrderCountAsync(key)).Should().Be(0);
+
+        // Kullanıcı yeni toplamı onaylayınca aynı anahtar kullanılabilir.
+        (await admin.PostAsJsonAsync(Path, ExpectedBody(customerId, key, 3, total!))).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await OrderCountAsync(key)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Existing_order_is_returned_even_if_expected_total_no_longer_matches()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var customerId = await CustomerIdAsync("C003");
+        var key = NewKey();
+        (await admin.PostAsJsonAsync(Path, Body(customerId, key, [Line(ListBarcode, 1)]))).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // İlk yanıt telefona ulaşmamış, bu arada fiyat değişmiş gibi.
+        var retry = await admin.PostAsJsonAsync(Path, ExpectedBody(customerId, key, 1, "0.01"));
+
+        retry.StatusCode.Should().Be(HttpStatusCode.OK, await retry.Content.ReadAsStringAsync());
+        (await OrderCountAsync(key)).Should().Be(1);
+    }
+
+    private static object ExpectedBody(int customerId, string key, int quantity, string expectedGrandTotal) =>
+        new { customerId, idempotencyKey = key, items = new[] { Line(ListBarcode, quantity) }, expectedGrandTotal };
+
     // ---------- Yardımcılar ----------
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)

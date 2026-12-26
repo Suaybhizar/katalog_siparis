@@ -85,12 +85,15 @@ internal sealed class ChangeOrderStatusInputValidator : AbstractValidator<Change
 /// <summary>
 /// Sipariş oluşturma isteği. Yalnızca bu alanlar okunur; fiyat ve toplam istemciden alınmaz (sunucu hesaplar).
 /// <see cref="IdempotencyKey"/>: istemcinin ürettiği, aynı gönderimin tekrarında aynı kalan anahtar (D-040).
+/// <see cref="ExpectedGrandTotal"/>: kullanıcının onayladığı toplam. Yalnızca karşılaştırılır, siparişe yazılmaz;
+/// sunucunun toplamı farklıysa sipariş açılmaz (D-051).
 /// </summary>
 public sealed record CreateOrderInput(
     int? CustomerId,
     string? IdempotencyKey,
     IReadOnlyList<CreateOrderItemInput>? Items,
-    string? Note = null);
+    string? Note = null,
+    [property: JsonConverter(typeof(NullableMoneyJsonConverter))] decimal? ExpectedGrandTotal = null);
 
 /// <summary>Sipariş satırı: barkod, adet ve isteğe bağlı satır iskontosu (yüzde, D-035).</summary>
 public sealed record CreateOrderItemInput(string? Barcode, int Quantity, decimal? DiscountRate = null);

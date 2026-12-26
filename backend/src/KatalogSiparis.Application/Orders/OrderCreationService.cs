@@ -16,7 +16,7 @@ namespace KatalogSiparis.Application.Orders;
 /// <summary>
 /// Sipariş oluşturma (D-040, D-044). Sıra: rolsüz veya başka müşteri adına isteyen bayi → 403; doğrulama → 400; aynı anahtarla sipariş varsa onu döner
 /// (başkasınınsa 409); görünmeyen müşteri → 404; pasif müşteri, bulunamayan barkod, temsilcinin sınırı aşan
-/// veya bayinin verdiği iskonto → 400. Fiyat sunucuda çözülür, satır tutarları <see cref="LineAmounts"/> ile hesaplanır.
+/// veya bayinin verdiği iskonto → 400; beklenen toplam tutmuyorsa → 409 (D-051). Fiyat sunucuda çözülür, satır tutarları <see cref="LineAmounts"/> ile hesaplanır.
 /// </summary>
 public sealed class OrderCreationService(
     IAppDbContext db,
@@ -74,6 +74,12 @@ public sealed class OrderCreationService(
         EnsureDiscountAllowed(items);
 
         var order = BuildDraft(input, key, customerId, userId, products);
+        // Aynı anahtarlı sipariş yukarıda döndü: burada yalnızca henüz açılmamış sipariş reddedilir.
+        if (input.ExpectedGrandTotal is { } expected && expected != order.GrandTotal)
+        {
+            throw new PriceChangedException(order.GrandTotal);
+        }
+
         try
         {
             await db.ExecuteInTransactionAsync(async () =>

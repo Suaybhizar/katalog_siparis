@@ -16,7 +16,8 @@ public sealed class OrdersController(OrderService orders, OrderCreationService c
     /// <summary>
     /// Sipariş oluşturur ve Gönderildi durumuna getirir (D-040). Fiyat ve toplamlar sunucuda hesaplanır.
     /// Aynı idempotencyKey ile tekrar gönderimde yeni sipariş açılmaz, mevcut sipariş 200 ile döner;
-    /// anahtar başka kullanıcınınsa 409. Bayi yalnızca kendi müşterisi adına
+    /// anahtar başka kullanıcınınsa 409. expectedGrandTotal verilir ve sunucunun toplamından farklıysa sipariş açılmaz:
+    /// 409, code "price-changed" ve currentGrandTotal (D-051). Bayi yalnızca kendi müşterisi adına
     /// sipariş verir: customerId boş bırakılabilir, başka müşteri 403 alır; iskonto giremez (400).
     /// </summary>
     [HttpPost]
