@@ -7,12 +7,17 @@ class QuantityStepper extends StatefulWidget {
     super.key,
     required this.quantity,
     required this.onChanged,
+    this.liveInput = false,
   });
 
   final int quantity;
 
   /// 0 gelirse satir silinir.
   final ValueChanged<int> onChanged;
+
+  /// true: yazarken de bildirir (bos alan 0). Yanindaki dugme yazilan adedi
+  /// kullaniyorsa gerekir; dugmeye dokunmak alanin odagini kaldirmaz.
+  final bool liveInput;
 
   @override
   State<QuantityStepper> createState() => _QuantityStepperState();
@@ -90,6 +95,9 @@ class _QuantityStepperState extends State<QuantityStepper> {
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                 ),
+                onChanged: widget.liveInput
+                    ? (text) => widget.onChanged(int.tryParse(text) ?? 0)
+                    : null,
                 onSubmitted: (_) => _commit(),
               ),
             ),
