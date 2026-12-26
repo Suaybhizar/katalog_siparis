@@ -12,12 +12,15 @@ abstract interface class OrderRepository {
 
   /// Siparisi gonderir; sunucu numara, fiyat ve toplamlari verir. Ayni
   /// [idempotencyKey] ile tekrar gonderim ayni siparisi dondurur.
+  /// [expectedTotalKurus] verilir ve sunucunun toplami farkliysa siparis
+  /// acilmaz, PriceChangedException firlatilir (D-051).
   Future<Order> submitOrder({
     required String customerId,
     required String customerName,
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   });
 
   /// Durumu degistirir ve guncel siparisi dondurur. Gecersiz gecis veya

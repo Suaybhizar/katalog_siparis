@@ -9,14 +9,18 @@ import '../../customers/application/customer_providers.dart';
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
+import '../../../core/network/connection_status.dart';
 import '../data/api_order_repository.dart';
 import '../data/fake_order_repository.dart';
 import '../domain/order.dart';
 import '../domain/order_action_exception.dart';
+import '../domain/order_line.dart';
 import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
 import '../domain/order_summary.dart';
+import '../domain/pending_order.dart';
 import 'cart_controller.dart';
+import 'pending_order_providers.dart';
 
 final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   if (Env.useFakeApi) {
@@ -152,8 +156,15 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
   /// bu yuzden istek durumu ayri bayrakla izlenir.
   bool _submitting = false;
 
+  /// Son gonderim, baglanti olmadigi icin kuyruga mi alindi?
+  bool get queued => _queued;
+  bool _queued = false;
+
   @override
   Future<Order?> build() async => null;
+
+  /// Siparisi gonderir. Baglanti yoksa ve rol izin veriyorsa ayni anahtarla
+  /// kuyruga alir: null doner ve [queued] true olur (D-051).
 
   Future<Order?> submit({String? note}) async {
     if (_submitting) return null;
@@ -179,16 +190,44 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
     }
     final key = _key!;
 
-    _submitting = true;
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
-      final order = await ref.read(orderRepositoryProvider).submitOrder(
+    Future<void> enqueue({required bool maybeSent}) async {
+      final orderLines = [for (final l in lines) l.line];
+      await ref.read(pendingOrderStoreProvider)!.add(PendingOrder(
+            idempotencyKey: key,
+            userId: ref.read(currentUserProvider)!.id,
             customerId: customer.id,
             customerName: customer.name,
-            lines: [for (final l in lines) l.line],
-            idempotencyKey: key,
             note: trimmedNote,
-          );
+            createdAt: ref.read(clockProvider)().toUtc(),
+            lines: orderLines,
+            expectedTotalKurus: OrderTotals.of(orderLines).grossKurus,
+            maybeSent: maybeSent,
+          ));
+      _queued = true;
+    }
+
+    _submitting = true;
+    _queued = false;
+    final canQueue = ref.read(canQueueOrdersProvider);
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      Order? order;
+      if (canQueue && !ref.read(connectionProvider)) {
+        await enqueue(maybeSent: false);
+      } else {
+        try {
+          order = await ref.read(orderRepositoryProvider).submitOrder(
+                customerId: customer.id,
+                customerName: customer.name,
+                lines: [for (final l in lines) l.line],
+                idempotencyKey: key,
+                note: trimmedNote,
+              );
+        } catch (error) {
+          if (!canQueue || !isConnectionError(error)) rethrow;
+          await enqueue(maybeSent: true);
+        }
+      }
       _key = null;
       _signature = null;
       ref.read(cartProvider.notifier).clear();

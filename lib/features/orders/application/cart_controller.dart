@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/connection_status.dart';
 import '../../catalog/application/catalog_providers.dart';
 import '../../catalog/domain/price_source.dart';
 import '../../catalog/domain/product.dart';
@@ -56,6 +57,10 @@ class CartController extends Notifier<CartState> {
   CartState build() {
     ref.listen(pricingCustomerIdProvider, (previous, next) {
       if (previous != next) _lastRefresh = refreshPrices();
+    });
+    // Cevrimdisiyken eklenen urunlerin fiyati eskimis olabilir.
+    ref.listen(connectionProvider, (_, online) {
+      if (online) _lastRefresh = refreshPrices();
     });
     return const CartState();
   }

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/formatting/money_input.dart' show kurusToApi;
 import '../../../core/formatting/money_parser.dart';
 import '../domain/order.dart';
 import '../domain/order_line.dart';
@@ -7,6 +8,7 @@ import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
 import '../domain/order_status_change.dart';
 import '../domain/order_summary.dart';
+import '../domain/price_changed_exception.dart';
 
 /// Siparis API'si: liste, detay, olusturma (idempotency) ve durum gecisi.
 /// API tutarlari metin olarak gonderir (D-030); uygulama icinde kurus int.
@@ -55,23 +57,36 @@ class ApiOrderRepository implements OrderRepository {
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   }) async {
-    // Fiyat ve toplam gonderilmez; sunucu kendi fiyatiyla hesaplar.
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/orders',
-      data: {
-        'customerId': int.parse(customerId),
-        'note': note,
-        'idempotencyKey': idempotencyKey,
-        'items': [
-          for (final line in lines)
-            {'barcode': line.barcode, 'quantity': line.quantity},
-        ],
-      },
-      // 201 yeni, 200 ayni anahtarla onceden acilmis siparis.
-      options: Options(validateStatus: (s) => s == 200 || s == 201),
-    );
-    return _orderFromJson(response.data!);
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/orders',
+        data: {
+          'customerId': int.parse(customerId),
+          'note': note,
+          'idempotencyKey': idempotencyKey,
+          // Siparise yazilmaz; sunucu kendi fiyatiyla hesaplar ve yalnizca
+          // karsilastirir.
+          if (expectedTotalKurus != null)
+            'expectedGrandTotal': kurusToApi(expectedTotalKurus),
+          'items': [
+            for (final line in lines)
+              {'barcode': line.barcode, 'quantity': line.quantity},
+          ],
+        },
+        // 201 yeni, 200 ayni anahtarla onceden acilmis siparis.
+        options: Options(validateStatus: (s) => s == 200 || s == 201),
+      );
+      return _orderFromJson(response.data!);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (body is Map && body['code'] == 'price-changed') {
+        throw PriceChangedException(
+            parseMoneyToKurus(body['currentGrandTotal']));
+      }
+      rethrow;
+    }
   }
 
   @override

@@ -68,6 +68,7 @@ class _PagedRepository implements OrderRepository {
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   }) =>
       throw UnimplementedError();
 }

@@ -92,6 +92,7 @@ class _FlakyOrders extends FakeOrderRepository {
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   }) async {
     keys.add(idempotencyKey);
     if (fail) throw Exception('ağ yok');

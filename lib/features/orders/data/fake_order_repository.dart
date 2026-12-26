@@ -6,6 +6,7 @@ import '../domain/order_repository.dart';
 import '../domain/order_status.dart';
 import '../domain/order_status_change.dart';
 import '../domain/order_summary.dart';
+import '../domain/price_changed_exception.dart';
 import '../domain/order_workflow.dart';
 
 /// Siparisleri bellekte tutar; uygulama kapaninca silinir.
@@ -71,6 +72,7 @@ class FakeOrderRepository implements OrderRepository {
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   }) async {
     final existing = _byKey[idempotencyKey];
     if (existing != null) return _view(existing);
@@ -81,6 +83,10 @@ class FakeOrderRepository implements OrderRepository {
     if (user != null && user.role.isDealer && user.customerId != customerId) {
       throw const OrderActionException(
           'Yalnızca kendi firmanız adına sipariş verebilirsiniz.');
+    }
+    final total = OrderTotals.of(lines).grossKurus;
+    if (expectedTotalKurus != null && expectedTotalKurus != total) {
+      throw PriceChangedException(total);
     }
     _sequence++;
     final now = _clock();

@@ -63,6 +63,7 @@ class _RejectingRepository implements OrderRepository {
     required List<OrderLine> lines,
     required String idempotencyKey,
     String? note,
+    int? expectedTotalKurus,
   }) {
     final req = RequestOptions(path: '/orders');
     throw DioException(
