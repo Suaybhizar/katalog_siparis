@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation;
 using KatalogSiparis.Application.Common.Exceptions;
+using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +12,7 @@ namespace KatalogSiparis.Api.Errors;
 /// doğrulama → 400 (alan bazında), kimlik doğrulanamadı → 401, yetki yok → 403, bulunamadı → 404,
 /// çakışma ve benzersiz indeks ihlali → 409, diğer her şey → 500.
 /// Beklenmeyen hatanın mesajı ve stack trace istemciye hiçbir ortamda gönderilmez; ayrıntı logdadır.
+/// Loga istisnanın kendisi değil <see cref="SafeExceptionText"/> yazılır: SQL Server mesajı kişisel veri taşıyabilir.
 /// </summary>
 public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -64,12 +66,12 @@ public sealed class GlobalExceptionHandler(
 
             case UniqueConstraintException:
                 // Servis dışından gelen indeks ihlali: hangi indeks olduğu istemciye söylenmez.
-                logger.LogWarning(exception, "Benzersiz indeks ihlali: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogWarning("Benzersiz indeks ihlali: {Method} {Path} {Error}", httpContext.Request.Method, httpContext.Request.Path, SafeExceptionText.Describe(exception));
                 problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = DuplicateTitle };
                 break;
 
             default:
-                logger.LogError(exception, "Beklenmeyen hata: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogError("Beklenmeyen hata: {Method} {Path} {Error}", httpContext.Request.Method, httpContext.Request.Path, SafeExceptionText.Describe(exception));
                 problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status500InternalServerError,

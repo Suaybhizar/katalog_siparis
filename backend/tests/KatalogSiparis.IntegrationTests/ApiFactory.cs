@@ -20,6 +20,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string ThrowPath = "/__test/throw";
     public const string SecretErrorMessage = "Test hatası: gizli ayrıntı";
+
+    /// <summary>?email=...: kayıtlı e-postayı doğrudan yeniden ekler (servis kontrolü yok); indeks ihlali doğar.</summary>
+    public const string DuplicateUserPath = "/__test/duplicate-user";
     public const string ProductsPath = "/__test/products";
     public const string CustomersPath = "/__test/customers";
 
@@ -85,6 +88,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             next(app);
             app.Map(ThrowPath, b => b.Run(_ => throw new InvalidOperationException(SecretErrorMessage)));
+            app.Map(DuplicateUserPath, b => b.Run(async ctx =>
+            {
+                var db = ctx.RequestServices.GetRequiredService<AppDbContext>();
+                db.Users.Add(new Domain.Entities.User { Email = ctx.Request.Query["email"]!, PasswordHash = "x", FullName = "x" });
+                await db.SaveChangesAsync();
+            }));
             app.Map(ProductsPath, b => b.Run(async ctx =>
             {
                 var input = await ctx.Request.ReadFromJsonAsync<ProductInput>();
