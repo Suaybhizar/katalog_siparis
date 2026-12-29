@@ -302,6 +302,30 @@ public sealed class AuthTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Login_deletes_only_long_expired_refresh_tokens_of_that_user()
+    {
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        var other = await factory.CreateUserAsync(password);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        RefreshToken Token(int userId, int expiredDaysAgo) =>
+            new() { UserId = userId, TokenHash = Guid.NewGuid().ToString("N"), ExpiresAt = DateTime.UtcNow.AddDays(-expiredDaysAgo) };
+        var old = Token(user.Id, 31);
+        var recent = Token(user.Id, 29);
+        var others = Token(other.Id, 31);
+        db.RefreshTokens.AddRange(old, recent, others);
+        await db.SaveChangesAsync();
+
+        using var client = factory.CreateClient();
+        await client.LoginAsync(user.Email, password);
+
+        var left = await db.RefreshTokens.AsNoTracking()
+            .Where(t => t.UserId == user.Id || t.UserId == other.Id).Select(t => t.TokenHash).ToListAsync();
+        left.Should().Contain([recent.TokenHash, others.TokenHash]).And.NotContain(old.TokenHash).And.HaveCount(3);
+    }
+
+    [Fact]
     public async Task Deactivated_user_cannot_refresh_or_use_me()
     {
         var password = TestAuth.NewPassword();

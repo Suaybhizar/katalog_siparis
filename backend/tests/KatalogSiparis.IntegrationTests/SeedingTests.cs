@@ -20,7 +20,7 @@ public sealed class SeedingTests(ApiFactory factory)
             // Bayrak açık ve seed şifreleri tanımlı (ApiFactory); yine de üretimde seed çalışmamalı.
             await using (var production = factory.WithWebHostBuilder(b =>
             {
-                b.UseEnvironment("Production");
+                ApiFactory.UseProduction(b);
                 b.UseSetting("ConnectionStrings:Default", connectionString);
                 b.UseSetting("Database:MigrateAndSeedOnStartup", "true");
             }))

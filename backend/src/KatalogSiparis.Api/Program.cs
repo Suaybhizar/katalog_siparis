@@ -1,5 +1,6 @@
 using KatalogSiparis.Api.Auth;
 using KatalogSiparis.Api.Errors;
+using KatalogSiparis.Api.Hosting;
 using KatalogSiparis.Api.Images;
 using KatalogSiparis.Api.Middleware;
 using KatalogSiparis.Application;
@@ -33,6 +34,7 @@ try
         builder.Configuration.GetValue("Auth:Lockout:MaxFailedAttempts", LockoutPolicy.Default.MaxFailedAttempts),
         TimeSpan.FromMinutes(builder.Configuration.GetValue("Auth:Lockout:Minutes", LockoutPolicy.Default.Duration.TotalMinutes))));
     builder.Services.Configure<ImageOptions>(builder.Configuration.GetSection(ImageOptions.SectionName));
+    builder.Services.AddProductionChecks(builder.Configuration, builder.Environment);
     builder.Services.AddOptions<OrderOptions>()
         .Bind(builder.Configuration.GetSection(OrderOptions.SectionName))
         .Validate(o => o.IsValid, "Orders:SalesRepMaxDiscountRate 0 ile 100 arasında olmalıdır.")
@@ -101,6 +103,14 @@ try
 
     var app = builder.Build();
 
+    if (CreateAdminCommand.IsRequested(args))
+    {
+        Environment.ExitCode = await CreateAdminCommand.RunAsync(app.Services, app.Configuration);
+        return;
+    }
+
+    // En başta: sonraki her katman (log, istek sınırı, denetim kaydı) gerçek IP'yi görsün.
+    app.UseKnownProxies(app.Configuration);
     app.UseMiddleware<CorrelationIdMiddleware>();
     app.UseSerilogRequestLogging();
     app.UseExceptionHandler();

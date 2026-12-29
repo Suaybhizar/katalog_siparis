@@ -23,7 +23,7 @@ public class SwaggerTests(ApiFactory factory)
     {
         await using var production = factory.WithWebHostBuilder(b =>
         {
-            b.UseEnvironment("Production");
+            ApiFactory.UseProduction(b);
             b.UseSetting("Database:MigrateAndSeedOnStartup", "false");
         });
         using var client = production.CreateClient();

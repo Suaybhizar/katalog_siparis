@@ -41,6 +41,9 @@ public sealed class AuthService(
     /// </summary>
     public static readonly TimeSpan RefreshReuseGracePeriod = TimeSpan.FromSeconds(30);
 
+    /// <summary>Süresi bu kadar önce dolmuş yenileme kayıtları girişte silinir; tablo sınırsız büyümesin.</summary>
+    public static readonly TimeSpan ExpiredTokenRetention = TimeSpan.FromDays(30);
+
     // Kullanıcı yokken de bir hash doğrulanır: yanıt süresinden e-postanın kayıtlı olup olmadığı anlaşılmasın.
     private static string? _dummyHash;
 
@@ -90,6 +93,9 @@ public sealed class AuthService(
             await db.Users.Where(u => u.Id == user.Id)
                 .ExecuteUpdateAsync(s => s.SetProperty(u => u.PasswordHash, newHash), cancellationToken);
         }
+
+        var cutoff = now - ExpiredTokenRetention;
+        await db.RefreshTokens.Where(t => t.UserId == user.Id && t.ExpiresAt < cutoff).ExecuteDeleteAsync(cancellationToken);
 
         db.AuditLogs.Add(Audit(LoginAction, user.Id));
         return await IssueAsync(user, cancellationToken);

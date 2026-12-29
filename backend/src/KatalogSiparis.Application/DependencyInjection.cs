@@ -36,6 +36,7 @@ public static class DependencyInjection
 
         services.AddScoped<AuthService>();
         services.AddScoped<UserService>();
+        services.AddScoped<FirstAdminService>();
         services.AddScoped<CustomerService>();
         services.AddScoped<PriceListService>();
         services.AddScoped<CustomerPriceService>();

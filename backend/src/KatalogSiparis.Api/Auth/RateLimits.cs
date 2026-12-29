@@ -1,12 +1,13 @@
 using System.Threading.RateLimiting;
+using KatalogSiparis.Infrastructure.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace KatalogSiparis.Api.Auth;
 
 /// <summary>
 /// Yerleşik rate limiting. Giriş ucu IP başına sıkı (kaba kuvvet denemesine karşı; hesap kilidiyle birlikte),
-/// token yenileme daha gevşek. Limitler "RateLimiting" bölümünden ayarlanır.
-/// Not: sunucu bir ters vekil (proxy) arkasına konursa gerçek IP için ForwardedHeaders ayarlanmalı (Faz 10).
+/// token yenileme daha gevşek. Ayrıca bütün uçlarda kullanıcı (girişsizse IP) başına genel bir üst sınır vardır.
+/// Limitler "RateLimiting" bölümünden ayarlanır. Proxy arkasında gerçek IP için "Proxy:KnownProxies" doldurulmalıdır.
 /// </summary>
 public static class RateLimits
 {
@@ -17,10 +18,12 @@ public static class RateLimits
     {
         var login = configuration.GetSection("RateLimiting:Login").Get<WindowLimit>() ?? new WindowLimit(5, 60);
         var refresh = configuration.GetSection("RateLimiting:Refresh").Get<WindowLimit>() ?? new WindowLimit(30, 60);
+        var global = configuration.GetSection("RateLimiting:Global").Get<WindowLimit>() ?? new WindowLimit(600, 60);
 
         return services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => ByUserOrIp(ctx, global));
             options.AddPolicy(Login, ctx => ByIp(ctx, login));
             options.AddPolicy(Refresh, ctx => ByIp(ctx, refresh));
             options.OnRejected = (context, _) =>
@@ -35,9 +38,15 @@ public static class RateLimits
         });
     }
 
+    private static RateLimitPartition<string> ByUserOrIp(HttpContext ctx, WindowLimit limit) =>
+        ctx.User.FindFirst(AppClaims.UserId)?.Value is { } userId ? Window($"user:{userId}", limit) : ByIp(ctx, limit);
+
     private static RateLimitPartition<string> ByIp(HttpContext ctx, WindowLimit limit) =>
+        Window(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown", limit);
+
+    private static RateLimitPartition<string> Window(string key, WindowLimit limit) =>
         RateLimitPartition.GetFixedWindowLimiter(
-            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            key,
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = limit.PermitLimit,

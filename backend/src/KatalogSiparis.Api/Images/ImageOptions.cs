@@ -20,7 +20,7 @@ public sealed class ImageOptions
 
     /// <summary>
     /// Görsel adreslerinin başı, ör. https://api.ornek.com. Boşsa isteğin adresi kullanılır.
-    /// Ters vekil (proxy) arkasında host başlığına güvenmemek için üretimde doldurulmalı (Faz 10).
+    /// Ters vekil (proxy) arkasında host başlığına güvenmemek için üretimde zorunludur (ProductionChecks).
     /// </summary>
     public string? PublicBaseUrl { get; set; }
 
