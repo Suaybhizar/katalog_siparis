@@ -41,7 +41,10 @@ jobs:
 
       # Release pakette sahte mod kapali ve demo sifresi/hesaplari yok.
       - name: Release web derlemesi
-        run: flutter build web --release --dart-define=USE_FAKE_API=false
+        run: >-
+          flutter build web --release --csp --no-web-resources-cdn
+          --dart-define=USE_FAKE_API=false
+          --dart-define=API_BASE_URL=https://ornek.invalid/api/v1
 
       - name: Release paketinde demo bilgisi yok
         run: dart run tool/check_release_bundle.dart build/web
@@ -49,7 +52,7 @@ jobs:
   android:
     name: Android derlemesi
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
 
     steps:
       - name: Kodu al
@@ -72,13 +75,23 @@ jobs:
         run: flutter pub get
 
       # Barkod motoru (zxing-cpp) burada NDK ile derlenir.
-      - name: APK derle
-        run: flutter build apk --debug
+      # Imza anahtari CI'da yok: paket imzasiz kalir, kurulamaz. R8 ayarlari
+      # ve kaynak kuculme yalnizca release derlemede calisir.
+      - name: Release APK derle (imzasiz)
+        run: >-
+          flutter build apk --release
+          --dart-define=USE_FAKE_API=false
+          --dart-define=API_BASE_URL=https://ornek.invalid/api/v1
+
+      - name: Release paketinde demo bilgisi yok
+        run: |
+          unzip -q build/app/outputs/flutter-apk/app-release.apk -d apk-icerik
+          dart run tool/check_release_bundle.dart apk-icerik
 
       # Birlesmis manifest'te beklenmeyen izin olmasin (camera paketi getirir).
       - name: Gereksiz izin yok
         run: |
-          apk=build/app/outputs/flutter-apk/app-debug.apk
+          apk=build/app/outputs/flutter-apk/app-release.apk
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$aapt" dump permissions "$apk" | tee permissions.txt
           grep -q "android.permission.CAMERA" permissions.txt
