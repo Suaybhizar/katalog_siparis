@@ -12,7 +12,8 @@ const _extensions = ['.js', '.mjs', '.wasm', '.json', '.so', '.dex'];
 
 Future<void> main(List<String> args) async {
   if (args.length != 1) {
-    stderr.writeln('Kullanim: dart run tool/check_release_bundle.dart <klasor>');
+    stderr
+        .writeln('Kullanim: dart run tool/check_release_bundle.dart <klasor>');
     exit(2);
   }
   final root = Directory(args.single);
