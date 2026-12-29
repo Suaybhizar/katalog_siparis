@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Uygulama ikonunun kaynagi. PNG'ler tool/icon/render.sh ile uretilir.
+     #full: kare, #round: koseli (eski Android), #fg: seffaf on katman. -->
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: AppSerif; src: url(../../assets/fonts/DMSerifDisplay-Regular.ttf); }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  svg { width: 100vw; height: 100vh; display: block; }
+</style>
+<svg viewBox="0 0 108 108">
+  <rect id="bg" width="108" height="108" fill="#4B1F37"/>
+  <g id="mark">
+    <text x="51" y="72" text-anchor="middle" font-family="AppSerif" font-size="54" fill="#F6F1EB">K</text>
+    <circle cx="77" cy="68.5" r="4" fill="#D9B98A"/>
+  </g>
+</svg>
+<script>
+  const mode = location.hash.slice(1);
+  const mark = document.getElementById('mark');
+  const bg = document.getElementById('bg');
+  // Uyarlanabilir ikonun kenari kirpilir; tam ikonlarda isaret buyutulur.
+  if (mode === 'fg') bg.remove();
+  else mark.setAttribute('transform', 'translate(54 54) scale(1.35) translate(-54 -54)');
+  if (mode === 'round') bg.setAttribute('rx', 22);
+</script>

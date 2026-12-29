@@ -7,7 +7,12 @@ import 'app.dart';
 import 'core/config/env.dart';
 
 void main() {
-  ensureSafeConfig(releaseMode: kReleaseMode, useFakeApi: Env.useFakeApi);
+  ensureSafeConfig(
+    releaseMode: kReleaseMode,
+    useFakeApi: Env.useFakeApi,
+    hasApiBaseUrl: Env.hasApiBaseUrl,
+    apiBaseUrl: Env.apiBaseUrl,
+  );
   _registerFontLicenses();
   runApp(const ProviderScope(child: App()));
 }

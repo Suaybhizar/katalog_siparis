@@ -1,12 +1,12 @@
 {
-    "name": "katalog_siparis",
-    "short_name": "katalog_siparis",
+    "name": "Katalog Sipariş",
+    "short_name": "Katalog",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F6F1EB",
+    "theme_color": "#4B1F37",
+    "description": "Katalog ve sipariş uygulaması",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

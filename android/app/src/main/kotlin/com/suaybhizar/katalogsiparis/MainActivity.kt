@@ -1,4 +1,4 @@
-package com.sirketadi.katalog_siparis
+package com.suaybhizar.katalogsiparis
 
 import android.content.ActivityNotFoundException
 import android.content.Intent

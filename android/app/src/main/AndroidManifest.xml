@@ -17,7 +17,7 @@
     <!-- Yedekleme kapali: musteri fiyatlari ve bekleyen siparisler cihazdan
          cikmaz (D-050). Android 12+ icin ayrica dataExtractionRules gerekir. -->
     <application
-        android:label="katalog_siparis"
+        android:label="Katalog Sipariş"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

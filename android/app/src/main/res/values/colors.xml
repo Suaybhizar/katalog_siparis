@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- lib/core/theme/app_colors.dart ile ayni. -->
+<resources>
+    <color name="plum">#4B1F37</color>
+    <color name="porcelain">#F6F1EB</color>
+</resources>

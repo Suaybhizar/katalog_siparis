@@ -5,23 +5,48 @@ import 'package:katalog_siparis/features/auth/data/fake_auth_repository.dart';
 
 void main() {
   group('ensureSafeConfig', () {
+    void check({
+      bool release = true,
+      bool fake = false,
+      bool given = true,
+      String url = 'https://api.ornek.com/api/v1',
+    }) =>
+        ensureSafeConfig(
+            releaseMode: release,
+            useFakeApi: fake,
+            hasApiBaseUrl: given,
+            apiBaseUrl: url);
+
+    Matcher failsWith(String text) => throwsA(
+        isA<StateError>().having((e) => e.message, 'message', contains(text)));
+
     test('release derlemede sahte mod acilmaz', () {
-      expect(
-        () => ensureSafeConfig(releaseMode: true, useFakeApi: true),
-        throwsA(isA<StateError>()
-            .having((e) => e.message, 'message', contains('USE_FAKE_API'))),
-      );
+      expect(() => check(fake: true), failsWith('USE_FAKE_API'));
     });
 
-    test('release derlemede gercek API ile acilir', () {
-      expect(() => ensureSafeConfig(releaseMode: true, useFakeApi: false),
-          returnsNormally);
+    test('release derlemede https API ile acilir', () {
+      expect(check, returnsNormally);
     });
 
-    test('debug derlemede sahte mod acilir', () {
-      expect(() => ensureSafeConfig(releaseMode: false, useFakeApi: true),
-          returnsNormally);
-      expect(() => ensureSafeConfig(releaseMode: false, useFakeApi: false),
+    test('release derlemede adres verilmezse acilmaz', () {
+      expect(() => check(given: false), failsWith('API_BASE_URL'));
+    });
+
+    test('release derlemede http yalnizca yerel adreste', () {
+      for (final url in ['http://api.ornek.com/api/v1', '', '/api/v1']) {
+        expect(() => check(url: url), failsWith('API_BASE_URL'), reason: url);
+      }
+      for (final host in [
+        'localhost:5000',
+        '127.0.0.1:5000',
+        '10.0.2.2:5000'
+      ]) {
+        expect(() => check(url: 'http://$host/api/v1'), returnsNormally);
+      }
+    });
+
+    test('debug derlemede sahte mod ve varsayilan adres serbest', () {
+      expect(() => check(release: false, fake: true, given: false),
           returnsNormally);
     });
   });
