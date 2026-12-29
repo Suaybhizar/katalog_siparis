@@ -409,3 +409,15 @@
 
 **Neden:** Fiyatı göndermeden önce ayrı bir istekle sormak, iki istek arasında fiyatın değişmesine açık kalırdı. Karşılaştırmayı sunucu sipariş açarken yapınca bu boşluk yok. "Toplamı her zaman sunucu hesaplar" kuralı bozulmaz: gönderilen toplam bir siparişi yalnızca durdurabilir.
 **Bilinen sınırlar:** Uygulama kapalıyken gönderim yapılmaz. Gönderilmemiş sepet uygulama kapanınca kaybolur; kuyruktaki sipariş kaybolmaz.
+
+## D-052 · Satış raporları: iptal hariç her sipariş, tek sorguda liste ve toplam, grafikler paketsiz
+**Tarih:** 2026-12-29
+**Karar:** (Kullanıcı kararları: raporları Admin ve Personel görür; satış iptal dışındaki her sipariştir; en çok satanlar önce tutara göre sıralanır; Excel indirme şimdilik yok.)
+- `GET /reports/customer-sales` ve `GET /reports/top-products` eklendi; `order-summary` yanıtına aylık toplamlar (`months`) geldi. Aralık kuralları D-042 ile aynı. `limit` en fazla 100, `sort` yalnızca `amount` veya `quantity`.
+- Müşteri ve ürün gruplaması SQL'de yapılır, müşteri veya ürün başına tek satır döner. Sıralama ve toplam bu satırlardan hesaplanır; liste ile toplam aynı sorgudan geldiği için birbirini tutar. Listeye girmeyenler ekranda "Diğer" satırında toplanır.
+- Silinmiş müşteri ve ürünün satışı raporda kalır. Gruplama kimlikle yapılır, adlar sorgu filtresi kapatılarak ayrıca okunur. Müşteriden yalnızca kod ve unvan döner (KVKK).
+- Müşteri satışları KDV dahil tutara göre sıralanır, KDV hariç tutar da yazar. Ürün tutarı KDV hariç ve iskonto düşülmüştür (`LineTotalExVat`).
+- Grafikler `features/reports/presentation/widgets` altındaki iki küçük widget'tır; grafik paketi eklenmedi. Siparişsiz gün ve aylar 0 olarak görünür. Aynı değerler grafiğin altındaki tabloda da vardır.
+
+**Neden:** Raporlar aynı satış tanımını kullanınca toplamları birbirini tutar; bu, entegrasyon testiyle kanıtlanır. Silinen müşteriyi rapordan düşürmek geçmiş ciroyu değiştirirdi. İki basit çubuk türü için paket eklemek, `material_ui` kullanan uygulamada gereksiz uyum riskiydi.
+**Bilinen sınırlar:** 100'den sonraki müşteri ve ürünler tek tek listelenmez. Ürün adı güncel addır, siparişteki kopya ad farklı olabilir. Raporlar çevrimdışı çalışmaz.

@@ -36,8 +36,10 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Katalog kartlarında küçük boyutlu görsel (en fazla 320 px WebP)
 - [ ] **Faz 7 — Barkod okuma:** kamera (Android) ve elle giriş (web dahil) ile ürün bulma, adet seçip sepete ekleme. Kod ve testler hazır, emülatörde doğrulandı, gerçek telefonda deneme bekliyor
 - [x] **Faz 8 — Çevrimdışı katalog (Android):** internet yokken katalog ve müşteri fiyatları cihazdan açılır; sipariş kuyruğa girer, bağlantı gelince bir kez gönderilir, fiyat değiştiyse onay istenir. Emülatörde doğrulandı, gerçek telefonda deneme bekliyor
-- [ ] **Faz 9 — Raporlar**
-  - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım
+- [x] **Faz 9 — Raporlar:** Yönetim sekmesinde Admin ve Personel için üç rapor, grafiklerle
+  - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım; günlük ve aylık grafik
+  - [x] Müşteri satışları: müşteri başına sipariş sayısı ve tutar, büyükten küçüğe
+  - [x] En çok satanlar: tutara veya adete göre ürün sıralaması
 - [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).

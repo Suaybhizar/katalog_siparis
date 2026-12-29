@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-27 · **Son biten faz:** 8 (gerçek telefonda deneme bekliyor) · **Açık kalan:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
+**Son güncelleme:** 2026-12-29 · **Son biten faz:** 9 (elle deneme bekliyor) · **Açık kalan:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
 
 ## Faz durumu
 
@@ -19,7 +19,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 6 | Yönetim, Excel aktarımı, görsel yükleme | ✅ Tamamlandı (2026-12-24); elle deneme bekliyor. Plan: [faz-6-plan.md](faz-6-plan.md) |
 | 7 | Barkod okuma | 🟡 Emülatörde doğrulandı (2026-12-26); gerçek telefonda deneme bekliyor. Plan: [faz-7-plan.md](faz-7-plan.md) |
 | 8 | Çevrimdışı katalog ve sipariş kuyruğu (Android) | ✅ Tamamlandı (2026-12-27); gerçek telefonda deneme bekliyor. Plan: [faz-8-plan.md](faz-8-plan.md) |
-| 9 | Raporlar | 🟡 Öne alındı: sipariş özeti (2026-12-23) |
+| 9 | Raporlar ve grafikler | ✅ Tamamlandı (2026-12-29); elle deneme bekliyor. Plan: [faz-9-plan.md](faz-9-plan.md) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
 | 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | — (2026-12-23'te eklendi; biçimi bu fazda kararlaştırılacak) |
 
@@ -571,6 +571,25 @@ Görevler: [faz-8-plan.md](faz-8-plan.md). Kararlar: D-050, D-051. Yalnızca And
 - Gönderim yalnızca uygulama açıkken yapılır. Uygulama açılmadan kaybolan telefondaki veri uzaktan silinemez.
 - Daha önce açılmamış görseller çevrimdışıyken yer tutucu görünür.
 
+## Faz 9 — Raporlar ve grafikler (2026-12-29)
+Plan: [faz-9-plan.md](faz-9-plan.md). Karar: D-052. Migration ve yeni paket yok. Faz 6, 7 ve 8'in elle denemeleri açıkken, kullanıcı onayıyla başlandı.
+
+- API: `order-summary` yanıtında aylık toplamlar; yeni `GET /reports/customer-sales` ve `GET /reports/top-products`.
+- Uygulama: Sipariş özetinde günlük/aylık grafik ve "Son 12 ay"; yeni "Müşteri satışları" ve "En çok satanlar" ekranları.
+
+**Bitti tanımı**
+- [x] Günlük/aylık sipariş, müşteri bazlı satış, en çok satanlar: `ReportsTests`, `SalesReportsTests`; üç raporun toplamları birbirini tutuyor (iptal hariç, silinmiş müşteri ve ürün dahil)
+- [x] Yönetici panelinde grafikler: üç rapor ekranının widget testleri; yerleşim sahte veriyle görüntü alınarak bakıldı
+
+**Güvenlik (Bölüm 8, bu fazın maddeleri)**
+- [x] Uçlar yalnızca Admin ve Personele açık; Temsilci ve Bayi 403, girişsiz 401 (testli). Sorgu ayrıca `OrderAccess` ile daraltılıyor
+- [x] `limit` en fazla 100, aralık en fazla 366 gün, `sort` iki sabit değer; ham SQL yok
+- [x] KVKK: müşteriden yalnızca kod ve unvan döner (testli)
+
+**Son doğrulama:** Flutter 652, backend 343 birim + 471 entegrasyon testi geçti; `flutter analyze` temiz; `dotnet list package --vulnerable` temiz.
+
+**Bilinen sınırlar:** Chrome + gerçek API ile elle denenmedi. 100'den sonraki kayıtlar "Diğer" satırında toplanır. Raporlar çevrimdışı çalışmaz, Excel'e aktarılmaz.
+
 ## Sıradaki adım
 0. **Faz 7'yi bitir:** telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı. **Aynı telefonda Faz 8:** uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, bağlantı gelince tek sipariş.
 1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
@@ -578,5 +597,6 @@ Görevler: [faz-8-plan.md](faz-8-plan.md). Kararlar: D-050, D-051. Yalnızca And
 3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
 4. **`integration_test`'i cihazda çalıştır:** `flutter test integration_test -d <id>`.
 5. **Sipariş özetini elle dene:** Admin ve Personel ile Yönetim → Sipariş özeti.
-6. **Faz 9:** raporlar (`/faz-planla 9`), telefon denemelerinden sonra.
-7. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
+6. **Faz 9'u elle dene (Chrome + API):** Admin ve Personel ile üç raporu aç; Günlük/Aylık, Tutar/Adet ve "Son 12 ay". Bir siparişi iptal et, Yönetim'e dön: tutar üç rapordan da düşmeli. Temsilci ve Bayi Yönetim'i görmemeli.
+7. **Faz 10:** sağlamlaştırma (`/faz-planla 10`), yukarıdaki elle denemelerden sonra.
+8. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
