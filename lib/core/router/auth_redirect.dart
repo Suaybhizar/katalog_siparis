@@ -2,7 +2,7 @@ import '../../features/auth/domain/auth_session.dart';
 
 /// Router korumasi (saf fonksiyon, arayuzsuz test edilir).
 ///
-/// - Oturum yukleniyor: acilis ekrani, gidilmek istenen adres `from`'da.
+/// - Oturum henuz bilinmiyor (yukleniyor veya okunamadi): acilis ekrani, gidilmek istenen adres `from`'da.
 /// - Giris yok: /login, sonra `from` adresine donulur.
 /// - Bayi musteri secimine giremez; musterisi sabittir (D-044).
 /// - Yonetim ekranlarini (/admin) admin acar; Personel yalnizca /admin ve

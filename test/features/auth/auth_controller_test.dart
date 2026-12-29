@@ -26,7 +26,7 @@ class _CountingRepository extends FakeAuthRepository {
   void Function()? beforeResult;
 
   @override
-  Future<AuthSession> refresh(String refreshToken) async {
+  Future<AuthSession> refresh(String? refreshToken) async {
     refreshCalls++;
     await gate?.future;
     beforeResult?.call();

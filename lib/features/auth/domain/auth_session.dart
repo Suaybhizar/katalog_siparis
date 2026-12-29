@@ -25,14 +25,16 @@ class AuthSession {
     required this.user,
     required this.accessToken,
     required this.accessTokenExpiresAt,
-    required this.refreshToken,
+    this.refreshToken,
     required this.refreshTokenExpiresAt,
   });
 
   final AppUser user;
   final String accessToken;
   final DateTime accessTokenExpiresAt;
-  final String refreshToken;
+
+  /// Web'de null: HttpOnly cerezdedir, uygulama goremez (D-054).
+  final String? refreshToken;
   final DateTime refreshTokenExpiresAt;
 
   bool isRefreshExpired(DateTime now) => !refreshTokenExpiresAt.isAfter(now);

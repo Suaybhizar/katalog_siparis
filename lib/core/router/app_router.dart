@@ -84,7 +84,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final auth = ref.read(authControllerProvider);
       return authRedirect(
-        loading: auth.isLoading && !auth.hasValue,
+        // Hata da dahil: acilis ekrani yeniden denetir.
+        loading: !auth.hasValue,
         user: auth.valueOrNull?.user,
         uri: state.uri,
       );

@@ -16,7 +16,7 @@ abstract final class AuthSessionDto {
       ),
       accessToken: json['accessToken'] as String,
       accessTokenExpiresAt: _utc(json['accessTokenExpiresAt'] as String),
-      refreshToken: json['refreshToken'] as String,
+      refreshToken: json['refreshToken'] as String?,
       refreshTokenExpiresAt: _utc(json['refreshTokenExpiresAt'] as String),
     );
   }

@@ -6,10 +6,12 @@ abstract interface class AuthRepository {
 
   /// Refresh token'i yenisiyle degistirir. Oturum gecersizse
   /// [AuthException] (sessionExpired) firlatir.
-  Future<AuthSession> refresh(String refreshToken);
+  /// Web'de token cerezde oldugu icin null verilir (D-054).
+  Future<AuthSession> refresh(String? refreshToken);
 
-  /// Refresh token'i sunucuda iptal eder. Hata olsa da cikis yapilir.
-  Future<void> signOut(String refreshToken);
+  /// Refresh token'i sunucuda iptal eder. false: sunucuya ulasilamadi;
+  /// cihazda yine de cikis yapilir.
+  Future<bool> signOut(String? refreshToken);
 }
 
 /// Kullaniciya gosterilecek Turkce mesajla kimlik dogrulama hatasi.

@@ -57,8 +57,9 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> refresh(String refreshToken) async {
-    final id = int.tryParse(refreshToken.split('-').elementAtOrNull(2) ?? '');
+  Future<AuthSession> refresh(String? refreshToken) async {
+    final id =
+        int.tryParse((refreshToken ?? '').split('-').elementAtOrNull(2) ?? '');
     final user = demoUsers.where((u) => u.id == id).firstOrNull;
     if (user == null) {
       throw const AuthException(
@@ -69,7 +70,7 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> signOut(String refreshToken) async {}
+  Future<bool> signOut(String? refreshToken) async => true;
 
   AuthSession _session(AppUser user) {
     final now = _clock().toUtc();

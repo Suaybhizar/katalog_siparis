@@ -3,9 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Oturum bilgisinin (token'lar + kullanici) saklandigi yer.
 ///
-/// Uygulamada flutter_secure_storage kullanilir: Android'de Keystore ile
-/// sifrelenir. Web'de tarayici deposunda (WebCrypto ile sifreli) durur;
-/// bu sayfadaki bir XSS acigina karsi tam koruma saglamaz (D-026).
+/// Android'de flutter_secure_storage kullanilir (Keystore ile sifreli, D-026).
+/// Web'de gercek API ile token buraya yazilmaz: refresh token HttpOnly
+/// cerezde, access token bellektedir (D-054).
 /// SharedPreferences kullanilmaz (CLAUDE.md §8).
 abstract interface class TokenStorage {
   Future<String?> read();
