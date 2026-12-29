@@ -85,8 +85,9 @@ try
         });
     });
 
-    const string corsPolicy = "Client";
-    builder.Services.AddCors(options => options.AddPolicy(corsPolicy, policy =>
+    builder.Services.Configure<RefreshCookieOptions>(builder.Configuration.GetSection(RefreshCookieOptions.SectionName));
+    builder.Services.AddSingleton<RefreshCookie>();
+    builder.Services.AddCors(options => options.AddPolicy(CorsPolicies.Client, policy =>
     {
         if (builder.Environment.IsDevelopment())
         {
@@ -98,7 +99,8 @@ try
             policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? []);
         }
 
-        policy.AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName);
+        // Kimlik bilgisi (oturum çerezi) yalnızca yukarıdaki adreslere açıktır.
+        policy.AllowCredentials().AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName);
     }));
 
     var app = builder.Build();
@@ -128,7 +130,7 @@ try
     }
 
     app.UseHttpsRedirection();
-    app.UseCors(corsPolicy);
+    app.UseCors(CorsPolicies.Client);
 
     // Ürün görselleri anonim (tarayıcıdaki <img> Bearer gönderemez; görsel gizli değil, D-031).
     // CORS'tan sonra: Flutter web (CanvasKit) görselleri fetch ile çeker, izin başlığı gerekir.
@@ -148,6 +150,8 @@ try
         ServeUnknownFileTypes = false,
         OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "public, max-age=86400",
     });
+
+    app.UseWebApp(app.Configuration, app.Environment);
 
     app.UseAuthentication();
     app.UseAuthorization();
