@@ -76,4 +76,26 @@ public sealed class OrderSummaryReportTests
         report.TotalGrandTotal.Should().Be(0m);
         report.ByStatus.Should().BeEmpty();
     }
+
+    [Fact]
+    public void Months_follow_istanbul_month_and_add_up_to_day_totals()
+    {
+        var rows = new[]
+        {
+            Row(2026, 10, 31, 20, 59, 10m),     // Istanbul 31.10 23:59
+            Row(2026, 10, 31, 21, 0, 20.50m),   // Istanbul 01.11 00:00
+            Row(2026, 11, 15, 9, 0, 5m),
+            Row(2026, 11, 16, 9, 0, 900m, OrderStatus.Cancelled),
+            Row(2026, 12, 31, 21, 0, 7.25m),    // Istanbul 01.01.2027
+        };
+
+        var report = OrderSummaryReport.Build(new DateOnly(2026, 10, 1), new DateOnly(2027, 1, 31), rows);
+
+        report.Months.Should().Equal(
+            new MonthlyOrderTotalDto(new DateOnly(2026, 10, 1), 1, 10m),
+            new MonthlyOrderTotalDto(new DateOnly(2026, 11, 1), 2, 25.50m),
+            new MonthlyOrderTotalDto(new DateOnly(2027, 1, 1), 1, 7.25m));
+        report.Months.Sum(m => m.GrandTotal).Should().Be(report.TotalGrandTotal);
+        report.Months.Sum(m => m.OrderCount).Should().Be(report.TotalOrderCount);
+    }
 }

@@ -88,6 +88,12 @@ public sealed class ReportsTests(ApiFactory factory)
             new DailyOrderTotalDto(day2, 1, 5.25m));
         report.TotalOrderCount.Should().Be(3);
         report.TotalGrandTotal.Should().Be(125.35m);
+        // İki gün farklı aylara düşebilir.
+        var month1 = new DateOnly(Day1.Year, Day1.Month, 1);
+        var month2 = new DateOnly(day2.Year, day2.Month, 1);
+        report.Months.Should().Equal(month1 == month2
+            ? [new MonthlyOrderTotalDto(month1, 3, 125.35m)]
+            : new MonthlyOrderTotalDto[] { new(month1, 2, 120.10m), new(month2, 1, 5.25m) });
         report.ByStatus.Should().Equal(
             new StatusOrderTotalDto(OrderStatus.Submitted, 1, 100.10m),
             new StatusOrderTotalDto(OrderStatus.Approved, 1, 5.25m),

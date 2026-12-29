@@ -9,7 +9,8 @@ namespace KatalogSiparis.Application.Reports;
 /// Sipariş özeti: tarih aralığında (iki uç dahil, Istanbul günü) günlere göre sipariş sayısı ve KDV dahil toplam.
 /// Yalnızca siparişi olan günler listelenir, eskiden yeniye. Tutarlar metin (D-030).
 /// Günler ve toplamlar iptalleri içermez; <see cref="ByStatus"/> iptaller dahil, siparişi olan durumları akış
-/// sırasıyla verir (D-045).
+/// sırasıyla verir (D-045). <see cref="Months"/> aynı günlerin aylık toplamıdır; aralık ay ortasında başlarsa
+/// o ayın yalnızca aralıktaki günleri sayılır.
 /// </summary>
 public sealed record OrderSummaryReportDto(
     DateOnly From,
@@ -17,7 +18,8 @@ public sealed record OrderSummaryReportDto(
     IReadOnlyList<DailyOrderTotalDto> Days,
     int TotalOrderCount,
     [property: JsonConverter(typeof(MoneyJsonConverter))] decimal TotalGrandTotal,
-    IReadOnlyList<StatusOrderTotalDto> ByStatus);
+    IReadOnlyList<StatusOrderTotalDto> ByStatus,
+    IReadOnlyList<MonthlyOrderTotalDto> Months);
 
 public sealed record StatusOrderTotalDto(
     OrderStatus Status,
@@ -26,6 +28,12 @@ public sealed record StatusOrderTotalDto(
 
 public sealed record DailyOrderTotalDto(
     DateOnly Date,
+    int OrderCount,
+    [property: JsonConverter(typeof(MoneyJsonConverter))] decimal GrandTotal);
+
+/// <param name="Month">Ayın ilk günü.</param>
+public sealed record MonthlyOrderTotalDto(
+    DateOnly Month,
     int OrderCount,
     [property: JsonConverter(typeof(MoneyJsonConverter))] decimal GrandTotal);
 
@@ -50,12 +58,16 @@ public static class OrderSummaryReport
             .OrderBy(g => g.Key)
             .Select(g => new DailyOrderTotalDto(g.Key, g.Count(), g.Sum(r => r.GrandTotal)))
             .ToList();
+        var months = days
+            .GroupBy(d => new DateOnly(d.Date.Year, d.Date.Month, 1))
+            .Select(g => new MonthlyOrderTotalDto(g.Key, g.Sum(d => d.OrderCount), g.Sum(d => d.GrandTotal)))
+            .ToList();
         var byStatus = inRange
             .GroupBy(r => r.Status)
             .OrderBy(g => g.Key)
             .Select(g => new StatusOrderTotalDto(g.Key, g.Count(), g.Sum(r => r.GrandTotal)))
             .ToList();
         return new OrderSummaryReportDto(
-            from, to, days, days.Sum(d => d.OrderCount), days.Sum(d => d.GrandTotal), byStatus);
+            from, to, days, days.Sum(d => d.OrderCount), days.Sum(d => d.GrandTotal), byStatus, months);
     }
 }
