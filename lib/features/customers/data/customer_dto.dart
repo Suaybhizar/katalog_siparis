@@ -1,6 +1,7 @@
 import '../domain/customer.dart';
 import '../domain/customer_detail.dart';
 import '../domain/customer_query.dart';
+import '../domain/deleted_customer.dart';
 
 /// API'nin musteri JSON'u (GET/POST/PUT /customers). Alan adlari ASP.NET
 /// Core'un camelCase ciktisina gore; API degisirse yalnizca bu dosya degisir.
@@ -41,6 +42,17 @@ CustomerDetail customerDetailFromJson(Map<String, dynamic> json) =>
       salesRepName: json['salesRepName'] as String?,
       isActive: json['isActive'] as bool? ?? true,
       // byte[] JSON'da base64 metin olarak gelir.
+      rowVersion: json['rowVersion'] as String,
+    );
+
+DeletedCustomer deletedCustomerFromJson(Map<String, dynamic> json) =>
+    DeletedCustomer(
+      id: (json['id'] as num).toInt().toString(),
+      code: json['code'] as String,
+      name: json['title'] as String,
+      city: json['city'] as String?,
+      deletedAt: DateTime.tryParse(json['deletedAt'] as String? ?? ''),
+      anonymizedAt: DateTime.tryParse(json['anonymizedAt'] as String? ?? ''),
       rowVersion: json['rowVersion'] as String,
     );
 

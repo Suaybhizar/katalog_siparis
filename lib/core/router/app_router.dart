@@ -10,6 +10,7 @@ import '../../features/reports/presentation/order_summary_screen.dart';
 import '../../features/reports/presentation/top_products_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
+import '../../features/customers/presentation/admin/deleted_customers_screen.dart';
 import '../../features/pricing/presentation/customer_prices_screen.dart';
 import '../../features/pricing/presentation/price_list_form_screen.dart';
 import '../../features/pricing/presentation/price_list_items_screen.dart';
@@ -57,7 +58,7 @@ import 'auth_redirect.dart';
 ///   /admin/catalog        Marka ve kategoriler
 ///   /admin/imports[/:id]  Excel aktarimi ve sonucu
 ///   /admin/users[/new|/:id]  Kullanici yonetimi
-///   /admin/customers[/new|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
+///   /admin/customers[/new|/deleted|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
 ///   /login                 Giris
 ///   /splash                Acilista oturum okunurken
@@ -258,6 +259,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       GoRoute(
                         path: 'new',
                         builder: (context, state) => const CustomerFormScreen(),
+                      ),
+                      GoRoute(
+                        path: 'deleted',
+                        builder: (context, state) =>
+                            const DeletedCustomersScreen(),
                       ),
                       GoRoute(
                         path: ':id',

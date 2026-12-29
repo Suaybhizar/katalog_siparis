@@ -10,6 +10,7 @@ import '../application/report_providers.dart';
 import '../domain/order_summary_report.dart';
 import 'widgets/report_card.dart';
 import 'widgets/report_format.dart';
+import 'widgets/report_download.dart';
 import 'widgets/report_range_picker.dart';
 import 'widgets/report_scaffold.dart';
 import 'widgets/time_bar_chart.dart';
@@ -28,6 +29,12 @@ class OrderSummaryScreen extends ConsumerWidget {
       report: ref.watch(orderSummaryProvider),
       onReload: () => ref.invalidate(orderSummaryProvider),
       onRefresh: () => ref.refresh(orderSummaryProvider.future),
+      excelFileName: 'siparis-ozeti.xlsx',
+      onDownload: () => downloadReport(
+        ref,
+        'order-summary',
+        ref.read(orderSummaryRangeProvider),
+      ),
       filters: ReportRangePicker(
         range: ref.watch(orderSummaryRangeProvider),
         onChanged: (range) =>

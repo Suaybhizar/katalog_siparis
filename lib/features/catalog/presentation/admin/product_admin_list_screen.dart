@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/excel/excel_download_button.dart';
+import '../../../../core/excel/excel_transfer.dart';
 import '../../../../core/formatting/price_format.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/paging/paged_list_parts.dart';
@@ -13,16 +15,26 @@ import '../../domain/admin_product.dart';
 import 'product_filter_fields.dart';
 
 /// Yonetim: tum urunler (pasifler dahil). Yalnizca admin.
-class ProductAdminListScreen extends StatelessWidget {
+class ProductAdminListScreen extends ConsumerWidget {
   const ProductAdminListScreen({super.key});
 
   /// Son satira bu kadar kala sonraki sayfa istenir.
   static const prefetchDistance = 5;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ürünler')),
+      appBar: AppBar(
+        title: const Text('Ürünler'),
+        actions: [
+          // Filtreden bagimsiz hepsi; duzeltilip Excel aktarimiyla yuklenir.
+          ExcelDownloadButton.icon(
+            label: 'Tüm ürünleri Excel indir',
+            fileName: 'urunler.xlsx',
+            download: () => ref.read(excelExporterProvider)('products.xlsx'),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('/admin/products/new'),
         icon: const Icon(Icons.add),

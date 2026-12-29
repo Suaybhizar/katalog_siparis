@@ -7,6 +7,7 @@ import '../application/report_providers.dart';
 import '../domain/sales_reports.dart';
 import 'widgets/ranked_bar_list.dart';
 import 'widgets/report_format.dart';
+import 'widgets/report_download.dart';
 import 'widgets/report_range_picker.dart';
 import 'widgets/report_scaffold.dart';
 
@@ -22,6 +23,12 @@ class CustomerSalesScreen extends ConsumerWidget {
       report: ref.watch(customerSalesProvider),
       onReload: () => ref.invalidate(customerSalesProvider),
       onRefresh: () => ref.refresh(customerSalesProvider.future),
+      excelFileName: 'musteri-satislari.xlsx',
+      onDownload: () => downloadReport(
+        ref,
+        'customer-sales',
+        ref.read(customerSalesRangeProvider),
+      ),
       filters: ReportRangePicker(
         range: ref.watch(customerSalesRangeProvider),
         onChanged: (range) =>

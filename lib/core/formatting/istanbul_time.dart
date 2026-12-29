@@ -14,6 +14,13 @@ DateTime istanbulDateOf(DateTime instant) {
 DateTime istanbulDayStartUtc(DateTime day) =>
     DateTime.utc(day.year, day.month, day.day).subtract(istanbulOffset);
 
+/// API tarih parametresi: "2026-12-23" (saatsiz gun).
+String formatApiDate(DateTime day) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${day.year.toString().padLeft(4, '0')}-${two(day.month)}-'
+      '${two(day.day)}';
+}
+
 /// "15.12.2026" (Istanbul gunu).
 String formatIstanbulDate(DateTime instant) {
   final d = istanbulDateOf(instant);

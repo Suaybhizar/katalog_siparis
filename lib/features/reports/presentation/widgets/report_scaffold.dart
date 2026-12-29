@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/excel/excel_download_button.dart';
 import '../../../../core/network/api_error.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/status_view.dart';
@@ -15,6 +18,8 @@ class ReportScaffold<T> extends StatelessWidget {
     required this.onReload,
     required this.onRefresh,
     required this.filters,
+    required this.excelFileName,
+    required this.onDownload,
     required this.isEmpty,
     required this.builder,
   });
@@ -28,6 +33,10 @@ class ReportScaffold<T> extends StatelessWidget {
   /// Aşağı çekerek yenileme; yeni veri gelince tamamlanır.
   final Future<void> Function() onRefresh;
   final Widget filters;
+  final String excelFileName;
+
+  /// Ekrandaki aralığın Excel dosyası.
+  final Future<Uint8List?> Function() onDownload;
   final bool Function(T) isEmpty;
   final Widget Function(T) builder;
 
@@ -39,6 +48,10 @@ class ReportScaffold<T> extends StatelessWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          ExcelDownloadButton.icon(
+            fileName: excelFileName,
+            download: onDownload,
+          ),
           IconButton(
             tooltip: 'Yenile',
             icon: const Icon(Icons.refresh_rounded),

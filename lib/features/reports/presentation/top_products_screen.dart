@@ -7,6 +7,7 @@ import '../application/report_providers.dart';
 import '../domain/sales_reports.dart';
 import 'widgets/ranked_bar_list.dart';
 import 'widgets/report_format.dart';
+import 'widgets/report_download.dart';
 import 'widgets/report_range_picker.dart';
 import 'widgets/report_scaffold.dart';
 
@@ -44,6 +45,13 @@ class TopProductsScreen extends ConsumerWidget {
       report: ref.watch(topProductsProvider),
       onReload: () => ref.invalidate(topProductsProvider),
       onRefresh: () => ref.refresh(topProductsProvider.future),
+      excelFileName: 'en-cok-satanlar.xlsx',
+      onDownload: () => downloadReport(
+        ref,
+        'top-products',
+        ref.read(topProductsRangeProvider),
+        extra: {'sort': sort.apiValue},
+      ),
       filters: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

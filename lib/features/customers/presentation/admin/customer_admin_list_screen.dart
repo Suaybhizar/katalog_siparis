@@ -1,6 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/excel/excel_download_button.dart';
+import '../../../../core/excel/excel_transfer.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../application/customer_providers.dart';
 import '../../domain/customer.dart';
@@ -8,15 +11,29 @@ import '../widgets/customer_list_view.dart';
 import '../widgets/customer_search_field.dart';
 
 /// Yonetim: tum musteriler (pasifler dahil). Yalnizca admin.
-class CustomerAdminListScreen extends StatelessWidget {
+class CustomerAdminListScreen extends ConsumerWidget {
   const CustomerAdminListScreen({super.key});
 
   static const _scope = CustomerListScope.management;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Müşteriler')),
+      appBar: AppBar(
+        title: const Text('Müşteriler'),
+        actions: [
+          // Kisisel veri: her indirme sunucuda denetim kaydina yazilir.
+          ExcelDownloadButton.icon(
+            fileName: 'musteriler.xlsx',
+            download: () => ref.read(excelExporterProvider)('customers.xlsx'),
+          ),
+          IconButton(
+            tooltip: 'Silinen müşteriler',
+            icon: const Icon(Icons.person_off_outlined),
+            onPressed: () => context.go('/admin/customers/deleted'),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go('/admin/customers/new'),
         icon: const Icon(Icons.add),

@@ -1,22 +1,28 @@
 import '../../../core/network/fake_problem.dart';
+import '../../../core/paging/paged_result.dart';
 import '../../../core/text/turkish_text.dart';
 import '../domain/customer.dart';
 import '../domain/customer_detail.dart';
 import '../domain/customer_query.dart';
 import '../domain/customer_repository.dart';
+import '../domain/deleted_customer.dart';
 
 /// Ornek musterilerle bellekte calisir (USE_FAKE_API=true ve testler).
 /// Musteri fiyatlari ornek katalogda (FakeCatalogData); fiyat sunucuda
 /// cozulur (D-032). Arama, sayfalama ve hatalar sunucudakiyle ayni
 /// kurallarla: hatalar API gibi ProblemDetails govdeli DioException olur.
-class FakeCustomerRepository implements CustomerRepository {
+class FakeCustomerRepository
+    implements CustomerRepository, DeletedCustomerRepository {
   FakeCustomerRepository({
     List<FakeCustomer>? customers,
     this.priceLists = samplePriceLists,
     this.salesReps = sampleSalesReps,
-  }) : _customers = [...(customers ?? sampleCustomers)];
+    List<DeletedCustomer> deleted = const [],
+  })  : _customers = [...(customers ?? sampleCustomers)],
+        _deleted = [...deleted];
 
   final List<FakeCustomer> _customers;
+  final List<DeletedCustomer> _deleted;
   final List<LookupOption> priceLists;
   final List<LookupOption> salesReps;
 
@@ -136,6 +142,64 @@ class FakeCustomerRepository implements CustomerRepository {
           'önce kullanıcıyı pasif yapın.');
     }
     _customers.remove(current);
+    _deleted.insert(
+      0,
+      DeletedCustomer(
+        id: id,
+        code: current.customer.code,
+        name: current.customer.name,
+        city: current.customer.city,
+        deletedAt: DateTime.now().toUtc(),
+        rowVersion: '${current.version + 1}',
+      ),
+    );
+  }
+
+  @override
+  Future<PagedResult<DeletedCustomer>> getDeletedCustomers({
+    String search = '',
+    int page = 1,
+  }) async {
+    const pageSize = 30;
+    final term = normalizeForSearch(search);
+    final matches = _deleted
+        .where((c) =>
+            normalizeForSearch(c.code).contains(term) ||
+            normalizeForSearch(c.name).contains(term))
+        .toList();
+    return PagedResult(
+      items: matches.skip((page - 1) * pageSize).take(pageSize).toList(),
+      page: page,
+      pageSize: pageSize,
+      totalCount: matches.length,
+    );
+  }
+
+  @override
+  Future<void> anonymizeCustomer(
+    String id, {
+    required String rowVersion,
+  }) async {
+    final index = _deleted.indexWhere((c) => c.id == id);
+    if (index < 0) throw _fail(404, 'Müşteri bulunamadı.');
+    final current = _deleted[index];
+    if (current.isAnonymized) {
+      throw _fail(409, 'Müşteri zaten anonimleştirilmiş.');
+    }
+    if (current.rowVersion != rowVersion) {
+      throw _fail(
+          409,
+          'Kayıt siz düzenlerken başka biri tarafından '
+          'değiştirildi. Sayfayı yenileyip tekrar deneyin.');
+    }
+    _deleted[index] = DeletedCustomer(
+      id: id,
+      code: 'ANON-$id',
+      name: 'Anonim müşteri #$id',
+      deletedAt: current.deletedAt,
+      anonymizedAt: DateTime.now().toUtc(),
+      rowVersion: '$rowVersion+',
+    );
   }
 
   @override

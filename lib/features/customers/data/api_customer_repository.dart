@@ -1,15 +1,20 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/paging/paged_result.dart';
+import '../../../core/paging/paged_result_dto.dart';
 import '../domain/customer_detail.dart';
 import '../domain/customer_query.dart';
 import '../domain/customer_repository.dart';
+import '../domain/deleted_customer.dart';
 import 'customer_dto.dart';
 
 /// ASP.NET Core API ile calisir (USE_FAKE_API=false).
 ///   GET /customers?page&pageSize&q&isActive
 ///   GET /customers/{id}, POST /customers, PUT/DELETE /customers/{id}
+///   GET /customers/deleted?page&pageSize&q, POST /customers/{id}/anonymize
 ///   GET /price-lists, GET /users?role=SalesRep&isActive=true (seciciler)
-class ApiCustomerRepository implements CustomerRepository {
+class ApiCustomerRepository
+    implements CustomerRepository, DeletedCustomerRepository {
   ApiCustomerRepository(this._dio);
 
   final Dio _dio;
@@ -59,6 +64,34 @@ class ApiCustomerRepository implements CustomerRepository {
 
   @override
   Future<void> deleteCustomer(String id) => _dio.delete<void>('/customers/$id');
+
+  @override
+  Future<PagedResult<DeletedCustomer>> getDeletedCustomers({
+    String search = '',
+    int page = 1,
+  }) async {
+    const pageSize = 30;
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/customers/deleted',
+      queryParameters: {
+        'page': page,
+        'pageSize': pageSize,
+        if (search.isNotEmpty) 'q': search,
+      },
+    );
+    return pagedResultFromJson(
+      response.data ?? const {},
+      deletedCustomerFromJson,
+      pageSize: pageSize,
+    );
+  }
+
+  @override
+  Future<void> anonymizeCustomer(String id, {required String rowVersion}) =>
+      _dio.post<void>(
+        '/customers/$id/anonymize',
+        data: {'rowVersion': rowVersion},
+      );
 
   @override
   Future<List<LookupOption>> getPriceListOptions() => _allPages(

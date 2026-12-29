@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/excel/excel_download_button.dart';
+import '../../../core/excel/excel_transfer.dart';
 import '../../../core/formatting/price_format.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/paging/paged_list_parts.dart';
@@ -45,6 +47,11 @@ class PriceListItemsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          ExcelDownloadButton.icon(
+            fileName: 'fiyat-listesi-$priceListId.xlsx',
+            download: () => ref
+                .read(excelExporterProvider)('price-lists/$priceListId.xlsx'),
+          ),
           IconButton(
             tooltip: 'Liste ayarları',
             icon: const Icon(Icons.edit_outlined),

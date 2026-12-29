@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../../../core/formatting/istanbul_time.dart';
 import '../../../core/formatting/money_parser.dart';
 import '../../orders/domain/order_status.dart';
 import '../domain/order_summary_report.dart';
@@ -129,13 +130,6 @@ class ApiReportRepository implements ReportRepository {
             ),
         ],
       );
-}
-
-/// "2026-12-23" (saatsiz gün).
-String formatApiDate(DateTime day) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${day.year.toString().padLeft(4, '0')}-${two(day.month)}-'
-      '${two(day.day)}';
 }
 
 /// "2026-12-23" → `DateTime.utc(2026, 12, 23)`.

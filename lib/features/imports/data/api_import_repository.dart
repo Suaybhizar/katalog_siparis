@@ -1,8 +1,8 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/excel/excel_transfer.dart';
 import '../../../core/network/fake_problem.dart';
 import '../../../core/paging/paged_result.dart';
 import '../../../core/paging/paged_result_dto.dart';
@@ -24,7 +24,6 @@ class ApiImportRepository implements ImportRepository {
   /// olabilir. Varsayilan 15 sn'lik sure burada kullanilamaz.
   static const processingTimeout = Duration(minutes: 15);
   static const _sendTimeout = Duration(minutes: 3);
-  static const _downloadTimeout = Duration(seconds: 60);
 
   @override
   Future<ImportJob> importProducts(ExcelFile file) =>
@@ -90,38 +89,9 @@ class ApiImportRepository implements ImportRepository {
 
   @override
   Future<Uint8List> downloadErrors(int id) =>
-      _download('/imports/$id/errors.xlsx');
+      downloadExcel(_dio, '/imports/$id/errors.xlsx');
 
   @override
   Future<Uint8List> downloadTemplate(ImportType type) =>
-      _download('/imports/templates/${type.path}');
-
-  Future<Uint8List> _download(String path) async {
-    try {
-      final response = await _dio.get<List<int>>(
-        path,
-        options: Options(
-          responseType: ResponseType.bytes,
-          receiveTimeout: _downloadTimeout,
-          headers: {'Accept': '${ExcelFile.mimeType}, application/json'},
-        ),
-      );
-      return Uint8List.fromList(response.data!);
-    } on DioException catch (e) {
-      _decodeProblem(e.response);
-      rethrow;
-    }
-  }
-
-  /// Dosya istenince hata yaniti da bayt gelir; ProblemDetails mesaji
-  /// gosterilebilsin diye JSON'a cevrilir.
-  static void _decodeProblem(Response<dynamic>? response) {
-    final data = response?.data;
-    if (response == null || data is! List<int>) return;
-    try {
-      response.data = jsonDecode(utf8.decode(data));
-    } on FormatException {
-      response.data = null;
-    }
-  }
+      downloadExcel(_dio, '/imports/templates/${type.path}');
 }

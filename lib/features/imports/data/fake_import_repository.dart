@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../core/excel/excel_transfer.dart';
 import '../../../core/network/fake_problem.dart';
 import '../../../core/paging/paged_result.dart';
 import '../domain/import_job.dart';
@@ -83,11 +84,10 @@ class FakeImportRepository implements ImportRepository {
       (throw fakeProblem(404, 'Aktarım bulunamadı.'));
 
   @override
-  Future<Uint8List> downloadErrors(int id) async => throw _noFiles();
+  Future<Uint8List> downloadErrors(int id) async =>
+      throw sampleDataHasNoFiles();
 
   @override
-  Future<Uint8List> downloadTemplate(ImportType type) async => throw _noFiles();
-
-  static Exception _noFiles() =>
-      fakeProblem(400, 'Örnek veri modunda dosya indirilemez.');
+  Future<Uint8List> downloadTemplate(ImportType type) async =>
+      throw sampleDataHasNoFiles();
 }

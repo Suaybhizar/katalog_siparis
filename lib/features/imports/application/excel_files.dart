@@ -22,15 +22,3 @@ final excelPickerProvider = Provider<Future<ExcelFile?> Function()>((ref) {
     return ExcelFile(name: file.name, size: bytes.length, bytes: bytes);
   };
 });
-
-/// Excel'i cihaza kaydeder (web'de indirir); vazgecilirse false.
-final excelSaverProvider =
-    Provider<Future<bool> Function(String fileName, Uint8List bytes)>((ref) {
-  return (fileName, bytes) async =>
-      await FilePicker.saveFile(
-        fileName: fileName,
-        bytes: bytes,
-        mimeType: ExcelFile.mimeType,
-      ) !=
-      null;
-});
