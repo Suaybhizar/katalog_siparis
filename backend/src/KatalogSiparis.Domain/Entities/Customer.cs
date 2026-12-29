@@ -23,7 +23,28 @@ public class Customer : BaseEntity, ISoftDeletable, IHasRowVersion
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
+
+    /// <summary>UTC. Doluysa kişisel veri kalıcı olarak kaldırılmıştır (KVKK); kayıt geri getirilemez.</summary>
+    public DateTime? AnonymizedAt { get; private set; }
+
     public byte[] RowVersion { get; set; } = [];
 
     public ICollection<CustomerProductPrice> ProductPrices { get; } = [];
+
+    /// <summary>
+    /// Kişisel alanları kaldırır. Kod da değişir: aynı kodla açılan yeni müşteri bu kaydın siparişlerine bağlanmaz.
+    /// </summary>
+    public void Anonymize(string code, string title, DateTime utcNow)
+    {
+        if (!IsDeleted || AnonymizedAt is not null)
+        {
+            throw new InvalidOperationException("Yalnızca silinmiş ve anonimleştirilmemiş müşteri anonimleştirilebilir.");
+        }
+
+        Code = code;
+        Title = title;
+        TaxNumber = TaxOffice = Phone = Email = Address = City = null;
+        SalesRepUserId = null;
+        AnonymizedAt = utcNow;
+    }
 }

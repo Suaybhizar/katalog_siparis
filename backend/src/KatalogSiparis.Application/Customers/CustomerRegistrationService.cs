@@ -40,7 +40,8 @@ public sealed class CustomerRegistrationService(
             .IgnoreQueryFilters()
             .SingleOrDefaultAsync(c => c.Code == input.Code, cancellationToken);
 
-        if (existing is { IsDeleted: false })
+        // Anonimleştirilmiş kayıt geri getirilmez: eski siparişler yeni kişiye bağlanırdı.
+        if (existing is { IsDeleted: false } or { AnonymizedAt: not null })
         {
             throw new ConflictException(DuplicateMessage);
         }

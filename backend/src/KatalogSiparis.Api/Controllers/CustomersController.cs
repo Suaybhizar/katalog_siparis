@@ -12,7 +12,8 @@ namespace KatalogSiparis.Api.Controllers;
 /// görünmeyen müşteri 404 döner. Yazma: yalnızca admin.
 /// </summary>
 [Authorize]
-public sealed class CustomersController(CustomerService customers, CustomerPriceService customerPrices) : ApiControllerBase
+public sealed class CustomersController(
+    CustomerService customers, CustomerPriceService customerPrices, CustomerAnonymizer anonymizer) : ApiControllerBase
 {
     /// <summary>Müşteri listesi. q: kod, unvan, şehir içinde arar; vergi numarasında yalnızca başlangıç eşleşir.</summary>
     [HttpGet]
@@ -61,6 +62,28 @@ public sealed class CustomersController(CustomerService customers, CustomerPrice
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {
         await customers.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Silinmiş müşteriler, son silinen önce (yalnızca admin).</summary>
+    [HttpGet("deleted")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType<PagedResult<DeletedCustomerDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public Task<PagedResult<DeletedCustomerDto>> ListDeleted(
+        int page = 1, int pageSize = Paging.DefaultPageSize, string? q = null, CancellationToken cancellationToken = default) =>
+        anonymizer.ListDeletedAsync(page, pageSize, q, cancellationToken);
+
+    /// <summary>Silinmiş müşterinin kişisel verisini kalıcı kaldırır; geri alınamaz (KVKK). Silinmemiş müşteri 409.</summary>
+    [HttpPost("{id:int}/anonymize")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Anonymize(int id, AnonymizeCustomerInput input, CancellationToken cancellationToken)
+    {
+        await anonymizer.AnonymizeAsync(id, input, cancellationToken);
         return NoContent();
     }
 

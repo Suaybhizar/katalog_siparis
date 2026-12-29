@@ -30,6 +30,12 @@ public sealed record CustomerDto(
     bool IsActive,
     byte[] RowVersion);
 
+/// <summary>Silinmiş müşteri (yalnızca admin). <paramref name="AnonymizedAt"/> doluysa kişisel veri kaldırılmıştır.</summary>
+public sealed record DeletedCustomerDto(
+    int Id, string Code, string Title, string? City, DateTime? DeletedAt, DateTime? AnonymizedAt, byte[] RowVersion);
+
+public sealed record AnonymizeCustomerInput(byte[] RowVersion);
+
 /// <summary>Müşteri güncelleme. Kod değişmez. <see cref="RowVersion"/> okunan sürüm (eşzamanlılık).</summary>
 public sealed record UpdateCustomerInput(
     string Title,
