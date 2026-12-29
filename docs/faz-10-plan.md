@@ -83,24 +83,24 @@ Geçmiş taraması depoda gizli değer göstermedi; tek şifre CI'daki geçici t
 
 | # | Görev | Katman | Dosyalar | Kim yapar | Bağımlı | Doğrulama |
 |---|---|---|---|---|---|---|
-| 1 | Bölüm 8 denetimi: her madde için kanıt (dosya, test) veya açık; uç × rol tablosu | docs | `docs/SECURITY.md` (taslak) | Ana | - | Kanıtsız madde "açık" yazılır |
-| 2 | Log düzeltmesi: istisna mesajındaki kişisel veri loglanmaz (EF'in kendi kaydı dahil) | Api | `GlobalExceptionHandler.cs`, `appsettings.json` | Ana | 1 | Önce hatayı yakalayan test: çakışan e-posta logda yok |
-| 3 | Proxy, genel istek sınırı, üretim ayar doğrulaması | Api | `Program.cs`, `Auth/RateLimits.cs` | Ana | 1 | Sahte `X-Forwarded-For` yok sayılır; sınırda 429; eksik ayarla açılmaz |
-| 4 | `create-admin` ve eski yenileme kayıtlarının temizliği | Application, Api | `Program.cs`, `Users/`, `Auth/AuthService.cs` | Ana | 3 | Boş veritabanında açılır, ikinci kez reddeder |
-| 5 | Anonimleştirme kuralı ve migration | Domain, Application, Infrastructure | `Customer.cs`, yeni `CustomerAnonymizer.cs` | Ana | 1 | Hiçbir tabloda eski değer kalmaz; rapor toplamı aynı |
-| 6 | Anonimleştirme uçları ve testleri | Api, test | `CustomersController.cs`, `CustomersTests.cs` | backend-yazici | 5 | 200, 401, 403, 404, 409 |
-| 7 | Çerez oturumu (API ve Flutter), API'den web sunumu ve CSP | Api, auth | `AuthController.cs`, yeni `Auth/RefreshCookie.cs`, `SecurityHeadersMiddleware.cs`, `lib/features/auth/`, `token_storage.dart` | Ana | 3 | Aşağıdaki çerez testleri |
-| 8 | Android kimliği, imza, R8, ikon, açılış ekranı, web metinleri, `ensureSafeConfig` | android, web, core | `build.gradle.kts`, `AndroidManifest.xml`, `web/`, `env.dart` | Ana | 7 | İmzalı APK emülatörde açılır |
-| 9 | "Silinenler" ve "Anonimleştir" ekranı | customers | `presentation/admin/`, `data/`, `application/` | Ana + /yeni-ozellik | 6 | Sahte ve gerçek repository testi |
-| 10 | Widget testleri | test | `test/features/customers/`, `test/features/auth/` | test-yazici | 7, 9 | 400 ve 1280 px, yazı ölçeği 2.0 |
-| 10a | Excel sayı hücresi desteği, indirme servisi ve yetki kuralları | Application, Infrastructure | `IExcelWriter.cs`, `ClosedXmlExcelWriter.cs`, yeni `DataExport/` | Ana | 5 | İndirilen ürün ve fiyat dosyası değişmeden geri yüklenir; rapor toplamı ekranla aynı |
-| 10b | İndirme uçları ve testleri | Api, test | yeni `ExportsController.cs`, `ExportTests.cs` | backend-yazici | 10a | 200, 400, 401, 403, 404; bayi ve temsilci başkasının siparişini indiremez |
-| 10c | Ekranlarda "Excel indir" düğmeleri (web ve Android) ve testleri | catalog, pricing, reports, orders, customers | ilgili ekranlar, `excel_files.dart` | Ana, test-yazici | 10b | Kilitli düğme, hata mesajı, sahte modda çalışma |
-| 11 | Performans: ayrı LocalDB'de 5.000 ürün, 20.000 sipariş | test, Application | yeni sorgu sayısı testi | Ana | 6 | Sorgu sayısı kayıtla artmaz; süreler yazılır, yavaş sorgu düzeltilir |
-| 12 | Yedekleme ve geri yükleme denemesi | betik | `backend/scripts/` | Ana | 5 | LocalDB'de yedek al, ayrı adla geri yükle, sayıları karşılaştır |
-| 13 | CI: imzasız release APK, demo bilgisi ve izin denetimi, CSP'li web derlemesi | CI | `.github/workflows/ci.yml` | Ana | 8 | Push sonrası üç iş yeşil |
-| 14 | Barındırma karşılaştırması, sunucu kurulum adımları, telefona elden kurulum | docs | `docs/DEPLOYMENT.md`, `docs/KURULUM.md` | Ana | 7, 12 | Ücret ve sınırlar resmi sayfadan, tarihli |
-| 15 | Kapanış: SECURITY.md, D-053 ve sonrası, README, CHANGELOG, `docs/CV.md`, PROGRESS | docs | `docs/`, `README.md`, `CLAUDE.md` | analiz-duzeltici, Ana | hepsi | Kapanış listesi |
+| 1 ✅ | Bölüm 8 denetimi: her madde için kanıt (dosya, test) veya açık; uç × rol tablosu | docs | `docs/SECURITY.md` (taslak) | Ana | - | Kanıtsız madde "açık" yazılır |
+| 2 ✅ | Log düzeltmesi: istisna mesajındaki kişisel veri loglanmaz (EF'in kendi kaydı dahil) | Api | `GlobalExceptionHandler.cs`, `appsettings.json` | Ana | 1 | Önce hatayı yakalayan test: çakışan e-posta logda yok |
+| 3 ✅ | Proxy, genel istek sınırı, üretim ayar doğrulaması | Api | `Program.cs`, `Auth/RateLimits.cs` | Ana | 1 | Sahte `X-Forwarded-For` yok sayılır; sınırda 429; eksik ayarla açılmaz |
+| 4 ✅ | `create-admin` ve eski yenileme kayıtlarının temizliği | Application, Api | `Program.cs`, `Users/`, `Auth/AuthService.cs` | Ana | 3 | Boş veritabanında açılır, ikinci kez reddeder |
+| 5 ✅ | Anonimleştirme kuralı ve migration | Domain, Application, Infrastructure | `Customer.cs`, yeni `CustomerAnonymizer.cs` | Ana | 1 | Hiçbir tabloda eski değer kalmaz; rapor toplamı aynı |
+| 6 ✅ | Anonimleştirme uçları ve testleri | Api, test | `CustomersController.cs`, `CustomersTests.cs` | backend-yazici | 5 | 200, 401, 403, 404, 409 |
+| 7 ✅ | Çerez oturumu (API ve Flutter), API'den web sunumu ve CSP | Api, auth | `AuthController.cs`, yeni `Auth/RefreshCookie.cs`, `SecurityHeadersMiddleware.cs`, `lib/features/auth/`, `token_storage.dart` | Ana | 3 | Aşağıdaki çerez testleri |
+| 8 ✅ | Android kimliği, imza, R8, ikon, açılış ekranı, web metinleri, `ensureSafeConfig` | android, web, core | `build.gradle.kts`, `AndroidManifest.xml`, `web/`, `env.dart` | Ana | 7 | İmzalı APK emülatörde açılır |
+| 9 ✅ | "Silinenler" ve "Anonimleştir" ekranı | customers | `presentation/admin/`, `data/`, `application/` | Ana + /yeni-ozellik | 6 | Sahte ve gerçek repository testi |
+| 10 ✅ | Widget testleri | test | `test/features/customers/`, `test/features/auth/` | test-yazici | 7, 9 | 400 ve 1280 px, yazı ölçeği 2.0 |
+| 10a ✅ | Excel sayı hücresi desteği, indirme servisi ve yetki kuralları | Application, Infrastructure | `IExcelWriter.cs`, `ClosedXmlExcelWriter.cs`, yeni `DataExport/` | Ana | 5 | İndirilen ürün ve fiyat dosyası değişmeden geri yüklenir; rapor toplamı ekranla aynı |
+| 10b ✅ | İndirme uçları ve testleri | Api, test | yeni `ExportsController.cs`, `ExportTests.cs` | backend-yazici | 10a | 200, 400, 401, 403, 404; bayi ve temsilci başkasının siparişini indiremez |
+| 10c ✅ | Ekranlarda "Excel indir" düğmeleri (web ve Android) ve testleri | catalog, pricing, reports, orders, customers | ilgili ekranlar, `excel_files.dart` | Ana, test-yazici | 10b | Kilitli düğme, hata mesajı, sahte modda çalışma |
+| 11 ✅ | Performans: ayrı LocalDB'de 5.000 ürün, 20.000 sipariş | test, Application | yeni sorgu sayısı testi | Ana | 6 | Sorgu sayısı kayıtla artmaz; süreler yazılır, yavaş sorgu düzeltilir |
+| 12 ✅ | Yedekleme ve geri yükleme denemesi | betik | `backend/scripts/` | Ana | 5 | LocalDB'de yedek al, ayrı adla geri yükle, sayıları karşılaştır |
+| 13 ✅ | CI: imzasız release APK, demo bilgisi ve izin denetimi, CSP'li web derlemesi | CI | `.github/workflows/ci.yml` | Ana | 8 | Push sonrası üç iş yeşil |
+| 14 ✅ | Barındırma karşılaştırması, sunucu kurulum adımları, telefona elden kurulum | docs | `docs/DEPLOYMENT.md`, `docs/KURULUM.md` | Ana | 7, 12 | Ücret ve sınırlar resmi sayfadan, tarihli |
+| 15 ✅ | Kapanış: SECURITY.md, D-053 ve sonrası, README, CHANGELOG, `docs/CV.md`, PROGRESS | docs | `docs/`, `README.md`, `CLAUDE.md` | analiz-duzeltici, Ana | hepsi | Kapanış listesi |
 
 Görevler tek tek yapılır. Her birinin sonunda commit mesajı önerilir; onaysız commit ve push yapılmaz.
 

@@ -1,0 +1,23 @@
+# Değişiklikler
+
+Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürüm numarası `pubspec.yaml` ile aynıdır.
+
+## [0.10.0] - 2026-12-29
+
+İlk numaralı sürüm; önceki fazların özeti [README](README.md#durum) içinde.
+
+### Eklendi
+- Excel olarak indirme: ürünler, fiyat listeleri, siparişler, raporlar ve müşteriler
+- Silinen müşteriler ekranı ve kişisel verilerin anonimleştirilmesi (KVKK)
+- `create-admin` komutu, yedekleme ve geri yükleme deneme betikleri
+- Web uygulamasının API ile aynı adresten sunulması
+- Uygulama ikonu ve açılış ekranı
+
+### Değişti
+- Android uygulama kimliği `com.suaybhizar.katalogsiparis`: eski deneme sürümü ayrı uygulamadır, kaldırılmalıdır
+- Web oturumu HttpOnly çerezle tutulur: web kullanıcıları bir kez yeniden giriş yapar
+- Release derleme `https` API adresi ister
+
+### Güvenlik
+- Loglara veritabanı hata mesajındaki kişisel veri yazılmaz
+- Genel istek sınırı, güvenilir proxy listesi, üretim ayarlarının açılışta denetimi

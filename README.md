@@ -40,7 +40,11 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Sipariş özeti: Admin ve Personel için gün gün sipariş sayısı ve KDV dahil toplam (Istanbul günü, iptaller hariç) ve durumlara göre dağılım; günlük ve aylık grafik
   - [x] Müşteri satışları: müşteri başına sipariş sayısı ve tutar, büyükten küçüğe
   - [x] En çok satanlar: tutara veya adete göre ürün sıralaması
-- [ ] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, CI genişletme, Android release
+- [x] **Faz 10 — Sağlamlaştırma:** güvenlik denetimi, Android release, canlıya alma hazırlığı
+  - [x] Güvenlik denetimi ve raporu; web oturumu HttpOnly çerezde, genel istek sınırı, üretim ayarı denetimi
+  - [x] Excel indirme: ürünler, fiyat listeleri, siparişler, raporlar, müşteriler
+  - [x] KVKK: silinen müşteriyi anonimleştirme
+  - [x] İmzalı release APK (R8, ikon, açılış ekranı), yedekleme betikleri, performans ölçümü
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).
 
@@ -48,6 +52,10 @@ Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (doma
 
 - [docs/PROGRESS.md](docs/PROGRESS.md) — faz durumu, mevcut durum raporu, sıradaki adım
 - [docs/DECISIONS.md](docs/DECISIONS.md) — teknik kararlar ve gerekçeleri
+- [docs/SECURITY.md](docs/SECURITY.md) — güvenlik denetimi ve kalan riskler
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — barındırma karşılaştırması, sunucu kurulumu, yedekleme
+- [docs/KURULUM.md](docs/KURULUM.md) — imza anahtarı, APK derleme, telefona kurma
+- [CHANGELOG.md](CHANGELOG.md) — sürüm notları
 - [CLAUDE.md](CLAUDE.md) — mimari, iş kuralları, güvenlik kontrol listesi, yol haritası
 
 ## Backend
@@ -112,7 +120,7 @@ Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırma
 ```
 flutter run -d chrome                                   # örnek veri (giriş ekranında demo roller, şifre demo1234)
 flutter run -d chrome --dart-define=USE_FAKE_API=false  # API: https://localhost:7001/api/v1
-flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://api.sirketadi.com/api/v1
+flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://<sunucu>/api/v1
 ```
 
 ## Testler ve CI
@@ -125,7 +133,7 @@ flutter test
 flutter test integration_test -d <android-cihaz-id>   # cihaz/emülatör gerekir, CI'da çalışmaz
 ```
 
-`main` dalına her push ve pull request'te GitHub Actions üç iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test), Android (APK derlemesi ve izin denetimi) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
+`main` dalına her push ve pull request'te GitHub Actions üç iş çalıştırır (`.github/workflows/ci.yml`): Flutter (analyze + test), Android (imzasız release APK, demo bilgisi ve izin denetimi) ve backend (Release build, birim + entegrasyon testleri SQL Server servis konteyneriyle, güvenlik açığı taraması). Flutter sürümü CI'da 3.50.3'e sabitlenmiştir; yerelde de aynı sürüm kullanılır. Analizde hata, uyarı veya bilgi notu çıkarsa CI durur.
 
 ```
 test/
@@ -183,7 +191,7 @@ lib/
       presentation/          Sepet, siparişler, sipariş detayı; sepete ekle, adet seçici, müşteri fiyatı
 ```
 
-Yeni özellikler (`admin`, `auth`) aynı düzenle `features/` altına eklenir.
+Diğer özellikler (`auth`, `pricing`, `imports`, `reports`, `offline`, `users`, `admin`) aynı düzeni kullanır.
 
 ## Tasarım
 

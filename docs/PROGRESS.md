@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-29 · **Son biten faz:** 9 (elle deneme bekliyor) · **Açık kalan:** 7 (emülatörde doğrulandı, gerçek telefonda deneme bekliyor)
+**Son güncelleme:** 2026-12-29 · **Son biten faz:** 10 · **Açık kalan:** 7 (gerçek telefonda deneme) ve Faz 6, 8, 9, 10'un elle denemeleri
 
 ## Faz durumu
 
@@ -20,7 +20,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 7 | Barkod okuma | 🟡 Emülatörde doğrulandı (2026-12-26); gerçek telefonda deneme bekliyor. Plan: [faz-7-plan.md](faz-7-plan.md) |
 | 8 | Çevrimdışı katalog ve sipariş kuyruğu (Android) | ✅ Tamamlandı (2026-12-27); gerçek telefonda deneme bekliyor. Plan: [faz-8-plan.md](faz-8-plan.md) |
 | 9 | Raporlar ve grafikler | ✅ Tamamlandı (2026-12-29); elle deneme bekliyor. Plan: [faz-9-plan.md](faz-9-plan.md) |
-| 10 | Sağlamlaştırma, güvenlik denetimi, release | — |
+| 10 | Sağlamlaştırma, güvenlik denetimi, release | ✅ Tamamlandı (2026-12-29); elle deneme ve CI çalışması (push) bekliyor. Plan: [faz-10-plan.md](faz-10-plan.md) |
 | 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | — (2026-12-23'te eklendi; biçimi bu fazda kararlaştırılacak) |
 
 🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
@@ -61,7 +61,7 @@ Ayrıntı: [CALISMA_RAPORU_2026-12-15.md](CALISMA_RAPORU_2026-12-15.md)
 | Durum geçişleri | Yalnızca enum, kural yok | Geçiş kuralları sunucuda | Faz 5 |
 | Giriş, roller, router koruması | Yok | 4 rol, go_router koruması | Faz 2 |
 | Ekran başına widget testi | Katalog ve akış testleri var; müşteri seçimi, sipariş listesi ve detayı için ayrı test yok | Her ekrana en az bir | İlgili fazda |
-| Android `applicationId` | `com.sirketadi.katalog_siparis` (yer tutucu) | Gerçek şirket kimliği | Faz 10 |
+| Android `applicationId` | `com.sirketadi.katalog_siparis` (yer tutucu) | Gerçek şirket kimliği | ✅ Faz 10: `com.suaybhizar.katalogsiparis` |
 
 ### Paket güncellemeleri (`flutter pub outdated`, güncelleme yapılmadı)
 | Paket | Kullanılan | En son |
@@ -590,13 +590,30 @@ Plan: [faz-9-plan.md](faz-9-plan.md). Karar: D-052. Migration ve yeni paket yok.
 
 **Bilinen sınırlar:** Chrome + gerçek API ile elle denenmedi. 100'den sonraki kayıtlar "Diğer" satırında toplanır. Raporlar çevrimdışı çalışmaz, Excel'e aktarılmaz.
 
+## Faz 10 — Sağlamlaştırma (2026-12-29)
+Plan: [faz-10-plan.md](faz-10-plan.md). Kararlar: D-053, D-054, D-055, D-056. Yeni migration: `CustomerAnonymizedAt`. Yeni paket yok. Faz 6-9'un elle denemeleri açıkken, kullanıcı onayıyla başlandı.
+
+- Güvenlik denetimi ve kapatılan açıklar: [SECURITY.md](SECURITY.md). Barındırma ve yedekleme: [DEPLOYMENT.md](DEPLOYMENT.md). Telefona kurulum: [KURULUM.md](KURULUM.md).
+- Excel indirme (ürün, fiyat listesi, sipariş, üç rapor, müşteri), Silinen müşteriler ekranı, `create-admin`, web'in API'den sunulması.
+
+**Bitti tanımı**
+- [x] Bölüm 8'deki 24 maddenin hepsi işaretli; her birinin kanıtı SECURITY.md'de
+
+**Denenenler (ayrı LocalDB, gerçek API)**
+- Chrome, release web: giriş, sayfa yenileme, iki sekme, çıkış, kullanıcı değişimi, ürün Excel'i; CSP hatası ve dış istek yok.
+- Emülatör, deneme anahtarıyla imzalı release APK (R8): giriş, katalog, kamera açılışı, sunucu yokken açılış, sıraya giren siparişin gönderilmesi, sipariş Excel'i. `integration_test` geçti.
+- Yedek alma ve geri yükleme betikleri; performans ölçümü (DEPLOYMENT.md).
+
+**Son doğrulama:** Flutter 683, backend 343 birim + 521 entegrasyon testi geçti; `flutter analyze` ve `dotnet build` temiz; `dotnet list package --vulnerable` temiz.
+
+**Denenmeyenler:** CI'ın yeni adımları (push yapılmadı), gerçek telefon, gerçek imza anahtarı, canlı sunucu ve tünel. Emülatör kamerasında gerçek barkod okutulmadı. "Anonimleştir" gerçek API'ye karşı ekrandan denenmedi; uç ve ekran ayrı ayrı testli.
+
 ## Sıradaki adım
-0. **Faz 7'yi bitir:** telefonu bağla. Telefonda: gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün. Chrome + API'de: barkod yaz, yanlış hane, olmayan barkod, müşteri fiyatı. **Aynı telefonda Faz 8:** uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, bağlantı gelince tek sipariş.
-1. **Faz 6'yı elle dene (Chrome + API, Admin):** marka ekle → ürün ekle ve görsel yükle → Excel şablonunu indir → 3 doğru, 2 hatalı satır yükle → raporu indir, düzelt, yeniden yükle → ürünler katalogda görünüyor mu? Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle, onunla giriş yap. Personel bu ekranları açamamalı.
-2. **Android cihazda dene:** önce Android SDK'yı kur (Android Studio veya komut satırı araçları, ücretsiz; `flutter doctor` ile denetle). Sonra: Excel seçme, şablon ve rapor kaydetme, görsel yükleme; kartlardaki küçük görsel yeterince net mi?
-3. **Faz 5B'yi elle dene (Chrome + API):** bayi ile gir, 5 adet ekle, gönder, iptal et. İkinci siparişi Admin onaylasın; bayide "İptal et" düğmesi olmamalı.
-4. **`integration_test`'i cihazda çalıştır:** `flutter test integration_test -d <id>`.
-5. **Sipariş özetini elle dene:** Admin ve Personel ile Yönetim → Sipariş özeti.
-6. **Faz 9'u elle dene (Chrome + API):** Admin ve Personel ile üç raporu aç; Günlük/Aylık, Tutar/Adet ve "Son 12 ay". Bir siparişi iptal et, Yönetim'e dön: tutar üç rapordan da düşmeli. Temsilci ve Bayi Yönetim'i görmemeli.
-7. **Faz 10:** sağlamlaştırma (`/faz-planla 10`), yukarıdaki elle denemelerden sonra.
-8. Açık sorular korunur: iskonto sınırı, stok, minimum sipariş, bildirim.
+0. **Push ve CI:** üç iş de yeşil olmalı; Android işi artık release derliyor.
+1. **API'yi açmadan önce `SUAYB`'ın yedeğini al** (`backend/scripts/backup.ps1`): açılışta `CustomerAnonymizedAt` migration'ı uygulanır.
+2. **İmza anahtarını oluştur ve yedekle**, APK'yı telefona kur ([KURULUM.md](KURULUM.md)). Eski uygulamanın bekleyen siparişlerini gönder, sonra onu kaldır.
+3. **Faz 7'yi bitir, Faz 8'i dene (telefonda):** gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün; uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, tek sipariş.
+4. **Faz 6'yı elle dene (Chrome + API, Admin):** marka → ürün → görsel → 3 doğru, 2 hatalı satırlı Excel → raporu düzeltip yeniden yükle. Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle ve onunla gir. Personel bu ekranları açamamalı.
+5. **Faz 5B, 9 ve 10'u elle dene:** bayi siparişi ve iptali; üç rapor ve Excel'leri; deneme müşterisini silip anonimleştir.
+6. **Faz 11:** yönetici izniyle müdahale. Başlamadan önce iznin biçimi sorulacak.
+7. Açık sorular korunur: stok, minimum sipariş, bildirim.

@@ -45,7 +45,8 @@ lib/
     formatting/                 # para/KDV formatı, tarih (Europe/Istanbul)
     text/                       # Türkçe küçük harf, arama normalleştirme
     widgets/                    # ortak bileşenler
-    storage/                    # flutter_secure_storage (token)
+    storage/                    # flutter_secure_storage (token; web'de HttpOnly çerez, D-054)
+    excel/                      # Excel indirme düğmesi ve kaydetme (D-055)
     database/                   # drift: cihazdaki veritabanı (yalnızca Android)
   features/<özellik>/
     domain/        # saf Dart modelleri + Repository arayüzü
@@ -69,6 +70,7 @@ backend/
     KatalogSiparis.Application/     # CQRS (MediatR), DTO'lar, FluentValidation, arayüzler
     KatalogSiparis.Infrastructure/  # EF Core DbContext, migration'lar, repository'ler, dosya depolama, Excel
     KatalogSiparis.Api/             # Controller'lar, auth, middleware, Swagger
+  scripts/                          # yedekleme ve geri yükleme denemesi (PowerShell)
   tests/
     KatalogSiparis.UnitTests/
     KatalogSiparis.IntegrationTests/  # WebApplicationFactory + ayrı LocalDB test veritabanı
@@ -166,43 +168,43 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 
 ## 8. Güvenlik kontrol listesi (OWASP API Top 10'a göre)
 
-Her faz sonunda ilgili maddeleri kontrol et. Faz 10'da hepsini baştan denetle ve `docs/SECURITY.md` raporu yaz.
+Her faz sonunda ilgili maddeleri kontrol et. Faz 10'da hepsi denetlendi (2026-12-29); kanıtlar ve kabul edilen riskler: `docs/SECURITY.md`. Yeni kod bir maddeyi bozarsa kutuyu geri aç.
 
 **Kimlik ve yetki**
-- [ ] Şifreler ASP.NET Core `PasswordHasher` ile hash'leniyor, düz metin hiçbir yerde yok
-- [ ] Başarısız girişte hesap geçici kilitleniyor; hata mesajı "e-posta veya şifre hatalı" (hangisi olduğunu söylemez)
-- [ ] Access token kısa ömürlü (15 dk), refresh token rotasyonlu ve veritabanında hash'li
-- [ ] Her endpoint'te `[Authorize]` + rol/politika; **nesne bazlı yetki** (bayi sadece kendi kaydı) sorguda uygulanıyor
-- [ ] Flutter'da rol kontrolü sadece arayüz içindir; asıl kontrol sunucuda
+- [x] Şifreler ASP.NET Core `PasswordHasher` ile hash'leniyor, düz metin hiçbir yerde yok
+- [x] Başarısız girişte hesap geçici kilitleniyor; hata mesajı "e-posta veya şifre hatalı" (hangisi olduğunu söylemez)
+- [x] Access token kısa ömürlü (15 dk), refresh token rotasyonlu ve veritabanında hash'li
+- [x] Her endpoint'te `[Authorize]` + rol/politika; **nesne bazlı yetki** (bayi sadece kendi kaydı) sorguda uygulanıyor
+- [x] Flutter'da rol kontrolü sadece arayüz içindir; asıl kontrol sunucuda
 
 **Veri ve girdi**
-- [ ] Tüm girdiler FluentValidation ile doğrulanıyor; DTO'lar sadece izinli alanları kabul ediyor (mass assignment yok)
-- [ ] Ham SQL yok; zorunluysa parametreli
-- [ ] Fiyat, toplam, KDV istemciden alınmıyor
-- [ ] Dosya yükleme: uzantı + içerik türü + boyut sınırı (görsel 2 MB, Excel 5 MB), dosya adı sunucuda üretiliyor
-- [ ] Sayfalama üst sınırı var (`pageSize` en fazla 100)
+- [x] Tüm girdiler FluentValidation ile doğrulanıyor; DTO'lar sadece izinli alanları kabul ediyor (mass assignment yok)
+- [x] Ham SQL yok; zorunluysa parametreli
+- [x] Fiyat, toplam, KDV istemciden alınmıyor
+- [x] Dosya yükleme: uzantı + içerik türü + boyut sınırı (görsel 2 MB, Excel 5 MB), dosya adı sunucuda üretiliyor
+- [x] Sayfalama üst sınırı var (`pageSize` en fazla 100)
 
 **Altyapı**
-- [ ] Gizli anahtarlar (JWT key, bağlantı dizesi) repoda yok; `git log` ile geçmişte de yok
-- [ ] HTTPS zorunlu, HSTS, güvenlik başlıkları (X-Content-Type-Options, X-Frame-Options vb.)
-- [ ] CORS sadece izinli adresler
-- [ ] Rate limiting (ASP.NET Core yerleşik): giriş endpoint'inde sıkı
-- [ ] Üretimde hata detayı/stack trace dönmüyor; Swagger sadece geliştirmede
-- [ ] Loglarda şifre, token, TCKN/VKN gibi kişisel veri yok
+- [x] Gizli anahtarlar (JWT key, bağlantı dizesi) repoda yok; `git log` ile geçmişte de yok
+- [x] HTTPS zorunlu, HSTS, güvenlik başlıkları (X-Content-Type-Options, X-Frame-Options vb.)
+- [x] CORS sadece izinli adresler
+- [x] Rate limiting (ASP.NET Core yerleşik): giriş endpoint'inde sıkı
+- [x] Üretimde hata detayı/stack trace dönmüyor; Swagger sadece geliştirmede
+- [x] Loglarda şifre, token, TCKN/VKN gibi kişisel veri yok
 
 **İstemci**
-- [ ] Token `flutter_secure_storage`'da; `SharedPreferences`'ta değil
-- [ ] Uygulama içine gömülü gizli anahtar yok
-- [ ] Android release: `minifyEnabled`, imzalama anahtarı repoda değil
+- [x] Token `flutter_secure_storage`'da; `SharedPreferences`'ta değil
+- [x] Uygulama içine gömülü gizli anahtar yok
+- [x] Android release: `minifyEnabled`, imzalama anahtarı repoda değil
 
 **Bağımlılıklar**
-- [ ] `dotnet list package --vulnerable` temiz
-- [ ] `flutter pub outdated` gözden geçirildi
+- [x] `dotnet list package --vulnerable` temiz
+- [x] `flutter pub outdated` gözden geçirildi
 
 **KVKK** (müşteri verisi kişisel veri içerir)
-- [ ] Sadece gerekli kişisel veri toplanıyor
-- [ ] Silme/anonimleştirme mümkün
-- [ ] Kişisel veriye erişim AuditLogs'a yazılıyor
+- [x] Sadece gerekli kişisel veri toplanıyor
+- [x] Silme/anonimleştirme mümkün
+- [x] Kişisel veriye erişim AuditLogs'a yazılıyor
 
 ---
 
@@ -220,8 +222,8 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 - **Türkçe:** para formatı `₺1.234,56`, Türkçe karakterli aramada büyük/küçük harf (İ/ı) sorunu.
 - **CI:** GitHub Actions ile her push'ta build + test + analyze.
 - **Sürümleme:** `pubspec.yaml` version ve CHANGELOG.
-- **Play Store:** uygulama ikonu, açılış ekranı, gizlilik politikası sayfası, release imzalama.
-- **Dağıtım:** ücretsiz veya düşük maliyetli barındırma seçeneklerini Faz 10'da artı/eksileriyle karşılaştır.
+- **Android dağıtımı:** Google Play yok; imzalı APK elden kurulur (D-056, `docs/KURULUM.md`).
+- **Barındırma:** seçenekler ve kurulum adımları `docs/DEPLOYMENT.md` içinde; canlı kurulum yapılmadı.
 - **GİB fatura uygulaması** ayrı bir projedir; bu repoya ekleme. İleride sipariş → fatura aktarımı için sadece API sözleşmesi düşünülebilir.
 
 ---
@@ -284,7 +286,8 @@ flutter analyze
 flutter test
 flutter run -d chrome
 flutter run -d <android-cihaz-id>
-flutter build apk --release
+flutter build apk --release --dart-define=API_BASE_URL=https://<sunucu>/api/v1   # imza: docs/KURULUM.md
+flutter build web --release --csp --no-web-resources-cdn --dart-define=API_BASE_URL=https://<sunucu>/api/v1
 
 # Backend
 cd backend

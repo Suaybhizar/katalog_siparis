@@ -421,3 +421,25 @@
 
 **Neden:** Raporlar aynı satış tanımını kullanınca toplamları birbirini tutar; bu, entegrasyon testiyle kanıtlanır. Silinen müşteriyi rapordan düşürmek geçmiş ciroyu değiştirirdi. İki basit çubuk türü için paket eklemek, `material_ui` kullanan uygulamada gereksiz uyum riskiydi.
 **Bilinen sınırlar:** 100'den sonraki müşteri ve ürünler tek tek listelenmez. Ürün adı güncel addır, siparişteki kopya ad farklı olabilir. Raporlar çevrimdışı çalışmaz.
+
+## D-053 · Silinmiş müşteri ayrı bir işlemle anonimleştirilir
+**Tarih:** 2026-12-29
+**Karar:** Silme (soft delete) aynı kalır. Admin, silinmiş müşteriyi ayrıca ve geri alınamaz biçimde anonimleştirir: unvan "Anonim müşteri #id", kod `ANON-{id}` olur, diğer kişisel alanlar boşalır. Bağlı bayi kullanıcısı ve eski denetim kayıtlarındaki değerler de temizlenir.
+**Neden:** Kişisel veri silinebilmeli, ama sipariş ve ciro geçmişi bozulmamalı. Silmeyi doğrudan anonimleştirme yapmak, yanlış silinen müşteriyi geri getirmeyi (D-024) imkânsız kılardı.
+**Bilinen sınırlar:** Sipariş notundaki serbest metin ve eski yedekler kapsam dışıdır.
+
+## D-054 · Web'de yenileme anahtarı HttpOnly çerezde
+**Tarih:** 2026-12-29 · **D-026'yı web için değiştirir**; Android aynı kalır.
+**Karar:** Web istemcisi `X-Session-Mode: cookie` gönderir; yenileme anahtarı yalnızca `HttpOnly`, `Secure`, `SameSite=Strict` çerezde durur, erişim anahtarı bellektedir. Çerezli istekte özel başlık ve izinli `Origin` zorunludur (CSRF). Web, API ile aynı adresten sunulur (`Web:RootPath`).
+**Neden:** Tarayıcı deposundaki anahtarı sayfaya sızan herhangi bir script okuyabilir; HttpOnly çerezi okuyamaz.
+**Sonuç:** Web ayrı bir alan adında barındırılırsa oturum korunmaz. Sayfa yenilenince oturum sunucudan alınır; sunucuya ulaşılamazsa "Tekrar dene" görünür.
+
+## D-055 · Excel indirme: sunucuda, ekranla aynı kurallar, eksik dosya yok
+**Tarih:** 2026-12-29 · D-052'deki "Excel indirme şimdilik yok" notunun yerine geçer.
+**Karar:** Dosyaları sunucu üretir (`/api/v1/exports`). Siparişler `OrderAccess.Scope`, raporlar `ReportService` ile üretilir. Ürün ve fiyat dosyaları içe aktarma şablonunun sütunlarını taşır; düzeltilip geri yüklenebilir. Tutar ve adet sayı hücresidir; barkod, kod, vergi no ve telefon metindir. 20.000 satırı aşan istek 409 alır. Müşteri dosyasını yalnızca Admin indirir, her indirme denetim kaydına yazılır.
+**Neden:** İstemcide üretmek yetki ve toplam kurallarını ikinci kez yazmak olurdu. Sessizce kesilen dosya yanlış toplam demektir; hata vermek daha güvenlidir.
+
+## D-056 · Dağıtım: elden kurulan imzalı APK, kendi sunucusunda ücretsiz araçlar
+**Tarih:** 2026-12-29
+**Karar:** (Kullanıcı kararı) Google Play yok; imzalı APK cihazlara elden kurulur. Uygulama kimliği `com.suaybhizar.katalogsiparis`. İmza anahtarı repoda ve CI'da yoktur; anahtar yoksa paket imzasız kalır, debug anahtarına düşmez. Barındırma için karşılaştırma ve adımlar [DEPLOYMENT.md](DEPLOYMENT.md) içindedir; canlı kurulum yapılmadı.
+**Neden:** Kullanıcı sayısı az ve bilinen kişiler. Yanlış anahtarla dağıtılan uygulama sonradan güncellenemez.
