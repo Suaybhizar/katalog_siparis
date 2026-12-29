@@ -14,11 +14,15 @@ public static class RateLimits
     public const string Login = "login";
     public const string Refresh = "refresh";
 
+    /// <summary>Excel üretimi pahalıdır; kullanıcı başına.</summary>
+    public const string Export = "export";
+
     public static IServiceCollection AddAppRateLimits(this IServiceCollection services, IConfiguration configuration)
     {
         var login = configuration.GetSection("RateLimiting:Login").Get<WindowLimit>() ?? new WindowLimit(5, 60);
         var refresh = configuration.GetSection("RateLimiting:Refresh").Get<WindowLimit>() ?? new WindowLimit(30, 60);
         var global = configuration.GetSection("RateLimiting:Global").Get<WindowLimit>() ?? new WindowLimit(600, 60);
+        var export = configuration.GetSection("RateLimiting:Export").Get<WindowLimit>() ?? new WindowLimit(20, 60);
 
         return services.AddRateLimiter(options =>
         {
@@ -26,6 +30,7 @@ public static class RateLimits
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => ByUserOrIp(ctx, global));
             options.AddPolicy(Login, ctx => ByIp(ctx, login));
             options.AddPolicy(Refresh, ctx => ByIp(ctx, refresh));
+            options.AddPolicy(Export, ctx => ByUserOrIp(ctx, export));
             options.OnRejected = (context, _) =>
             {
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))

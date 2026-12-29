@@ -53,6 +53,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         // Paylaşılan sunucuda testler birbirinin giriş limitine takılmasın; limit testi ayrı sunucuda.
         builder.UseSetting("RateLimiting:Login:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:Refresh:PermitLimit", "10000");
+        builder.UseSetting("RateLimiting:Export:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:Global:PermitLimit", "1000000");
         builder.ConfigureServices(services => services.AddTransient<IStartupFilter, ThrowingEndpointFilter>());
     }

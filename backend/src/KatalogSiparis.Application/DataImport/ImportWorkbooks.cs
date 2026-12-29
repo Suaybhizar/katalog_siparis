@@ -6,7 +6,7 @@ using KatalogSiparis.Domain.Enums;
 
 namespace KatalogSiparis.Application.DataImport;
 
-/// <summary>Şablon ve hata raporu sayfalarının içeriği.</summary>
+/// <summary>Şablon, hata raporu ve geri yüklenebilir veri sayfalarının içeriği.</summary>
 internal static class ImportWorkbooks
 {
     public const string ErrorHeader = "Hata";
@@ -51,20 +51,45 @@ internal static class ImportWorkbooks
 
     private static List<string> Headers(IEnumerable<ImportColumn> columns) => [.. columns.Select(c => c.Header)];
 
-    private static IEnumerable<string> Paths(IReadOnlyCollection<Category> categories)
+    /// <summary>
+    /// Kayıtlı veriler, şablonla aynı başlık ve sayfa adıyla: dosya düzeltilip geri yüklenebilir.
+    /// <paramref name="extraHeaders"/> yalnızca okumak içindir, aktarımda yok sayılır.
+    /// </summary>
+    public static ExcelSheetContent Data(
+        ImportJobType type, IEnumerable<IReadOnlyList<string>> rows, params string[] extraHeaders)
+    {
+        var columns = ImportColumns.For(type);
+        var formats = new Dictionary<int, ExcelFormat>();
+        for (var i = 0; i < columns.Count; i++)
+        {
+            if (columns[i] == ImportColumns.Price)
+            {
+                formats[i] = ExcelFormat.Money;
+            }
+            else if (columns[i] == ImportColumns.PackSize || columns[i] == ImportColumns.VatRate)
+            {
+                formats[i] = ExcelFormat.Number;
+            }
+        }
+        return new(SheetName(type), [.. Headers(columns), .. extraHeaders], [.. rows], TextColumns: [0], Formats: formats);
+    }
+
+    private static IEnumerable<string> Paths(IReadOnlyCollection<Category> categories) =>
+        PathsById(categories).Values.Order(StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true));
+
+    /// <summary>Kategori kimliğinden "Üst > Alt" yoluna.</summary>
+    public static IReadOnlyDictionary<int, string> PathsById(IReadOnlyCollection<Category> categories)
     {
         var byId = categories.ToDictionary(c => c.Id);
-        return categories
-            .Select(c =>
+        return categories.ToDictionary(c => c.Id, c =>
+        {
+            var path = c.Name;
+            var visited = new HashSet<int> { c.Id };
+            for (var id = c.ParentId; id is { } parentId && visited.Add(parentId) && byId.TryGetValue(parentId, out var parent); id = parent.ParentId)
             {
-                var path = c.Name;
-                var visited = new HashSet<int> { c.Id };
-                for (var id = c.ParentId; id is { } parentId && visited.Add(parentId) && byId.TryGetValue(parentId, out var parent); id = parent.ParentId)
-                {
-                    path = $"{parent.Name} {CategoryRules.PathSeparator} {path}";
-                }
-                return path;
-            })
-            .Order(StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true));
+                path = $"{parent.Name} {CategoryRules.PathSeparator} {path}";
+            }
+            return path;
+        });
     }
 }

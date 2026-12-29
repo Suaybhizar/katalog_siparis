@@ -18,7 +18,7 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser currentUser)
     public async Task<OrderSummaryReportDto> GetOrderSummaryAsync(
         DateOnly? from, DateOnly? to, CancellationToken cancellationToken = default)
     {
-        var range = ValidateRange(from, to);
+        var range = ReportRange.Validate(from, to);
 
         // Gün gruplaması bellekte (saat dilimi kuralı SQL'e taşınmaz); yalnızca üç sütun okunur, aralık sınırlı.
         var rows = await OrdersIn(range)
@@ -28,12 +28,22 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser currentUser)
         return OrderSummaryReport.Build(range.From, range.To, rows);
     }
 
-    public async Task<CustomerSalesReportDto> GetCustomerSalesAsync(
+    public Task<CustomerSalesReportDto> GetCustomerSalesAsync(
         DateOnly? from, DateOnly? to, int limit, CancellationToken cancellationToken = default)
     {
-        var range = ValidateRange(from, to);
+        var range = ReportRange.Validate(from, to);
         ValidateLimit(limit);
+        return CustomerSalesAsync(range, limit, cancellationToken);
+    }
 
+    /// <summary>Excel için: aralıktaki bütün müşteriler.</summary>
+    internal Task<CustomerSalesReportDto> GetAllCustomerSalesAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        CustomerSalesAsync(ReportRange.Validate(from, to), int.MaxValue, cancellationToken);
+
+    private async Task<CustomerSalesReportDto> CustomerSalesAsync(
+        ReportRange range, int limit, CancellationToken cancellationToken)
+    {
         // Müşteri başına tek satır döner; liste ve toplam aynı sorgudan geldiği için birbirini tutar.
         var rows = await SalesIn(range)
             .GroupBy(o => o.CustomerId)
@@ -62,13 +72,23 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     /// <param name="sort"><c>amount</c> (varsayılan) veya <c>quantity</c>.</param>
-    public async Task<TopProductsReportDto> GetTopProductsAsync(
+    public Task<TopProductsReportDto> GetTopProductsAsync(
         DateOnly? from, DateOnly? to, string? sort, int limit, CancellationToken cancellationToken = default)
     {
-        var range = ValidateRange(from, to);
+        var range = ReportRange.Validate(from, to);
         var sortBy = ParseSort(sort);
         ValidateLimit(limit);
+        return TopProductsAsync(range, sortBy, limit, cancellationToken);
+    }
 
+    /// <summary>Excel için: aralıkta satılan bütün ürünler.</summary>
+    internal Task<TopProductsReportDto> GetAllTopProductsAsync(
+        DateOnly? from, DateOnly? to, string? sort, CancellationToken cancellationToken) =>
+        TopProductsAsync(ReportRange.Validate(from, to), ParseSort(sort), int.MaxValue, cancellationToken);
+
+    private async Task<TopProductsReportDto> TopProductsAsync(
+        ReportRange range, TopProductSort sortBy, int limit, CancellationToken cancellationToken)
+    {
         var rows = await SalesIn(range)
             .SelectMany(o => o.Items)
             .GroupBy(i => i.ProductId)
@@ -98,12 +118,9 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser currentUser)
             rows.Sum(r => r.TotalExVat));
     }
 
-    private readonly record struct ReportRange(DateOnly From, DateOnly To);
-
     private IQueryable<Order> OrdersIn(ReportRange range)
     {
-        var startUtc = IstanbulTime.DayStartUtc(range.From);
-        var endUtc = IstanbulTime.DayStartUtc(range.To.AddDays(1));
+        var (startUtc, endUtc) = (range.StartUtc, range.EndUtc);
         return OrderAccess.Scope(db.Orders.AsNoTracking(), db, currentUser)
             .Where(o => o.CreatedAt >= startUtc && o.CreatedAt < endUtc);
     }
@@ -111,27 +128,6 @@ public sealed class ReportService(IAppDbContext db, ICurrentUser currentUser)
     /// <summary>Satış sayılan siparişler: iptal dışındaki hepsi.</summary>
     private IQueryable<Order> SalesIn(ReportRange range) =>
         OrdersIn(range).Where(o => o.Status != OrderStatus.Cancelled);
-
-    private static ReportRange ValidateRange(DateOnly? from, DateOnly? to)
-    {
-        if (from is null)
-        {
-            throw RegistrationSupport.Invalid("from", "Başlangıç tarihi gerekli.");
-        }
-        if (to is null)
-        {
-            throw RegistrationSupport.Invalid("to", "Bitiş tarihi gerekli.");
-        }
-        if (to < from)
-        {
-            throw RegistrationSupport.Invalid("to", "Bitiş tarihi başlangıçtan önce olamaz.");
-        }
-        if (to.Value.DayNumber - from.Value.DayNumber + 1 > OrderSummaryReport.MaxDays)
-        {
-            throw RegistrationSupport.Invalid("to", $"Tarih aralığı en fazla {OrderSummaryReport.MaxDays} gün olabilir.");
-        }
-        return new ReportRange(from.Value, to.Value);
-    }
 
     private static void ValidateLimit(int limit)
     {

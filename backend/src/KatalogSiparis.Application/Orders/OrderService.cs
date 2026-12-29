@@ -180,7 +180,7 @@ public sealed class OrderService(
     /// <summary>Veritabanından Kind belirsiz gelir; JSON'a "Z" ile (UTC) yazılsın.</summary>
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
-    private static string Label(OrderStatus status) => status switch
+    internal static string Label(OrderStatus status) => status switch
     {
         OrderStatus.Draft => "Taslak",
         OrderStatus.Submitted => "Gönderildi",
