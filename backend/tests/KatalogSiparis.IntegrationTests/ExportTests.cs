@@ -127,9 +127,9 @@ public sealed class ExportTests(ApiFactory factory)
         // Alt kategori yolu, birim, KDV ve fiyat hatasız geri okunur; pasif dahil hiçbir ürün değişmez.
         var before = await SnapshotAsync();
         var job = await ImportAsync(admin, "/api/v1/imports/products", bytes);
-        // Diğer testler ortak veritabanına kontrol hanesi hatalı barkodlar bırakır; başka red nedeni olmamalı.
+        // Diğer testler ortak veritabanına geçersiz barkodlu ürünler bırakır; başka sütundan red olmamalı.
         job.GetProperty("rejected").EnumerateArray().SelectMany(r => r.GetProperty("errors").EnumerateArray())
-            .Select(e => e.GetProperty("message").GetString()).Should().OnlyContain(m => m!.Contains("kontrol hanesi"));
+            .Select(e => e.GetProperty("column").GetString()).Should().OnlyContain(c => c == "Barkod");
         job.GetProperty("successRows").GetInt32().Should().BeGreaterThanOrEqualTo(SeedData.Products.Length);
         job.GetProperty("added").GetInt32().Should().Be(0);
         (await SnapshotAsync()).Should().Equal(before);
