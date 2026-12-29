@@ -102,7 +102,11 @@ class AppShell extends ConsumerWidget {
       // gelene kadar ekranda kalir.
       if (branch == 2) ref.invalidate(ordersProvider);
       // Acik kalan rapor ekrani eski (or. iptalden onceki) veriyi gostermesin.
-      if (branch == 3) ref.invalidate(orderSummaryProvider);
+      if (branch == 3) {
+        ref.invalidate(orderSummaryProvider);
+        ref.invalidate(customerSalesProvider);
+        ref.invalidate(topProductsProvider);
+      }
       _onSelect(branch);
     }
 

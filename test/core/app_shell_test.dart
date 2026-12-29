@@ -15,7 +15,10 @@ import 'package:katalog_siparis/features/orders/domain/order_line.dart';
 import 'package:katalog_siparis/features/reports/application/report_providers.dart';
 import 'package:katalog_siparis/features/reports/data/fake_report_repository.dart';
 import 'package:katalog_siparis/features/reports/domain/order_summary_report.dart';
+import 'package:katalog_siparis/features/reports/domain/sales_reports.dart';
+import 'package:katalog_siparis/features/reports/presentation/customer_sales_screen.dart';
 import 'package:katalog_siparis/features/reports/presentation/order_summary_screen.dart';
+import 'package:katalog_siparis/features/reports/presentation/top_products_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/auth_overrides.dart';
@@ -64,6 +67,31 @@ class _CountingReports extends FakeReportRepository {
   Future<OrderSummaryReport> getOrderSummary(ReportDateRange range) {
     calls++;
     return super.getOrderSummary(range);
+  }
+}
+
+/// Müşteri satışı ve en çok satanlar istek sayaçları.
+class _CountingSalesReports extends FakeReportRepository {
+  int customerCalls = 0;
+  int topCalls = 0;
+
+  @override
+  Future<CustomerSalesReport> getCustomerSales(
+    ReportDateRange range, {
+    int limit = SalesReportLimit.initial,
+  }) {
+    customerCalls++;
+    return super.getCustomerSales(range, limit: limit);
+  }
+
+  @override
+  Future<TopProductsReport> getTopProducts(
+    ReportDateRange range, {
+    TopProductSort sort = TopProductSort.amount,
+    int limit = SalesReportLimit.initial,
+  }) {
+    topCalls++;
+    return super.getTopProducts(range, sort: sort, limit: limit);
   }
 }
 
@@ -145,7 +173,7 @@ void main() {
   for (final size in const [_phone, _wide]) {
     final layout = size == _phone ? 'telefon' : 'geniş ekran';
 
-    testWidgets('Personel: Yönetim sekmesinde yalnizca Sipariş özeti ($layout)',
+    testWidgets('Personel: Yönetim sekmesinde yalnizca üç rapor ($layout)',
         (tester) async {
       final router = await _pump(tester, UserRole.staff, size: size);
 
@@ -153,7 +181,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_location(router), '/admin');
-      expect(find.text('Sipariş özeti'), findsOneWidget);
+      for (final title in const [
+        'Sipariş özeti',
+        'Müşteri satışları',
+        'En çok satanlar',
+      ]) {
+        expect(find.text(title), findsOneWidget);
+      }
       expect(find.text('Müşteriler'), findsNothing);
       expect(find.text('Fiyat listeleri'), findsNothing);
 
@@ -168,6 +202,63 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Personel: üç rapor kartı kendi ekranını açar', (tester) async {
+    final router = await _pump(tester, UserRole.staff);
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Müşteri satışları'));
+    await tester.pumpAndSettle();
+    expect(_location(router), '/admin/reports/customer-sales');
+    expect(find.byType(CustomerSalesScreen), findsOneWidget);
+
+    router.go('/admin');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('En çok satanlar'));
+    await tester.pumpAndSettle();
+    expect(_location(router), '/admin/reports/top-products');
+    expect(find.byType(TopProductsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Yönetim sekmesine dönünce açık müşteri satışları yenilenir',
+      (tester) async {
+    final reports = _CountingSalesReports();
+    await _pump(tester, UserRole.admin, reports: reports);
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Müşteri satışları'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Siparişler'));
+    await tester.pumpAndSettle();
+    final before = reports.customerCalls;
+
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CustomerSalesScreen), findsOneWidget);
+    expect(reports.customerCalls, before + 1);
+  });
+
+  testWidgets('Yönetim sekmesine dönünce açık en çok satanlar yenilenir',
+      (tester) async {
+    final reports = _CountingSalesReports();
+    await _pump(tester, UserRole.admin, reports: reports);
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('En çok satanlar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Siparişler'));
+    await tester.pumpAndSettle();
+    final before = reports.topCalls;
+
+    await tester.tap(find.text('Yönetim'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TopProductsScreen), findsOneWidget);
+    expect(reports.topCalls, before + 1);
+  });
 
   for (final role in const [
     UserRole.salesRep,

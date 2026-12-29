@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/admin/presentation/admin_home_screen.dart';
 import '../../features/users/presentation/user_form_screen.dart';
 import '../../features/users/presentation/user_list_screen.dart';
+import '../../features/reports/presentation/customer_sales_screen.dart';
 import '../../features/reports/presentation/order_summary_screen.dart';
+import '../../features/reports/presentation/top_products_screen.dart';
 import '../../features/customers/presentation/admin/customer_admin_list_screen.dart';
 import '../../features/customers/presentation/admin/customer_form_screen.dart';
 import '../../features/pricing/presentation/customer_prices_screen.dart';
@@ -49,6 +51,8 @@ import 'auth_redirect.dart';
 ///   /customers             Musteri secimi (tam ekran, sekmelerin ustunde)
 ///   /admin                 Yonetim (sekme 4, admin; Personel yalnizca raporlar)
 ///   /admin/reports/order-summary  Siparis ozeti (admin, Personel)
+///   /admin/reports/customer-sales Musteri satislari (admin, Personel)
+///   /admin/reports/top-products   En cok satanlar (admin, Personel)
 ///   /admin/products[/new|/:id]  Urun yonetimi
 ///   /admin/catalog        Marka ve kategoriler
 ///   /admin/imports[/:id]  Excel aktarimi ve sonucu
@@ -185,6 +189,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'reports/order-summary',
                     builder: (context, state) => const OrderSummaryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'reports/customer-sales',
+                    builder: (context, state) => const CustomerSalesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'reports/top-products',
+                    builder: (context, state) => const TopProductsScreen(),
                   ),
                   GoRoute(
                     path: 'products',

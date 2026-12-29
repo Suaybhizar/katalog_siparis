@@ -12,6 +12,7 @@ class OrderSummaryReport {
     required this.totalOrderCount,
     required this.totalGrandTotalKurus,
     this.byStatus = const [],
+    this.months = const [],
   });
 
   final DateTime from;
@@ -22,6 +23,22 @@ class OrderSummaryReport {
 
   /// Akış sırasıyla.
   final List<StatusOrderTotal> byStatus;
+
+  /// [days]'in aylık toplamı; yalnızca siparişi olan aylar.
+  final List<MonthlyOrderTotal> months;
+}
+
+class MonthlyOrderTotal {
+  const MonthlyOrderTotal({
+    required this.month,
+    required this.orderCount,
+    required this.grandTotalKurus,
+  });
+
+  /// Ayın ilk günü, `DateTime.utc(y, m)`.
+  final DateTime month;
+  final int orderCount;
+  final int grandTotalKurus;
 }
 
 class StatusOrderTotal {

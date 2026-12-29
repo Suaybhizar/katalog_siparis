@@ -87,7 +87,14 @@ void main() {
       (tester) async {
     await _pump(tester, role: UserRole.staff);
 
-    expect(find.text('Sipariş özeti'), findsOneWidget);
+    for (final title in const [
+      'Sipariş özeti',
+      'Müşteri satışları',
+      'En çok satanlar',
+    ]) {
+      expect(find.text(title), findsOneWidget);
+    }
+    expect(adminSections.where((s) => !s.adminOnly), hasLength(3));
     for (final s in adminSections.where((s) => s.adminOnly)) {
       expect(find.text(s.title), findsNothing);
     }

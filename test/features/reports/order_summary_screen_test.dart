@@ -17,7 +17,7 @@ const _wide = Size(1280, 800);
 DateTime _now() => DateTime.utc(2026, 12, 23, 9);
 
 /// İstekleri kaydeder; boş gün listesi veya hata istenebilir.
-class _Repo implements ReportRepository {
+class _Repo extends Fake implements ReportRepository {
   _Repo({
     this.empty = false,
     this.fail = false,
@@ -59,6 +59,15 @@ class _Repo implements ReportRepository {
       totalOrderCount: empty ? 0 : 3,
       totalGrandTotalKurus: empty ? 0 : 173456,
       byStatus: byStatus,
+      // Aralık 2026: 3 sipariş, 1.734,56 ₺.
+      months: empty
+          ? const []
+          : [
+              MonthlyOrderTotal(
+                  month: DateTime.utc(2026, 12),
+                  orderCount: 3,
+                  grandTotalKurus: 173456),
+            ],
     );
   }
 }
@@ -211,6 +220,72 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('order-summary-total')), findsOneWidget);
+  });
+
+  testWidgets('aylik secilince ay tablosu ve baslik gorunur, genel toplam ayni',
+      (tester) async {
+    await _pump(tester, _Repo());
+
+    await tester.tap(find.text('Aylık'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aralık 2026'), findsOneWidget);
+    expect(find.text('Aylara göre (iptaller hariç)'), findsOneWidget);
+    expect(find.text('Günlere göre (iptaller hariç)'), findsNothing);
+    final total = find.byKey(const Key('order-summary-total'));
+    expect(
+        find.descendant(of: total, matching: find.text('3')), findsOneWidget);
+    expect(
+        find.descendant(of: total, matching: find.textContaining('1.734,56')),
+        findsOneWidget);
+  });
+
+  testWidgets('Son 12 ay araligi 01.01.2026 - 23.12.2026 ile istenir',
+      (tester) async {
+    final repo = _Repo();
+    await _pump(tester, repo);
+
+    await tester.tap(find.text('Son 12 ay'));
+    await tester.pumpAndSettle();
+
+    expect(
+        repo.requests.last,
+        ReportDateRange(
+            from: DateTime.utc(2026, 1, 1), to: DateTime.utc(2026, 12, 23)));
+    expect(find.text('01.01.2026 – 23.12.2026'), findsOneWidget);
+  });
+
+  testWidgets('grafikte cubuga dokununca gun, siparis sayisi ve tutar yazar',
+      (tester) async {
+    await _pump(tester, _Repo());
+
+    final plot = find.byKey(const Key('time-bar-chart-plot'));
+    await tester.ensureVisible(plot);
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(plot);
+    // Son 7 gün: 17.12 ... 23.12; 21.12 beşinci çubuk (dizin 4).
+    final slot = rect.width / 7;
+    await tester.tapAt(Offset(rect.left + 4.5 * slot, rect.center.dy));
+    await tester.pumpAndSettle();
+
+    final detail =
+        tester.widget<Text>(find.byKey(const Key('time-bar-chart-detail')));
+    expect(detail.data, '21.12.2026 Pzt · 2 sipariş · ₺1.234,56');
+  });
+
+  testWidgets('yalnizca iptal varsa zaman grafigi yok', (tester) async {
+    await _pump(
+        tester,
+        _Repo(empty: true, byStatus: const [
+          StatusOrderTotal(
+              status: OrderStatus.cancelled,
+              orderCount: 1,
+              grandTotalKurus: 5000),
+        ]));
+
+    expect(find.byKey(const Key('time-bar-chart-plot')), findsNothing);
+    expect(find.byKey(const Key('time-bar-chart-detail')), findsNothing);
+    expect(find.text('Aylık'), findsNothing);
   });
 
   for (final size in const [_phone, _wide]) {

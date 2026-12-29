@@ -33,10 +33,25 @@ class AdminSection {
 const adminSections = [
   AdminSection(
     title: 'Sipariş özeti',
-    description: 'Seçtiğin tarih aralığında gün gün sipariş sayısı ve KDV '
-        'dahil toplam.',
+    description: 'Seçtiğin tarih aralığında günlük ve aylık sipariş sayısı '
+        've KDV dahil toplam.',
     icon: Icons.insights_outlined,
     path: '/admin/reports/order-summary',
+    adminOnly: false,
+  ),
+  AdminSection(
+    title: 'Müşteri satışları',
+    description: 'Hangi müşteri ne kadar aldı: sipariş sayısı ve toplam '
+        'tutar, büyükten küçüğe.',
+    icon: Icons.leaderboard_outlined,
+    path: '/admin/reports/customer-sales',
+    adminOnly: false,
+  ),
+  AdminSection(
+    title: 'En çok satanlar',
+    description: 'En çok satan ürünler; tutara veya adete göre sırala.',
+    icon: Icons.trending_up_rounded,
+    path: '/admin/reports/top-products',
     adminOnly: false,
   ),
   AdminSection(
