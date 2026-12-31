@@ -7,8 +7,8 @@ namespace KatalogSiparis.Api.Controllers;
 
 /// <summary>
 /// Siparişler. Görünürlük nesne bazlı (OrderAccess, D-039); görünmeyen sipariş 404.
-/// Durum geçişi: Admin ve Personel ilerletir; Satış Temsilcisi yalnızca kendi Taslak siparişini gönderir veya
-/// iptal eder; Bayi yalnızca Gönderildi durumundaki kendi siparişini iptal eder (D-044). Durum makinesinin izin vermediği geçiş 409.
+/// Durum geçişi: Admin ilerletir; Personel ve Satış Temsilcisi yönetici izniyle ilerletir, izinsizken yalnızca kendi
+/// siparişini onaydan önce gönderir veya iptal eder (D-057); Bayi yalnızca Gönderildi durumundaki kendi siparişini iptal eder (D-044). Durum makinesinin izin vermediği geçiş 409.
 /// </summary>
 [Authorize]
 public sealed class OrdersController(OrderService orders, OrderCreationService creation) : ApiControllerBase

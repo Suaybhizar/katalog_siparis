@@ -56,14 +56,18 @@ public sealed record OrderItemDto(
     [property: JsonConverter(typeof(MoneyJsonConverter))] decimal LineTotalExVat,
     [property: JsonConverter(typeof(MoneyJsonConverter))] decimal LineVat);
 
-/// <summary>Bir durum geçişi. İlk kayıtta FromStatus boş. ChangedAt UTC.</summary>
+/// <summary>
+/// Bir durum geçişi. İlk kayıtta FromStatus boş. ChangedAt UTC. <paramref name="AuthorizedByName"/>: geçiş yönetici
+/// izniyle yapıldıysa izni veren Admin; bayiye her zaman boş döner (D-057).
+/// </summary>
 public sealed record OrderStatusHistoryDto(
     OrderStatus? FromStatus,
     OrderStatus ToStatus,
     int ChangedByUserId,
     string ChangedByName,
     DateTime ChangedAt,
-    string? Note);
+    string? Note,
+    string? AuthorizedByName = null);
 
 /// <summary>Durum değiştirme isteği. Not isteğe bağlı (ör. iptal nedeni).</summary>
 public sealed record ChangeOrderStatusInput(OrderStatus? ToStatus, string? Note = null);

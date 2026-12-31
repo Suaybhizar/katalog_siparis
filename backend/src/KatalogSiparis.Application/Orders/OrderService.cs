@@ -11,7 +11,7 @@ namespace KatalogSiparis.Application.Orders;
 
 /// <summary>
 /// Sipariş detayı ve durum geçişleri. Sıra: görünmüyorsa 404 → durum makinesi izin vermiyorsa 409
-/// → rol/sahiplik izin vermiyorsa 403 (D-039, D-044). Her geçiş aynı kayıtta <c>OrderStatusHistory</c>'ye yazılır.
+/// → rol/sahiplik izin vermiyorsa 403 (D-039, D-044, D-057). Her geçiş aynı kayıtta <c>OrderStatusHistory</c>'ye yazılır.
 /// Aynı anda iki geçiş gelirse RowVersion ikincisini 409 ile reddeder.
 /// </summary>
 public sealed class OrderService(
@@ -22,6 +22,8 @@ public sealed class OrderService(
 {
     public const string NotFoundMessage = "Sipariş bulunamadı.";
     public const string ForbiddenMessage = "Bu işlem için yetkiniz yok.";
+    public const string NoPermissionMessage =
+        "Sipariş durumunu değiştirme izniniz yok; yöneticinizden izin isteyin.";
     public const string DealerCancelTooLateMessage = "Sipariş onaylandığı için iptal edemezsiniz; firmayla görüşün.";
 
     public static string InvalidTransitionMessage(OrderStatus from, OrderStatus to) =>
@@ -108,18 +110,43 @@ public sealed class OrderService(
         {
             throw new ConflictException(InvalidTransitionMessage(order.Status, to));
         }
-        if (!OrderWorkflow.IsAllowed(role, order.CreatedByUserId == userId, order.Status, to))
+        var own = order.CreatedByUserId == userId;
+        // Rolün kendi yetkisi yetiyorsa izne bakılmaz; geçmişe izin veren de yazılmaz.
+        var authorizedBy = OrderWorkflow.IsAllowedByRole(role, own, order.Status, to)
+            ? null
+            : await PermissionGrantedByAsync(cancellationToken);
+        if (!OrderWorkflow.IsAllowed(role, own, authorizedBy is not null, order.Status, to))
         {
+            if (OrderWorkflow.CanHoldPermission(role))
+            {
+                throw new ForbiddenException(NoPermissionMessage);
+            }
             // Bayi, ekranı açıkken onaylanan siparişi iptal etmeye çalışabilir; nedenini söyle.
             var tooLate = role == UserRole.Dealer && to == OrderStatus.Cancelled && order.Status != OrderStatus.Draft;
             throw new ForbiddenException(tooLate ? DealerCancelTooLateMessage : ForbiddenMessage);
         }
 
-        var entry = order.ChangeStatus(to, userId, timeProvider.GetUtcNow().UtcDateTime, input.Note);
+        var entry = order.ChangeStatus(to, userId, timeProvider.GetUtcNow().UtcDateTime, input.Note, authorizedBy);
         db.OrderStatusHistory.Add(entry);
         await RegistrationSupport.SaveAsync(db, RegistrationSupport.ConcurrencyMessage, cancellationToken, order, entry);
 
         return await FindDtoAsync(id, cancellationToken) ?? throw new NotFoundException(NotFoundMessage);
+    }
+
+    /// <summary>
+    /// Kullanıcının sipariş durumu iznini veren Admin; izin yoksa null. Her istekte veritabanından okunur, token'a
+    /// konmaz: geri alınan izin hemen biter (D-057). Pasif kullanıcının veya rolü değişmiş eski token'ın izni sayılmaz.
+    /// </summary>
+    private async Task<int?> PermissionGrantedByAsync(CancellationToken cancellationToken)
+    {
+        if (currentUser.Role is not { } role || !OrderWorkflow.CanHoldPermission(role) || currentUser.UserId is not { } userId)
+        {
+            return null;
+        }
+        return await db.Users.AsNoTracking()
+            .Where(u => u.Id == userId && u.IsActive && u.Role == role)
+            .Select(u => u.OrderStatusGrantedByUserId)
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     private async Task<OrderDto?> FindDtoAsync(int id, CancellationToken cancellationToken)
@@ -160,16 +187,22 @@ public sealed class OrderService(
                 i.DiscountRate, i.LineDiscount, i.LineTotalExVat, i.LineVat))
             .ToListAsync(cancellationToken);
 
+        // İzni veren yönetici iç bilgidir, bayiye gitmez.
+        var showAuthorizer = currentUser.Role is not UserRole.Dealer;
         var history = await db.OrderStatusHistory.AsNoTracking()
             .Where(h => h.OrderId == id)
             .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
             .Select(h => new OrderStatusHistoryDto(
-                h.FromStatus, h.ToStatus, h.ChangedByUserId, h.ChangedByUser!.FullName, h.ChangedAt, h.Note))
+                h.FromStatus, h.ToStatus, h.ChangedByUserId, h.ChangedByUser!.FullName, h.ChangedAt, h.Note,
+                showAuthorizer && h.AuthorizedByUserId != null ? h.AuthorizedByUser!.FullName : null))
             .ToListAsync(cancellationToken);
         history = [.. history.Select(h => h with { ChangedAt = AsUtc(h.ChangedAt) })];
 
         var allowed = OrderWorkflow.AllowedFor(
-            currentUser.Role, order.CreatedByUserId == currentUser.UserId, order.Status);
+            currentUser.Role,
+            order.CreatedByUserId == currentUser.UserId,
+            await PermissionGrantedByAsync(cancellationToken) is not null,
+            order.Status);
 
         return new OrderDto(
             order.Id, order.OrderNumber, order.CustomerId, customerTitle, order.Status, order.Note,
