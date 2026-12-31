@@ -45,10 +45,13 @@ FakeOrderRecord _record(OrderStatus status, {int? createdBy}) =>
       createdByUserId: createdBy,
     );
 
+const _grantor = 'Örnek Yönetici';
+
 Future<void> _pump(WidgetTester tester,
     {required UserRole role,
     required FakeOrderRecord record,
-    Size size = const Size(400, 860)}) async {
+    Size size = const Size(400, 860),
+    String? grantedBy}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -58,6 +61,7 @@ Future<void> _pump(WidgetTester tester,
       currentUserProvider.overrideWithValue(user),
       orderRepositoryProvider.overrideWithValue(FakeOrderRepository(
         currentUser: () => user,
+        permissionGrantedBy: (_) => grantedBy,
         clock: () => DateTime.utc(2026, 12, 23, 9, 30),
         initialOrders: [record],
       )),
@@ -75,12 +79,14 @@ void main() {
     ('telefon', Size(400, 860)),
     ('genis ekran', Size(1280, 900)),
   ]) {
-    testWidgets('Personel siparisi onaylar, gecmiste gorunur ($name)',
+    testWidgets(
+        'Izinli personel siparisi onaylar, izni veren gecmiste gorunur ($name)',
         (tester) async {
       await _pump(tester,
           role: UserRole.staff,
           record: _record(OrderStatus.submitted, createdBy: 3),
-          size: size);
+          size: size,
+          grantedBy: _grantor);
 
       expect(_chip('Gönderildi'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Onayla'), findsOneWidget);
@@ -94,8 +100,78 @@ void main() {
       expect(find.text('Gönderildi → Onaylandı'), findsOneWidget);
       // 09:30 UTC = 12:30 Istanbul
       expect(find.text('Örnek Personel · 23.12.2026 12:30'), findsOneWidget);
+      expect(find.text('İzni veren: $_grantor'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Hazırlamaya başla'),
           findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Izinsiz personel baskasinin siparisinde dugme gormez, aciklama okur ($name)',
+        (tester) async {
+      await _pump(tester,
+          role: UserRole.staff,
+          record: _record(OrderStatus.submitted, createdBy: 3),
+          size: size);
+
+      expect(_chip('Gönderildi'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(
+          find.text('Sipariş durumunu değiştirme izniniz yok; '
+              'yöneticinizden izin isteyin.'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Izinsiz temsilci baskasinin siparisinde dugme gormez ($name)',
+        (tester) async {
+      await _pump(tester,
+          role: UserRole.salesRep,
+          record: _record(OrderStatus.submitted, createdBy: 1),
+          size: size);
+
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(
+          find.textContaining('yöneticinizden izin isteyin'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Izinsiz personel kendi Gonderildi siparisini iptal eder ($name)',
+        (tester) async {
+      final staff = demoUser(UserRole.staff);
+      await _pump(tester,
+          role: UserRole.staff,
+          record: _record(OrderStatus.submitted, createdBy: staff.id),
+          size: size);
+
+      expect(find.widgetWithText(FilledButton, 'Onayla'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'İptal et'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'İptal et'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Siparişi iptal et'));
+      await tester.pumpAndSettle();
+
+      expect(_chip('İptal'), findsOneWidget);
+      expect(find.text('İzni veren: $_grantor'), findsNothing);
+      expect(
+          find.text('Sipariş iptal edildi; başka adım yok.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Izinsiz personel teslim edilmis siparis metnini gorur ($name)',
+        (tester) async {
+      await _pump(tester,
+          role: UserRole.staff,
+          record: _record(OrderStatus.delivered, createdBy: 3),
+          size: size);
+
+      expect(
+          find.text('Sipariş teslim edildi; başka adım yok.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   }
 
@@ -129,7 +205,9 @@ void main() {
     expect(_chip('Onaylandı'), findsOneWidget);
   });
 
-  testWidgets('Temsilci kendi taslagini gonderir', (tester) async {
+  testWidgets(
+      'Temsilci kendi taslagini gonderir, sonra kendi siparisini iptal edebilir',
+      (tester) async {
     final rep = demoUser(UserRole.salesRep);
     await _pump(tester,
         role: UserRole.salesRep,
@@ -139,8 +217,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_chip('Gönderildi'), findsOneWidget);
+    // Kendi Gonderildi siparisinde yalnizca iptal var (izinsiz).
+    expect(find.widgetWithText(FilledButton, 'Onayla'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'İptal et'), findsOneWidget);
     expect(find.text('Bu sipariş için yapabileceğiniz bir adım yok.'),
-        findsOneWidget);
+        findsNothing);
+  });
+
+  testWidgets('Izinli temsilci baskasinin siparisini onaylar', (tester) async {
+    await _pump(tester,
+        role: UserRole.salesRep,
+        record: _record(OrderStatus.submitted, createdBy: 1),
+        grantedBy: _grantor);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Onayla'));
+    await tester.pumpAndSettle();
+
+    expect(_chip('Onaylandı'), findsOneWidget);
+    expect(find.text('İzni veren: $_grantor'), findsOneWidget);
   });
 
   testWidgets('Bayi durumu ve gecmisi gorur, dugme yok', (tester) async {

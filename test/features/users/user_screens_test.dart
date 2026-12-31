@@ -301,7 +301,9 @@ void main() {
     await _pump(tester, location: '/admin/users/1', repo: repo);
 
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+      tester
+          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Aktif'))
+          .onChanged,
       isNull,
     );
     expect(
@@ -313,7 +315,9 @@ void main() {
     await _pump(tester, location: '/admin/users/2', repo: repo);
 
     expect(
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+      tester
+          .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Aktif'))
+          .onChanged,
       isNotNull,
     );
     expect(
