@@ -91,6 +91,7 @@ class FakeUserRepository implements UserRepository {
       role: draft.role,
       customer: draft.customer,
       isActive: true,
+      orderPermission: _permission(draft, null),
       rowVersion: '1',
     );
     users.add(user);
@@ -123,6 +124,7 @@ class FakeUserRepository implements UserRepository {
       customer: draft.customer,
       isActive: draft.isActive,
       isLockedOut: current.isLockedOut,
+      orderPermission: _permission(draft, current),
       rowVersion: _next(rowVersion),
     );
   }
@@ -140,7 +142,20 @@ class FakeUserRepository implements UserRepository {
       role: u.role,
       customer: u.customer,
       isActive: u.isActive,
+      orderPermission: u.orderPermission,
       rowVersion: _next(u.rowVersion),
+    );
+  }
+
+  /// Zaten varsa ilk veren korunur; rol degisirse yeni izin sayilir.
+  OrderPermission? _permission(UserDraft draft, ManagedUser? current) {
+    if (!draft.canChangeOrderStatus) return null;
+    final kept = current?.role == draft.role ? current?.orderPermission : null;
+    if (kept != null) return kept;
+    final admin = users.where((u) => u.id == _currentUserId()).firstOrNull;
+    return OrderPermission(
+      grantedByName: admin?.fullName ?? 'Sistem Yöneticisi',
+      grantedAt: DateTime.now().toUtc(),
     );
   }
 
@@ -157,6 +172,9 @@ class FakeUserRepository implements UserRepository {
         'CustomerId': UserRules.customerRequiredMessage,
       if (!d.role.isDealer && d.customer != null)
         'CustomerId': 'Yalnızca bayi kullanıcıları bir müşteriye bağlanır.',
+      if (d.canChangeOrderStatus && !d.role.canHoldOrderPermission)
+        'CanChangeOrderStatus':
+            'Sipariş durumu izni yalnızca Personel ve Satış Temsilcisine verilir.',
     }..removeWhere((_, v) => v == null);
     if (errors.isNotEmpty) throw _invalid(errors);
   }

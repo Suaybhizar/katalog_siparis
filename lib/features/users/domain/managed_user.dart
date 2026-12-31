@@ -11,6 +11,7 @@ class ManagedUser {
     required this.rowVersion,
     this.customer,
     this.isLockedOut = false,
+    this.orderPermission,
   });
 
   final int id;
@@ -23,6 +24,11 @@ class ManagedUser {
   /// Cok sayida hatali giristen sonra gecici kilit.
   final bool isLockedOut;
 
+  /// Siparis durumunu degistirme izni; null: izin yok.
+  final OrderPermission? orderPermission;
+
+  bool get canChangeOrderStatus => orderPermission != null;
+
   /// Okunan surum; guncellemede geri gonderilir (eszamanlilik).
   final String rowVersion;
 
@@ -31,7 +37,16 @@ class ManagedUser {
         role: role,
         customer: customer,
         isActive: isActive,
+        canChangeOrderStatus: canChangeOrderStatus,
       );
+}
+
+/// Izni hangi yonetici ne zaman verdi (D-057). Sunucu yazar.
+class OrderPermission {
+  const OrderPermission({required this.grantedByName, required this.grantedAt});
+
+  final String grantedByName;
+  final DateTime grantedAt;
 }
 
 /// Bayinin bagli oldugu musteri. Yalnizca kimlik ve ad: musteri ayrintisi
@@ -49,6 +64,7 @@ class UserDraft {
     required this.role,
     this.customer,
     this.isActive = true,
+    this.canChangeOrderStatus = false,
   });
 
   final String fullName;
@@ -58,11 +74,15 @@ class UserDraft {
   final UserCustomer? customer;
   final bool isActive;
 
+  /// Yalnizca Personel ve Satis Temsilcisinde true olabilir.
+  final bool canChangeOrderStatus;
+
   bool sameFieldsAs(UserDraft other) =>
       fullName == other.fullName &&
       role == other.role &&
       customer?.id == other.customer?.id &&
-      isActive == other.isActive;
+      isActive == other.isActive &&
+      canChangeOrderStatus == other.canChangeOrderStatus;
 }
 
 /// GET /users sorgusu.

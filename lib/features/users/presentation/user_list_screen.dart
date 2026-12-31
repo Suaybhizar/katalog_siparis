@@ -172,7 +172,11 @@ class _UserTile extends StatelessWidget {
       title: Text(user.fullName),
       subtitle: Text([
         user.email,
-        [user.role.label, if (user.customer case final c?) c.name].join(' · '),
+        [
+          user.role.label,
+          if (user.customer case final c?) c.name,
+          if (user.canChangeOrderStatus) 'Sipariş durumu izni var',
+        ].join(' · '),
       ].join('\n')),
       isThreeLine: true,
       trailing: Row(

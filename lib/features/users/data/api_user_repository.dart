@@ -83,11 +83,13 @@ class ApiUserRepository implements UserRepository {
         'role': d.role.apiName,
         // Sunucudaki kimlik sayidir.
         'customerId': d.customer == null ? null : int.parse(d.customer!.id),
+        'canChangeOrderStatus': d.canChangeOrderStatus,
       };
 }
 
 ManagedUser managedUserFromJson(Map<String, dynamic> json) {
   final customerId = json['customerId'];
+  final grantedAt = json['orderStatusGrantedAt'] as String?;
   return ManagedUser(
     id: (json['id'] as num).toInt(),
     email: json['email'] as String,
@@ -101,6 +103,12 @@ ManagedUser managedUserFromJson(Map<String, dynamic> json) {
           ),
     isActive: json['isActive'] as bool,
     isLockedOut: json['isLockedOut'] as bool? ?? false,
+    orderPermission: grantedAt == null
+        ? null
+        : OrderPermission(
+            grantedByName: json['orderStatusGrantedByName'] as String? ?? '',
+            grantedAt: DateTime.parse(grantedAt),
+          ),
     rowVersion: json['rowVersion'] as String,
   );
 }

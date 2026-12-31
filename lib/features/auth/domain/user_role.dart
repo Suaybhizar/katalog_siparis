@@ -22,6 +22,10 @@ enum UserRole {
 
   bool get isDealer => this == dealer;
 
+  /// Siparis durumu iznini yonetici bu rollere verir (D-057); yoneticiye
+  /// gerekmez, bayiye verilmez.
+  bool get canHoldOrderPermission => this == staff || this == salesRep;
+
   /// Yonetim ekranlari (musteri, fiyat listesi, ozel fiyat) yalnizca admin.
   bool get isAdmin => this == admin;
 

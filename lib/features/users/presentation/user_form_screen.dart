@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatting/istanbul_time.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/status_view.dart';
@@ -72,6 +73,7 @@ class _UserFormState extends ConsumerState<_UserForm> {
   late UserRole? _role = _existing?.role;
   late UserCustomer? _customer = _existing?.customer;
   late bool _isActive = _existing?.isActive ?? true;
+  late bool _canChangeOrderStatus = _existing?.canChangeOrderStatus ?? false;
 
   Map<String, String> _serverErrors = const {};
   bool _busy = false;
@@ -98,6 +100,8 @@ class _UserFormState extends ConsumerState<_UserForm> {
       // Rol bayiden degistirildiyse musteri baglantisi kalkar.
       customer: role.isDealer ? _customer : null,
       isActive: _isActive,
+      canChangeOrderStatus:
+          role.canHoldOrderPermission && _canChangeOrderStatus,
     );
     final existing = _existing;
     final actions = ref.read(userActionsProvider);
@@ -242,6 +246,8 @@ class _UserFormState extends ConsumerState<_UserForm> {
                       )),
                       field(_roleField(isSelf)),
                       if (_role?.isDealer ?? false) field(_customerField()),
+                      if (_role?.canHoldOrderPermission ?? false)
+                        field(_orderPermissionField(), full: true),
                       if (_isNew)
                         field(NewPasswordField(
                           controller: _password,
@@ -343,9 +349,41 @@ class _UserFormState extends ConsumerState<_UserForm> {
             ? null
             : (v) {
                 _clearServerErrors();
-                setState(() => _role = v);
+                setState(() {
+                  _role = v;
+                  // Rol degisince eski izin duser (sunucudaki kural);
+                  // yonetici isterse yeniden acar.
+                  _canChangeOrderStatus = v == _existing?.role &&
+                      (_existing?.canChangeOrderStatus ?? false);
+                });
               },
       );
+
+  Widget _orderPermissionField() {
+    final existing = _existing;
+    final granted = existing != null && existing.role == _role
+        ? existing.orderPermission
+        : null;
+    final scope = _role == UserRole.salesRep
+        ? 'Yalnızca kendi müşterilerinin siparişlerini ilerletir ve iptal eder.'
+        : 'Bütün siparişleri ilerletir ve iptal eder.';
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Sipariş durumunu değiştirebilir'),
+      subtitle: Text([
+        scope,
+        if (_canChangeOrderStatus && granted != null)
+          'İzni veren: ${granted.grantedByName} · '
+              '${formatIstanbulDateTime(granted.grantedAt)}'
+        else if (!_canChangeOrderStatus)
+          'İzin yokken yalnızca kendi girdiği siparişi onaydan önce iptal '
+              'edebilir.',
+      ].join('\n')),
+      value: _canChangeOrderStatus,
+      onChanged:
+          _busy ? null : (v) => setState(() => _canChangeOrderStatus = v),
+    );
+  }
 
   Widget _customerField() => FormField<UserCustomer>(
         initialValue: _customer,
