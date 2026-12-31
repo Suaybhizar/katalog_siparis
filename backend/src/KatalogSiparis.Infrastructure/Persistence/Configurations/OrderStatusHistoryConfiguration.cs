@@ -14,6 +14,7 @@ internal sealed class OrderStatusHistoryConfiguration : IEntityTypeConfiguration
         builder.HasIndex(h => new { h.OrderId, h.ChangedAt });
         builder.HasOne(h => h.Order).WithMany(o => o.StatusHistory).HasForeignKey(h => h.OrderId);
         builder.HasOne(h => h.ChangedByUser).WithMany().HasForeignKey(h => h.ChangedByUserId);
+        builder.HasOne(h => h.AuthorizedByUser).WithMany().HasForeignKey(h => h.AuthorizedByUserId);
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_OrderStatusHistory_ToStatus", $"[ToStatus] IN ({OrderStatusSql.Values})");

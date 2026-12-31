@@ -48,6 +48,17 @@ public sealed class ModelConfigurationTests
     }
 
     [Fact]
+    public void Order_status_permission_is_consistent_and_limited_to_staff_and_sales_rep()
+    {
+        using var db = CreateContext();
+        var user = db.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(User))!;
+
+        user.GetCheckConstraints().Select(c => c.Name)
+            .Should().Contain(["CK_Users_OrderStatusGrant", "CK_Users_OrderStatusGrantRole"]);
+        user.FindProperty(nameof(User.CanChangeOrderStatus)).Should().BeNull("hesaplanır, sütun değildir");
+    }
+
+    [Fact]
     public void Only_one_price_list_can_be_default()
     {
         using var db = CreateContext();

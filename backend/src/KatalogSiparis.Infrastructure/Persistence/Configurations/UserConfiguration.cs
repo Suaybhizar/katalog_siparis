@@ -14,5 +14,15 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // Genel kural (AppDbContext: string en fazla 200) zaten 200 veriyor; doğrulayıcıyla (UserRules) aynı sınır açıkça burada.
         builder.Property(u => u.FullName).HasMaxLength(200);
         builder.HasOne(u => u.Customer).WithMany().HasForeignKey(u => u.CustomerId);
+        builder.HasOne(u => u.OrderStatusGrantedByUser).WithMany().HasForeignKey(u => u.OrderStatusGrantedByUserId);
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint(
+                "CK_Users_OrderStatusGrant",
+                "([OrderStatusGrantedByUserId] IS NULL AND [OrderStatusGrantedAt] IS NULL) OR ([OrderStatusGrantedByUserId] IS NOT NULL AND [OrderStatusGrantedAt] IS NOT NULL)");
+            t.HasCheckConstraint(
+                "CK_Users_OrderStatusGrantRole",
+                "[OrderStatusGrantedByUserId] IS NULL OR [Role] IN (N'Staff', N'SalesRep')");
+        });
     }
 }

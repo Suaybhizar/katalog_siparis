@@ -551,6 +551,9 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AuthorizedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("ChangedAt")
                         .HasColumnType("datetime2");
 
@@ -588,6 +591,8 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AuthorizedByUserId");
 
                     b.HasIndex("ChangedByUserId");
 
@@ -884,6 +889,12 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LockoutEnd")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("OrderStatusGrantedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OrderStatusGrantedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -914,7 +925,14 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique();
 
-                    b.ToTable("Users");
+                    b.HasIndex("OrderStatusGrantedByUserId");
+
+                    b.ToTable("Users", t =>
+                        {
+                            t.HasCheckConstraint("CK_Users_OrderStatusGrant", "([OrderStatusGrantedByUserId] IS NULL AND [OrderStatusGrantedAt] IS NULL) OR ([OrderStatusGrantedByUserId] IS NOT NULL AND [OrderStatusGrantedAt] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Users_OrderStatusGrantRole", "[OrderStatusGrantedByUserId] IS NULL OR [Role] IN (N'Staff', N'SalesRep')");
+                        });
                 });
 
             modelBuilder.Entity("KatalogSiparis.Domain.Entities.Category", b =>
@@ -1003,6 +1021,11 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("KatalogSiparis.Domain.Entities.OrderStatusHistory", b =>
                 {
+                    b.HasOne("KatalogSiparis.Domain.Entities.User", "AuthorizedByUser")
+                        .WithMany()
+                        .HasForeignKey("AuthorizedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("KatalogSiparis.Domain.Entities.User", "ChangedByUser")
                         .WithMany()
                         .HasForeignKey("ChangedByUserId")
@@ -1014,6 +1037,8 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AuthorizedByUser");
 
                     b.Navigation("ChangedByUser");
 
@@ -1076,7 +1101,14 @@ namespace KatalogSiparis.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("KatalogSiparis.Domain.Entities.User", "OrderStatusGrantedByUser")
+                        .WithMany()
+                        .HasForeignKey("OrderStatusGrantedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Customer");
+
+                    b.Navigation("OrderStatusGrantedByUser");
                 });
 
             modelBuilder.Entity("KatalogSiparis.Domain.Entities.Brand", b =>
