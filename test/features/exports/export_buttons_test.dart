@@ -17,6 +17,8 @@ import 'package:katalog_siparis/features/reports/presentation/order_summary_scre
 import 'package:katalog_siparis/features/reports/presentation/top_products_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/fake_api.dart';
+
 /// 23.12.2026 Istanbul 00:30; UTC'de hala 22 Aralik.
 DateTime _now() => DateTime.utc(2026, 12, 22, 21, 30);
 
@@ -31,6 +33,7 @@ Future<List<_Request>> _pump(WidgetTester tester, Widget screen,
   final requests = <_Request>[];
   await tester.pumpWidget(ProviderScope(
     overrides: [
+      ...fakeApi(),
       clockProvider.overrideWithValue(_now),
       reportClockProvider.overrideWithValue(_now),
       excelExporterProvider.overrideWithValue((path, {query}) async {

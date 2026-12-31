@@ -119,9 +119,9 @@ Android ve web platform dosyaları depoda hazır. Android cihazda çalıştırma
 ## Çalıştırma
 
 ```
-flutter run -d chrome                                   # örnek veri (giriş ekranında demo roller, şifre demo1234)
-flutter run -d chrome --dart-define=USE_FAKE_API=false  # API: https://localhost:7001/api/v1
-flutter run --dart-define=USE_FAKE_API=false --dart-define=API_BASE_URL=https://<sunucu>/api/v1
+flutter run -d chrome                                   # API: https://localhost:7001/api/v1 (önce backend'i başlat)
+flutter run -d chrome --dart-define=USE_FAKE_API=true   # örnek veri, sunucusuz (demo roller, şifre demo1234; köşede "ÖRNEK VERİ")
+flutter run --dart-define=API_BASE_URL=https://<sunucu>/api/v1
 ```
 
 ## Testler ve CI

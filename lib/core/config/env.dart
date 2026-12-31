@@ -1,19 +1,17 @@
-import 'package:flutter/foundation.dart';
-
 /// Derleme zamani ayarlari. --dart-define ile verilir:
 ///
 ///   flutter run -d chrome
-///     -> ornek veri (debug/profile varsayilani)
-///   flutter run -d chrome --dart-define=USE_FAKE_API=false
 ///     -> gercek API, https://localhost:7001/api/v1 (backend https profili)
+///   flutter run -d chrome --dart-define=USE_FAKE_API=true
+///     -> ornek veri; ekranin kosesinde "ORNEK VERI" etiketi (SampleDataBanner)
 ///   flutter build apk --release --dart-define=API_BASE_URL=https://api.sirketadi.com/api/v1
-///     -> release'te varsayilan gercek API; sahte mod acilamaz, adres zorunlu
+///     -> release'te sahte mod acilamaz, adres zorunlu
 ///        ve https olmalidir (ensureSafeConfig)
 abstract final class Env {
   /// true ise repository'ler ornek veriyle calisir, ag istegi yapilmaz.
-  /// Release derlemede varsayilan false; true verilirse uygulama acilmaz.
-  static const bool useFakeApi =
-      bool.fromEnvironment('USE_FAKE_API', defaultValue: !kReleaseMode);
+  /// Varsayilan false: ornek veri gercek sistem sanilmasin. Release derlemede
+  /// true verilirse uygulama acilmaz.
+  static const bool useFakeApi = bool.fromEnvironment('USE_FAKE_API');
 
   /// Adres derlemede acikca verildi mi? Release'te varsayilana (localhost)
   /// dusmek kullanicinin telefonunda calismayan bir uygulama uretir.

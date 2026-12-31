@@ -60,6 +60,7 @@
 **Neden:** Her sekme kendi geçmişini korur; web'de her ekranın adresi vardır.
 
 ## D-012 · `--dart-define` ile sahte/gerçek API
+> **Kısmen değişti (2027-01-01):** varsayılan artık gerçek API (D-058).
 **Tarih:** 2026-12-15
 **Karar:** `USE_FAKE_API` (varsayılan `true`) ve `API_BASE_URL`, `lib/core/config/env.dart` içinde.
 **Neden:** Backend olmadan geliştirme ve demo; CI'da ek ayar gerekmez.
@@ -457,3 +458,8 @@
 - Geçişte bütün kullanıcılar izinsiz başlar.
 **Neden:** Her değişiklikte onay, Admin ulaşılamadığında sevkiyatı durdururdu. İzni verenin ayrı sütunda tutulması "izin var ama kim verdi belli değil" durumunu imkânsız kılar. Token'a konan izin geri alındıktan sonra 15 dakika daha geçerli kalırdı.
 **Bilinen sınır:** İzni veren Admin sonradan pasife alınırsa izin sürer; ayrıca kapatılmalıdır.
+
+## D-058 · Varsayılan gerçek API; örnek veri açıkça istenir ve ekranda yazar
+**Tarih:** 2027-01-01 · D-012'deki varsayılanı değiştirir.
+**Karar:** `USE_FAKE_API` varsayılanı bütün derlemelerde `false`. Örnek veri `--dart-define=USE_FAKE_API=true` ile açılır ve ekranın köşesinde "ÖRNEK VERİ" etiketi görünür. Sahte depolar kaldırılmadı. Testler onları varsayılana güvenmeden `test/helpers/fake_api.dart` ile açıkça ister.
+**Neden:** `flutter run` sessizce örnek veriyle açılıyordu; girilen siparişin sunucuya gittiği sanılabilirdi. Sahte depolar testlerin çoğunu taşır ve sunucusuz demo sağlar.

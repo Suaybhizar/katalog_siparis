@@ -37,7 +37,7 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 ```
 lib/
   core/
-    config/env.dart             # USE_FAKE_API, API_BASE_URL (--dart-define)
+    config/env.dart             # USE_FAKE_API (varsayılan false), API_BASE_URL (--dart-define)
     network/api_client.dart     # Dio + AuthInterceptor (token, 401'de yenileme); api_error.dart (ProblemDetails → mesaj)
     router/app_router.dart      # go_router, role göre yönlendirme koruması (auth_redirect.dart)
     router/app_shell.dart       # sekme kabuğu (NavigationBar / NavigationRail)
@@ -285,7 +285,8 @@ Hiçbir zaman:
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d chrome
+flutter run -d chrome                                    # gerçek API (önce backend'i başlat)
+flutter run -d chrome --dart-define=USE_FAKE_API=true    # örnek veri, sunucusuz
 flutter run -d <android-cihaz-id>
 flutter build apk --release --dart-define=API_BASE_URL=https://<sunucu>/api/v1   # imza: docs/KURULUM.md
 flutter build web --release --csp --no-web-resources-cdn --dart-define=API_BASE_URL=https://<sunucu>/api/v1

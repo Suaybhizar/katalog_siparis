@@ -2,6 +2,11 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürüm numarası `pubspec.yaml` ile aynıdır.
 
+## [Yayımlanmadı]
+
+### Değişti
+- Geliştirmede varsayılan artık gerçek API; örnek veri `--dart-define=USE_FAKE_API=true` ile açılır ve ekranda "ÖRNEK VERİ" etiketi görünür
+
 ## [0.11.0] - 2027-01-01
 
 ### Eklendi

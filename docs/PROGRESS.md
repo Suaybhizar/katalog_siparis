@@ -624,13 +624,14 @@ Plan: [faz-11-plan.md](faz-11-plan.md). Karar: D-057. Yeni migration: `OrderStat
 - [x] İzin veren ve tarih istemciden alınmaz; diğer roller kendine izin veremez (403); Admin ve Bayi'ye izin 400
 - [x] Denetim kaydında ad ve e-posta yok
 
-**Son doğrulama:** Flutter 727, backend 362 birim + 558 entegrasyon testi geçti; `flutter analyze` ve `dotnet build` temiz; `dotnet list package --vulnerable` temiz.
+**Son doğrulama:** Flutter 731 (D-058 ile), backend 362 birim + 558 entegrasyon testi geçti; `flutter analyze` ve `dotnet build` temiz; `dotnet list package --vulnerable` temiz.
+
+**CI:** üç iş de yeşil; Android release derlemesi Java 21 ister.
 
 **Bilinen sınırlar:** Chrome + gerçek API ile elle denenmedi. İzni veren Admin pasife alınırsa izin sürer. `SUAYB`'a `CustomerAnonymizedAt` ve `OrderStatusPermission` migration'ları **yedek alınmadan** uygulandı; ikisi de yalnızca boş sütun, indeks ve kısıt ekler, kayıtlar yerinde.
 
 ## Sıradaki adım
-0. **Push ve CI:** üç iş de yeşil olmalı; Android işi artık release derliyor.
-1. **`SUAYB`'ın yedeğini al** (`backend/scripts/backup.ps1`): henüz hiç yedek yok.
+1. **İlk gerçek müşteri veya siparişten önce yedeklemeyi kur** (`backend/scripts/backup.ps1`). Şu an yalnızca örnek veri var; yedek gerekmiyor (kullanıcı kararı, 2027-01-01).
 2. **İmza anahtarını oluştur ve yedekle**, APK'yı telefona kur ([KURULUM.md](KURULUM.md)). Eski uygulamanın bekleyen siparişlerini gönder, sonra onu kaldır.
 3. **Faz 7'yi bitir, Faz 8'i dene (telefonda):** gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün; uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, tek sipariş.
 4. **Faz 6'yı elle dene (Chrome + API, Admin):** marka → ürün → görsel → 3 doğru, 2 hatalı satırlı Excel → raporu düzeltip yeniden yükle. Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle ve onunla gir. Personel bu ekranları açamamalı.

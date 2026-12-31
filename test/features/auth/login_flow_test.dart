@@ -23,8 +23,11 @@ Future<void> _pump(WidgetTester tester, List<Override> overrides,
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester
-      .pumpWidget(ProviderScope(overrides: overrides, child: const App()));
+  await tester.pumpWidget(ProviderScope(
+      // Her acilis temiz baslar; onceki kapsam yeniden kullanilmaz.
+      key: UniqueKey(),
+      overrides: overrides,
+      child: const App()));
   await tester.pumpAndSettle();
 }
 
@@ -117,13 +120,28 @@ void main() {
   });
 
   testWidgets('Demo rol cipi bilgileri doldurur', (tester) async {
-    await _pump(tester, signedOut());
+    await tester.pumpWidget(ProviderScope(
+      overrides: signedOut(),
+      child: const MaterialApp(home: LoginScreen(showDemoUsers: true)),
+    ));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ActionChip, 'Bayi'));
     await tester.tap(find.widgetWithText(FilledButton, 'Giriş yap'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginScreen), findsNothing);
+    // Yonlendirme router'in isi; burada demo bilgileriyle giris yapildi.
+    final user =
+        ProviderScope.containerOf(tester.element(find.byType(LoginScreen)))
+            .read(currentUserProvider);
+    expect(user?.role, UserRole.dealer);
+  });
+
+  testWidgets('Varsayilan modda demo kullanicilar gorunmez', (tester) async {
+    await _pump(tester, signedOut());
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(ActionChip), findsNothing);
   });
 
   testWidgets('Girissiz derin baglanti giristen sonra hedefe doner',
@@ -165,7 +183,7 @@ void main() {
       (tester) async {
     final storage = InMemoryTokenStorage(
         encodeSession(testSession(demoUser(UserRole.admin))));
-    await _pump(tester, [tokenStorageProvider.overrideWithValue(storage)]);
+    await _pump(tester, signedOut(storage));
 
     await tester.tap(find.byTooltip('Hesap'));
     await tester.pumpAndSettle();

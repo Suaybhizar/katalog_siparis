@@ -5,6 +5,7 @@ import 'core/database/app_database_provider.dart';
 import 'core/network/connection_status.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/sample_data_banner.dart';
 import 'features/auth/application/auth_controller.dart';
 import 'features/auth/domain/auth_session.dart';
 import 'features/customers/application/customer_providers.dart';
@@ -92,6 +93,7 @@ class _AppState extends ConsumerState<App> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,
+      builder: (context, child) => SampleDataBanner(child: child!),
       // Uygulama yalnizca Turkce: Material metinleri (geri, kopyala, tarih
       // secici vb.) ve sayi bicimleri tr_TR olur.
       locale: const Locale('tr', 'TR'),

@@ -11,6 +11,8 @@ import 'package:katalog_siparis/features/orders/application/cart_controller.dart
 import 'package:katalog_siparis/features/orders/application/order_providers.dart';
 import 'package:katalog_siparis/features/orders/domain/order_status.dart';
 
+import '../../helpers/fake_api.dart';
+
 final _cream =
     FakeCatalogData.barcodeOf(1); // genel 89,90; koli 24; C001'e ozel 75,00
 final _mascara =
@@ -37,7 +39,10 @@ void main() {
   setUp(() {
     repo = _FlakyRepository();
     container = ProviderContainer(
-      overrides: [productRepositoryProvider.overrideWithValue(repo)],
+      overrides: [
+        ...fakeApi(),
+        productRepositoryProvider.overrideWithValue(repo),
+      ],
     );
   });
   tearDown(() => container.dispose());

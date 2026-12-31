@@ -7,6 +7,8 @@ import 'package:katalog_siparis/features/auth/data/fake_auth_repository.dart';
 import 'package:katalog_siparis/features/auth/domain/auth_session.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
 
+import 'fake_api.dart';
+
 /// Demo kullanicilardan verilen roldeki.
 AppUser demoUser(UserRole role) =>
     FakeAuthRepository.demoUsers.firstWhere((u) => u.role == role);
@@ -22,14 +24,16 @@ AuthSession testSession(AppUser user) => AuthSession(
 String encodeSession(AuthSession session) =>
     jsonEncode(AuthSessionDto.toJson(session));
 
-/// Uygulama, cihazda kayitli oturumla acilir (giris on kosulu).
+/// Uygulama, ornek veriyle ve cihazda kayitli oturumla acilir (giris on kosulu).
 List<Override> signedInAs(UserRole role) => [
+      ...fakeApi(),
       tokenStorageProvider.overrideWithValue(
         InMemoryTokenStorage(encodeSession(testSession(demoUser(role)))),
       ),
     ];
 
-/// Uygulama oturumsuz acilir.
+/// Uygulama ornek veriyle, oturumsuz acilir.
 List<Override> signedOut([InMemoryTokenStorage? storage]) => [
+      ...fakeApi(),
       tokenStorageProvider.overrideWithValue(storage ?? InMemoryTokenStorage()),
     ];

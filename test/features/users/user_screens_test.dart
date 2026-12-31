@@ -69,6 +69,9 @@ Future<void> _pump(
   addTearDown(router.dispose);
 
   await tester.pumpWidget(ProviderScope(
+    // Her acilis temiz baslar; onceki kapsam yeniden kullanilmaz.
+    key: UniqueKey(),
+
     overrides: [
       ...signedInAs(UserRole.admin),
       userRepositoryProvider.overrideWithValue(repo),
