@@ -15,7 +15,7 @@ namespace KatalogSiparis.Application.Users;
 /// <summary>
 /// Kullanıcı yönetimi (yalnızca admin; yetki API'de). Kendi kendine kayıt yok (D-027).
 /// Pasifleştirme, rol değişikliği ve şifre sıfırlamada kullanıcının açık oturumları kapatılır.
-/// Denetim kaydına şifre, e-posta ve ad yazılmaz; yalnızca rol, aktiflik, müşteri.
+/// Denetim kaydına şifre, e-posta ve ad yazılmaz; yalnızca rol, aktiflik, müşteri ve sipariş durumu izni.
 /// </summary>
 public sealed class UserService(
     IAppDbContext db,
@@ -55,7 +55,7 @@ public sealed class UserService(
         }
         var total = await query.CountAsync(cancellationToken);
         var users = await query
-            .Include(u => u.Customer)
+            .Include(u => u.Customer).Include(u => u.OrderStatusGrantedByUser)
             .OrderBy(u => u.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -65,7 +65,7 @@ public sealed class UserService(
 
     public async Task<UserDto> GetAsync(int id, CancellationToken cancellationToken = default)
     {
-        var user = await db.Users.AsNoTracking().Include(u => u.Customer).SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
+        var user = await db.Users.AsNoTracking().Include(u => u.Customer).Include(u => u.OrderStatusGrantedByUser).SingleOrDefaultAsync(u => u.Id == id, cancellationToken)
             ?? throw new NotFoundException(NotFoundMessage);
         return ToDto(user, Now);
     }
@@ -90,12 +90,16 @@ public sealed class UserService(
             CustomerId = input.CustomerId,
             PasswordHash = passwordHasher.Hash(input.Password),
         };
+        if (input.CanChangeOrderStatus == true)
+        {
+            user.GrantOrderStatus(CurrentAdminId, Now);
+        }
         db.Users.Add(user);
         await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user);
 
         db.AuditLogs.Add(Audit(CreatedAction, user.Id, null, Snapshot(user)));
         await db.SaveChangesAsync(cancellationToken);
-        await db.Entry(user).Reference(u => u.Customer).LoadAsync(cancellationToken);
+        await LoadNamesAsync(user, cancellationToken);
         return ToDto(user, Now);
     }
 
@@ -116,7 +120,8 @@ public sealed class UserService(
         await EnsureCustomerExistsAsync(input.CustomerId, cancellationToken);
 
         var oldValues = Snapshot(user);
-        var endSessions = (user.IsActive && !input.IsActive) || user.Role != input.Role || user.CustomerId != input.CustomerId;
+        var roleChanged = user.Role != input.Role;
+        var endSessions = (user.IsActive && !input.IsActive) || roleChanged || user.CustomerId != input.CustomerId;
 
         // İstemcinin okuduğu sürüm: arada başka biri değiştirdiyse kaydetme 409 verir.
         db.Entry(user).Property(u => u.RowVersion).OriginalValue = input.RowVersion;
@@ -124,6 +129,15 @@ public sealed class UserService(
         user.Role = input.Role;
         user.CustomerId = input.CustomerId;
         user.IsActive = input.IsActive;
+        // Rol değişince eski izin düşer: başka bir rolde kapsamı farklıdır, yeniden verilmesi gerekir.
+        if (roleChanged || input.CanChangeOrderStatus == false)
+        {
+            user.RevokeOrderStatus();
+        }
+        if (input.CanChangeOrderStatus == true)
+        {
+            user.GrantOrderStatus(CurrentAdminId, Now);
+        }
 
         var audit = Audit(UpdatedAction, user.Id, oldValues, Snapshot(user));
         db.AuditLogs.Add(audit);
@@ -133,7 +147,7 @@ public sealed class UserService(
         {
             await db.RevokeAllRefreshTokensAsync(user.Id, Now, cancellationToken);
         }
-        await db.Entry(user).Reference(u => u.Customer).LoadAsync(cancellationToken);
+        await LoadNamesAsync(user, cancellationToken);
         return ToDto(user, Now);
     }
 
@@ -167,9 +181,18 @@ public sealed class UserService(
     }
 
     private static UserDto ToDto(User u, DateTime now) => new(
-        u.Id, u.Email, u.FullName, u.Role.ToString(), u.CustomerId, u.Customer?.Title, u.IsActive, u.LockoutEnd > now, u.CreatedAt, u.RowVersion);
+        u.Id, u.Email, u.FullName, u.Role.ToString(), u.CustomerId, u.Customer?.Title, u.IsActive, u.LockoutEnd > now, u.CreatedAt, u.RowVersion,
+        u.CanChangeOrderStatus, u.OrderStatusGrantedByUser?.FullName,
+        u.OrderStatusGrantedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null);
 
-    private static object Snapshot(User u) => new { Role = u.Role.ToString(), u.IsActive, u.CustomerId };
+    /// <summary>Yanıtta gösterilen adlar: bayinin müşterisi ve izni veren yönetici.</summary>
+    private async Task LoadNamesAsync(User user, CancellationToken cancellationToken)
+    {
+        await db.Entry(user).Reference(u => u.Customer).LoadAsync(cancellationToken);
+        await db.Entry(user).Reference(u => u.OrderStatusGrantedByUser).LoadAsync(cancellationToken);
+    }
+
+    private static object Snapshot(User u) => new { Role = u.Role.ToString(), u.IsActive, u.CustomerId, u.CanChangeOrderStatus, u.OrderStatusGrantedByUserId };
 
     private AuditLog Audit(string action, int userId, object? oldValues, object? newValues) => new()
     {
@@ -181,6 +204,9 @@ public sealed class UserService(
         NewValues = newValues is null ? null : JsonSerializer.Serialize(newValues),
         Ip = currentUser.IpAddress,
     };
+
+    private int CurrentAdminId => currentUser.UserId
+        ?? throw new InvalidOperationException("İzni veren yönetici belirlenemedi.");
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
 }

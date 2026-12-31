@@ -1,14 +1,18 @@
 using FluentValidation;
 using KatalogSiparis.Domain.Enums;
+using KatalogSiparis.Domain.Orders;
 
 namespace KatalogSiparis.Application.Users;
 
 /// <summary>Kullanıcı ekleme. Yalnızca izinli alanlar (mass assignment yok); kilit, sayaç gibi alanlar dışarıdan gelmez.</summary>
-public sealed record CreateUserInput(string Email, string Password, string FullName, UserRole Role, int? CustomerId = null)
+public sealed record CreateUserInput(string Email, string Password, string FullName, UserRole Role, int? CustomerId = null,
+    bool? CanChangeOrderStatus = null)
     : IUserProfileInput;
 
-/// <summary>Kullanıcı güncelleme. E-posta ve şifre burada değişmez. <see cref="RowVersion"/> okunan sürüm (eşzamanlılık).</summary>
-public sealed record UpdateUserInput(string FullName, UserRole Role, int? CustomerId, bool IsActive, byte[] RowVersion)
+/// <summary>Kullanıcı güncelleme. E-posta ve şifre burada değişmez. <see cref="RowVersion"/> okunan sürüm (eşzamanlılık).
+/// <see cref="CanChangeOrderStatus"/> gönderilmezse izin olduğu gibi kalır (rol değişirse düşer).</summary>
+public sealed record UpdateUserInput(string FullName, UserRole Role, int? CustomerId, bool IsActive, byte[] RowVersion,
+    bool? CanChangeOrderStatus = null)
     : IUserProfileInput;
 
 /// <summary>Ekleme ve güncellemede ortak alanlar; kuralları tek yerde.</summary>
@@ -17,6 +21,9 @@ public interface IUserProfileInput
     string FullName { get; }
     UserRole Role { get; }
     int? CustomerId { get; }
+
+    /// <summary>Sipariş durumunu değiştirme izni (D-057); izni veren ve tarih sunucuda yazılır.</summary>
+    bool? CanChangeOrderStatus { get; }
 }
 
 public sealed record ResetPasswordInput(string NewPassword);
@@ -35,7 +42,10 @@ public sealed record UserDto(
     bool IsActive,
     bool IsLockedOut,
     DateTime CreatedAt,
-    byte[] RowVersion);
+    byte[] RowVersion,
+    bool CanChangeOrderStatus = false,
+    string? OrderStatusGrantedByName = null,
+    DateTime? OrderStatusGrantedAt = null);
 
 internal static class UserRules
 {
@@ -60,6 +70,9 @@ internal sealed class UserProfileInputValidator : AbstractValidator<IUserProfile
             .When(x => x.Role == UserRole.Dealer);
         RuleFor(x => x.CustomerId).Null().WithMessage("Yalnızca bayi kullanıcıları bir müşteriye bağlanır.")
             .When(x => x.Role != UserRole.Dealer);
+        RuleFor(x => x.CanChangeOrderStatus).NotEqual(true)
+            .WithMessage("Sipariş durumu izni yalnızca Personel ve Satış Temsilcisine verilir.")
+            .When(x => !OrderWorkflow.CanHoldPermission(x.Role));
     }
 }
 
