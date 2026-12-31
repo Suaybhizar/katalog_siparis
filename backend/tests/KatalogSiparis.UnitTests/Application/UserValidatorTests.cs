@@ -67,6 +67,37 @@ public class UserValidatorTests
     }
 
     [Theory]
+    [InlineData(UserRole.Admin, null, true)]
+    [InlineData(UserRole.Admin, false, true)]
+    [InlineData(UserRole.Admin, true, false)]
+    [InlineData(UserRole.Staff, null, true)]
+    [InlineData(UserRole.Staff, false, true)]
+    [InlineData(UserRole.Staff, true, true)]
+    [InlineData(UserRole.SalesRep, null, true)]
+    [InlineData(UserRole.SalesRep, false, true)]
+    [InlineData(UserRole.SalesRep, true, true)]
+    [InlineData(UserRole.Dealer, null, true)]
+    [InlineData(UserRole.Dealer, false, true)]
+    [InlineData(UserRole.Dealer, true, false)]
+    public void Order_status_permission_is_only_for_staff_and_sales_rep(UserRole role, bool? permission, bool valid)
+    {
+        int? customerId = role == UserRole.Dealer ? 1 : null;
+        var create = Validator<CreateUserInput>().Validate(
+            ValidUser with { Role = role, CustomerId = customerId, CanChangeOrderStatus = permission });
+        var update = Validator<UpdateUserInput>().Validate(
+            new UpdateUserInput("Ad Soyad", role, customerId, true, [1], permission));
+
+        foreach (var result in new[] { create, update })
+        {
+            result.IsValid.Should().Be(valid);
+            if (!valid)
+            {
+                result.Errors.Should().ContainSingle().Which.PropertyName.Should().Be("CanChangeOrderStatus");
+            }
+        }
+    }
+
+    [Theory]
     [InlineData("", "x", "Email")]
     [InlineData("a@b.c", "", "Password")]
     public void Login_requires_email_and_password(string email, string password, string property) =>

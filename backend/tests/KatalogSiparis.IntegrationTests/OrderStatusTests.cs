@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using KatalogSiparis.Application.Orders;
+using KatalogSiparis.Application.Users;
 using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
 using KatalogSiparis.Domain.Pricing;
@@ -70,8 +71,9 @@ public sealed class OrderStatusTests(ApiFactory factory)
     {
         var id = await CreateOrderAsync("C003", UserRole.Admin);
         using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
-        using var staff = await factory.CreateClientAsAsync(UserRole.Staff);
-        var staffId = await SeedUserIdAsync(UserRole.Staff);
+        var (staffUser, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var _ = staff;
+        var staffId = staffUser.Id;
 
         await ChangeAsync(admin, id, OrderStatus.Submitted);
         await ChangeAsync(staff, id, OrderStatus.Approved, "Stok kontrol edildi");
@@ -95,13 +97,17 @@ public sealed class OrderStatusTests(ApiFactory factory)
         approved.Note.Should().Be("Stok kontrol edildi");
         approved.ChangedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
         order.History.Select(h => h.ChangedAt).Should().BeInAscendingOrder();
+        // İzin veren yalnızca izin sayesinde yapılan geçişlerde yazılır; Admin'inkilerde boş.
+        var adminName = await SeedAdminNameAsync();
+        order.History.Select(h => h.AuthorizedByName).Should().Equal(null, null, adminName, adminName, null, adminName);
     }
 
     [Fact]
     public async Task Detail_has_server_totals_as_text_items_and_allowed_transitions()
     {
         var id = await CreateOrderAsync("C003", UserRole.Admin);
-        using var staff = await factory.CreateClientAsAsync(UserRole.Staff);
+        var (_, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
 
         var response = await staff.GetAsync($"{Path}/{id}");
         var json = await response.Content.ReadAsStringAsync();
@@ -158,7 +164,8 @@ public sealed class OrderStatusTests(ApiFactory factory)
     public async Task Double_click_second_request_gets_409()
     {
         var id = await CreateOrderAsync("C003", UserRole.Admin, OrderStatus.Submitted);
-        using var staff = await factory.CreateClientAsAsync(UserRole.Staff);
+        var (_, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
 
         await ChangeAsync(staff, id, OrderStatus.Approved);
         var second = await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved));
@@ -182,7 +189,8 @@ public sealed class OrderStatusTests(ApiFactory factory)
 
         var order = await ChangeAsync(rep, id, to);
         order.Status.Should().Be(to);
-        order.AllowedTransitions.Should().BeEmpty();
+        // Gönderdiği kendi siparişini onaylanmadan iptal edebilir (D-057); İptal son durumdur.
+        order.AllowedTransitions.Should().Equal(to == OrderStatus.Submitted ? [OrderStatus.Cancelled] : Array.Empty<OrderStatus>());
     }
 
     [Fact]
@@ -191,12 +199,14 @@ public sealed class OrderStatusTests(ApiFactory factory)
         var id = await CreateOrderAsync("C002", UserRole.SalesRep, OrderStatus.Submitted);
         using var rep = await factory.CreateClientAsAsync(UserRole.SalesRep);
 
-        foreach (var to in new[] { OrderStatus.Approved, OrderStatus.Cancelled })
-        {
-            await ShouldBeProblemAsync(
-                await rep.PostAsJsonAsync($"{Path}/{id}/status", Body(to)), HttpStatusCode.Forbidden, Forbidden);
-        }
+        await ShouldBeProblemAsync(
+            await rep.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Submitted);
+
+        // İptal izin istemez: kendi siparişi, henüz onaylanmadı (D-057).
+        var order = await ChangeAsync(rep, id, OrderStatus.Cancelled);
+        order.History[^1].AuthorizedByName.Should().BeNull();
     }
 
     [Fact]
@@ -209,7 +219,8 @@ public sealed class OrderStatusTests(ApiFactory factory)
         var order = await rep.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
         order!.AllowedTransitions.Should().BeEmpty();
         await ShouldBeProblemAsync(
-            await rep.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Submitted)), HttpStatusCode.Forbidden, Forbidden);
+            await rep.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Submitted)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Draft);
     }
 
@@ -276,6 +287,210 @@ public sealed class OrderStatusTests(ApiFactory factory)
             HttpStatusCode.Conflict, OrderService.InvalidTransitionMessage(OrderStatus.Delivered, OrderStatus.Cancelled));
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Delivered);
         (await HistoryCountAsync(id)).Should().Be(1);
+    }
+
+    // ---------- Yönetici izni (D-057) ----------
+
+    [Theory]
+    [InlineData(UserRole.Staff, OrderStatus.Draft, OrderStatus.Submitted)]
+    [InlineData(UserRole.Staff, OrderStatus.Submitted, OrderStatus.Approved)]
+    [InlineData(UserRole.Staff, OrderStatus.Submitted, OrderStatus.Cancelled)]
+    [InlineData(UserRole.SalesRep, OrderStatus.Draft, OrderStatus.Submitted)]
+    [InlineData(UserRole.SalesRep, OrderStatus.Submitted, OrderStatus.Approved)]
+    [InlineData(UserRole.SalesRep, OrderStatus.Submitted, OrderStatus.Cancelled)]
+    public async Task Without_permission_someone_elses_order_cannot_be_changed(UserRole role, OrderStatus from, OrderStatus to)
+    {
+        var (user, client) = await factory.CreateSignedInUserAsync(role);
+        using var _ = client;
+        var customerId = await CreateCustomerAsync(role == UserRole.SalesRep ? user.Id : null);
+        var id = await CreateOrderForAsync(customerId, await SeedUserIdAsync(UserRole.Admin), from);
+
+        var order = await client.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
+        order!.AllowedTransitions.Should().BeEmpty();
+        await ShouldBeProblemAsync(
+            await client.PostAsJsonAsync($"{Path}/{id}/status", Body(to)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        (await StatusInDbAsync(id)).Should().Be(from);
+        (await HistoryCountAsync(id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Permitted_staff_runs_the_whole_flow_and_every_entry_names_changer_and_authorizer()
+    {
+        var (user, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
+        var id = await CreateOrderAsync("C003", UserRole.Admin);
+
+        OrderDto order = null!;
+        foreach (var to in new[]
+        {
+            OrderStatus.Submitted, OrderStatus.Approved, OrderStatus.Preparing, OrderStatus.Shipped, OrderStatus.Delivered,
+        })
+        {
+            order = await ChangeAsync(staff, id, to);
+        }
+
+        var adminName = await SeedAdminNameAsync();
+        var changes = order.History.Skip(1).ToList();
+        changes.Should().HaveCount(5);
+        changes.Should().OnlyContain(h => h.ChangedByUserId == user.Id && h.AuthorizedByName == adminName);
+        var adminId = await SeedUserIdAsync(UserRole.Admin);
+        (await AuthorizersInDbAsync(id)).Should().Equal(null, adminId, adminId, adminId, adminId, adminId);
+    }
+
+    [Fact]
+    public async Task Permitted_sales_rep_advances_own_customers_order_but_gets_404_for_another_reps_customer()
+    {
+        var (rep, client) = await factory.CreateSignedInUserAsync(UserRole.SalesRep, canChangeOrderStatus: true);
+        using var _ = client;
+        var otherRep = await factory.CreateUserAsync(TestAuth.NewPassword(), UserRole.SalesRep);
+        var adminId = await SeedUserIdAsync(UserRole.Admin);
+        var mine = await CreateOrderForAsync(await CreateCustomerAsync(rep.Id), adminId, OrderStatus.Submitted);
+        var theirs = await CreateOrderForAsync(await CreateCustomerAsync(otherRep.Id), adminId, OrderStatus.Submitted);
+
+        var order = await ChangeAsync(client, mine, OrderStatus.Approved);
+        order.Status.Should().Be(OrderStatus.Approved);
+        order.History[^1].ChangedByUserId.Should().Be(rep.Id);
+        order.History[^1].AuthorizedByName.Should().Be(await SeedAdminNameAsync());
+
+        await ShouldBeProblemAsync(await client.GetAsync($"{Path}/{theirs}"), HttpStatusCode.NotFound, OrderService.NotFoundMessage);
+        await ShouldBeProblemAsync(
+            await client.PostAsJsonAsync($"{Path}/{theirs}/status", Body(OrderStatus.Approved)),
+            HttpStatusCode.NotFound, OrderService.NotFoundMessage);
+        (await StatusInDbAsync(theirs)).Should().Be(OrderStatus.Submitted);
+        (await HistoryCountAsync(theirs)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Revoked_permission_stops_the_same_token_and_keeps_old_history()
+    {
+        var (user, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var id = await CreateOrderAsync("C003", UserRole.Admin, OrderStatus.Submitted);
+        await ChangeAsync(staff, id, OrderStatus.Approved);
+
+        var dto = (await admin.GetFromJsonAsync<UserDto>($"/api/v1/users/{user.Id}"))!;
+        (await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}",
+            new { fullName = dto.FullName, role = "Staff", isActive = true, rowVersion = dto.RowVersion, canChangeOrderStatus = false }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await ShouldBeProblemAsync(
+            await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Preparing)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        var order = (await staff.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions))!;
+        order.Status.Should().Be(OrderStatus.Approved);
+        order.AllowedTransitions.Should().BeEmpty();
+        order.History.Should().HaveCount(2);
+        order.History[^1].AuthorizedByName.Should().Be(await SeedAdminNameAsync());
+        (await AuthorizersInDbAsync(id))[^1].Should().Be(await SeedUserIdAsync(UserRole.Admin));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Staff)]
+    [InlineData(UserRole.SalesRep)]
+    public async Task Without_permission_own_submitted_order_can_be_cancelled_but_not_after_approval(UserRole role)
+    {
+        var (user, client) = await factory.CreateSignedInUserAsync(role);
+        using var _ = client;
+        var customerId = await CreateCustomerAsync(role == UserRole.SalesRep ? user.Id : null);
+        var submitted = await CreateOrderForAsync(customerId, user.Id, OrderStatus.Submitted);
+        var approved = await CreateOrderForAsync(customerId, user.Id, OrderStatus.Approved);
+
+        var before = await client.GetFromJsonAsync<OrderDto>($"{Path}/{submitted}", JsonOptions);
+        before!.AllowedTransitions.Should().Equal(OrderStatus.Cancelled);
+        var order = await ChangeAsync(client, submitted, OrderStatus.Cancelled);
+        order.Status.Should().Be(OrderStatus.Cancelled);
+        order.History[^1].AuthorizedByName.Should().BeNull();
+        (await AuthorizersInDbAsync(submitted)).Should().OnlyContain(a => a == null);
+
+        await ShouldBeProblemAsync(
+            await client.PostAsJsonAsync($"{Path}/{approved}/status", Body(OrderStatus.Cancelled)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        (await StatusInDbAsync(approved)).Should().Be(OrderStatus.Approved);
+        (await HistoryCountAsync(approved)).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(UserRole.Staff)]
+    [InlineData(UserRole.SalesRep)]
+    public async Task Permitted_user_cancelling_own_submitted_order_has_no_authorizer(UserRole role)
+    {
+        var (user, client) = await factory.CreateSignedInUserAsync(role, canChangeOrderStatus: true);
+        using var _ = client;
+        var customerId = await CreateCustomerAsync(role == UserRole.SalesRep ? user.Id : null);
+        var id = await CreateOrderForAsync(customerId, user.Id, OrderStatus.Submitted);
+
+        var order = await ChangeAsync(client, id, OrderStatus.Cancelled);
+
+        order.History[^1].AuthorizedByName.Should().BeNull();
+        (await AuthorizersInDbAsync(id)).Should().OnlyContain(a => a == null);
+    }
+
+    [Fact]
+    public async Task Dealer_never_sees_the_authorizer()
+    {
+        var (_, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
+        var id = await CreateOrderAsync(SeedData.DealerCustomerCode, UserRole.Admin, OrderStatus.Submitted);
+        var changed = await ChangeAsync(staff, id, OrderStatus.Approved);
+        changed.History[^1].AuthorizedByName.Should().Be(await SeedAdminNameAsync());
+        using var dealer = await factory.CreateClientAsAsync(UserRole.Dealer);
+
+        var order = (await dealer.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions))!;
+
+        order.History.Should().HaveCount(2);
+        order.History.Should().OnlyContain(h => h.AuthorizedByName == null);
+    }
+
+    [Theory]
+    [InlineData(UserRole.Staff, true)]
+    [InlineData(UserRole.Staff, false)]
+    [InlineData(UserRole.SalesRep, true)]
+    [InlineData(UserRole.SalesRep, false)]
+    public async Task Invalid_transition_returns_409_before_permission_is_considered(UserRole role, bool permitted)
+    {
+        var (user, client) = await factory.CreateSignedInUserAsync(role, permitted);
+        using var _ = client;
+        var customerId = await CreateCustomerAsync(role == UserRole.SalesRep ? user.Id : null);
+        var id = await CreateOrderForAsync(customerId, await SeedUserIdAsync(UserRole.Admin), OrderStatus.Submitted);
+
+        await ShouldBeProblemAsync(
+            await client.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Delivered)),
+            HttpStatusCode.Conflict, OrderService.InvalidTransitionMessage(OrderStatus.Submitted, OrderStatus.Delivered));
+        (await HistoryCountAsync(id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Deactivated_users_old_token_cannot_use_the_permission()
+    {
+        var (user, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
+        var id = await CreateOrderAsync("C003", UserRole.Admin, OrderStatus.Submitted);
+        await UpdateUserInDbAsync(user.Id, u => u.IsActive = false);
+
+        await ShouldBeProblemAsync(
+            await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        (await StatusInDbAsync(id)).Should().Be(OrderStatus.Submitted);
+        (await HistoryCountAsync(id)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Old_token_of_a_user_whose_role_changed_cannot_use_the_permission()
+    {
+        var (user, staff) = await factory.CreateSignedInUserAsync(UserRole.Staff, canChangeOrderStatus: true);
+        using var client = staff;
+        var id = await CreateOrderAsync("C003", UserRole.Admin, OrderStatus.Submitted);
+        // İzin DB'de duruyor ama token'daki rol artık kullanıcının rolü değil.
+        await UpdateUserInDbAsync(user.Id, u => u.Role = UserRole.SalesRep);
+
+        var order = await staff.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
+        order!.AllowedTransitions.Should().BeEmpty();
+        await ShouldBeProblemAsync(
+            await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)),
+            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        (await StatusInDbAsync(id)).Should().Be(OrderStatus.Submitted);
     }
 
     // ---------- 400 ----------
@@ -348,10 +563,19 @@ public sealed class OrderStatusTests(ApiFactory factory)
     /// </summary>
     private async Task<int> CreateOrderAsync(string customerCode, UserRole createdBy, OrderStatus status = OrderStatus.Draft)
     {
-        var userId = await SeedUserIdAsync(createdBy);
+        int customerId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            customerId = await db.Customers.Where(c => c.Code == customerCode).Select(c => c.Id).SingleAsync();
+        }
+        return await CreateOrderForAsync(customerId, await SeedUserIdAsync(createdBy), status);
+    }
+
+    private async Task<int> CreateOrderForAsync(int customerId, int userId, OrderStatus status)
+    {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var customerId = await db.Customers.Where(c => c.Code == customerCode).Select(c => c.Id).SingleAsync();
         var product = await db.Products.OrderBy(p => p.Id).FirstAsync();
         var amounts = LineAmounts.Calculate(product.BasePrice, 3, product.VatRate, 0m);
 
@@ -387,6 +611,49 @@ public sealed class OrderStatusTests(ApiFactory factory)
         db.Orders.Add(order);
         await db.SaveChangesAsync();
         return order.Id;
+    }
+
+    /// <summary>Testin kendi müşterisi: seed müşterilerin temsilci ataması değişmesin.</summary>
+    private async Task<int> CreateCustomerAsync(int? salesRepUserId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var customer = new Customer
+        {
+            Code = "T" + Guid.NewGuid().ToString("N")[..12],
+            Title = "İzin Testi Müşterisi",
+            SalesRepUserId = salesRepUserId,
+        };
+        db.Customers.Add(customer);
+        await db.SaveChangesAsync();
+        return customer.Id;
+    }
+
+    private async Task UpdateUserInDbAsync(int userId, Action<User> change)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        change(user);
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<string> SeedAdminNameAsync()
+    {
+        var id = await SeedUserIdAsync(UserRole.Admin);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Users.Where(u => u.Id == id).Select(u => u.FullName).SingleAsync();
+    }
+
+    private async Task<List<int?>> AuthorizersInDbAsync(int orderId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.OrderStatusHistory.Where(h => h.OrderId == orderId)
+            .OrderBy(h => h.ChangedAt).ThenBy(h => h.Id)
+            .Select(h => h.AuthorizedByUserId)
+            .ToListAsync();
     }
 
     private async Task<OrderStatus> StatusInDbAsync(int id)

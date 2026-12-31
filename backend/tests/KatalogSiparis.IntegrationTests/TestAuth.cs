@@ -6,6 +6,7 @@ using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
 using KatalogSiparis.Infrastructure.Persistence;
 using KatalogSiparis.Infrastructure.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -47,8 +48,12 @@ internal static class TestAuth
     public static Task<HttpClient> CreateClientAsAsync(this ApiFactory factory, UserRole role) =>
         factory.CreateClientAsAsync(factory, role);
 
-    /// <summary>Doğrudan veritabanına, testin kendi kullanıcısı (seed kullanıcılarının sayaçları bozulmasın).</summary>
-    public static async Task<User> CreateUserAsync(this ApiFactory factory, string password, UserRole role = UserRole.Staff, bool isActive = true)
+    /// <summary>
+    /// Doğrudan veritabanına, testin kendi kullanıcısı (seed kullanıcılarının sayaçları ve izinleri bozulmasın).
+    /// <paramref name="canChangeOrderStatus"/> verilirse sipariş durumu iznini seed Admin vermiş olur.
+    /// </summary>
+    public static async Task<User> CreateUserAsync(this ApiFactory factory, string password, UserRole role = UserRole.Staff,
+        bool isActive = true, bool canChangeOrderStatus = false)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -60,9 +65,27 @@ internal static class TestAuth
             IsActive = isActive,
             PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(password),
         };
+        if (canChangeOrderStatus)
+        {
+            var adminEmail = SeedEmail(UserRole.Admin);
+            var adminId = await db.Users.Where(u => u.Email == adminEmail).Select(u => u.Id).SingleAsync();
+            user.GrantOrderStatus(adminId, DateTime.UtcNow);
+        }
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return user;
+    }
+
+    /// <summary>Testin kendi kullanıcısını açar ve onunla giriş yapmış istemciyi döner.</summary>
+    public static async Task<(User User, HttpClient Client)> CreateSignedInUserAsync(
+        this ApiFactory factory, UserRole role, bool canChangeOrderStatus = false)
+    {
+        var password = NewPassword();
+        var user = await factory.CreateUserAsync(password, role, canChangeOrderStatus: canChangeOrderStatus);
+        var client = factory.CreateClient();
+        var auth = await client.LoginAsync(user.Email, password);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        return (user, client);
     }
 
     public static string NewPassword() => "Pw1!" + Guid.NewGuid().ToString("N");

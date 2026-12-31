@@ -1,8 +1,11 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Application.Common.Paging;
 using KatalogSiparis.Application.Users;
+using KatalogSiparis.Domain.Entities;
 using KatalogSiparis.Domain.Enums;
 using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http;
@@ -271,6 +274,191 @@ public sealed class UsersTests(ApiFactory factory)
             .Should().Contain(UserService.SelfChangeMessage);
     }
 
+    // ---------- Sipariş durumu izni (D-057) ----------
+
+    [Theory]
+    [InlineData("Staff")]
+    [InlineData("SalesRep")]
+    public async Task Admin_can_grant_permission_when_creating_user_and_it_is_audited(string role)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var adminId = await SeedUserIdAsync(UserRole.Admin);
+        var adminName = (await GetUserAsync(admin, adminId)).FullName;
+        var input = NewUser(role);
+
+        var response = await admin.PostAsJsonAsync(UsersPath,
+            new { input.email, input.password, input.fullName, input.role, canChangeOrderStatus = true });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = (await response.Content.ReadFromJsonAsync<UserDto>())!;
+        var fetched = await GetUserAsync(admin, created.Id);
+        var list = await admin.GetFromJsonAsync<PagedResult<UserDto>>($"{UsersPath}?role={role}&isActive=true&pageSize=100");
+        var total = list!.TotalCount;
+        var lastPage = await admin.GetFromJsonAsync<PagedResult<UserDto>>(
+            $"{UsersPath}?role={role}&page={(total + 99) / 100}&pageSize=100");
+        foreach (var dto in new[] { created, fetched, lastPage!.Items.Single(u => u.Id == created.Id) })
+        {
+            dto.CanChangeOrderStatus.Should().BeTrue();
+            dto.OrderStatusGrantedByName.Should().Be(adminName);
+            dto.OrderStatusGrantedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+            dto.OrderStatusGrantedAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+        (await GrantorInDbAsync(created.Id)).Should().Be(adminId);
+
+        var audit = await LastAuditAsync(created.Id, UserService.CreatedAction);
+        audit.OldValues.Should().BeNull();
+        ShouldRecordPermission(audit.NewValues, true, adminId);
+        audit.NewValues.Should().NotContain(input.email.ToLowerInvariant()).And.NotContain(adminName)
+            .And.NotContain("FullName").And.NotContain("Email");
+    }
+
+    [Theory]
+    [InlineData("Staff", null)]
+    [InlineData("Staff", false)]
+    [InlineData("SalesRep", null)]
+    [InlineData("Admin", false)]
+    public async Task User_created_without_permission_has_none(string role, bool? canChangeOrderStatus)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var input = NewUser(role);
+
+        var response = await admin.PostAsJsonAsync(UsersPath,
+            new { input.email, input.password, input.fullName, input.role, canChangeOrderStatus });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        ShouldHaveNoPermission((await response.Content.ReadFromJsonAsync<UserDto>())!);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Dealer")]
+    public async Task Permission_for_admin_or_dealer_returns_400(string role)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        int? customerId = role == "Dealer" ? await CustomerIdAsync("C002") : null;
+        var input = NewUser(role, customerId);
+
+        var create = await admin.PostAsJsonAsync(UsersPath,
+            new { input.email, input.password, input.fullName, input.role, input.customerId, canChangeOrderStatus = true });
+
+        var existing = await admin.PostAsJsonAsync(UsersPath, input);
+        existing.StatusCode.Should().Be(HttpStatusCode.Created, "reddedilen istek kullanıcı açmamalı");
+        var user = (await existing.Content.ReadFromJsonAsync<UserDto>())!;
+        var update = await PutPermissionAsync(admin, user, role, true);
+
+        foreach (var response in new[] { create, update })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>())!.Errors
+                .Should().ContainKey("CanChangeOrderStatus");
+        }
+        ShouldHaveNoPermission(await GetUserAsync(admin, user.Id));
+    }
+
+    [Fact]
+    public async Task Update_grants_keeps_first_grantor_and_revokes()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var adminId = await SeedUserIdAsync(UserRole.Admin);
+        var (secondAdmin, second) = await factory.CreateSignedInUserAsync(UserRole.Admin);
+        using var _ = second;
+        var (user, _) = await CreateViaApiAsync(admin, "Staff");
+
+        // Verme
+        (await PutPermissionAsync(admin, user, "Staff", true)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var granted = await GetUserAsync(admin, user.Id);
+        granted.CanChangeOrderStatus.Should().BeTrue();
+        (await GrantorInDbAsync(user.Id)).Should().Be(adminId);
+        var audit = await LastAuditAsync(user.Id, UserService.UpdatedAction);
+        ShouldRecordPermission(audit.OldValues, false, null);
+        ShouldRecordPermission(audit.NewValues, true, adminId);
+        audit.NewValues.Should().NotContain(user.Email).And.NotContain("FullName").And.NotContain("Email");
+
+        // Alan gönderilmezse, null veya yeniden true ise ilk veren ve tarih aynen kalır.
+        var omitted = await second.PutAsJsonAsync($"{UsersPath}/{user.Id}",
+            new { fullName = "Yeni Ad", role = "Staff", isActive = true, rowVersion = granted.RowVersion });
+        await ShouldKeepGrantAsync(omitted, granted, adminId);
+        await ShouldKeepGrantAsync(await PutPermissionAsync(second, await GetUserAsync(admin, user.Id), "Staff", null), granted, adminId);
+        await ShouldKeepGrantAsync(await PutPermissionAsync(second, await GetUserAsync(admin, user.Id), "Staff", true), granted, adminId);
+        secondAdmin.Id.Should().NotBe(adminId);
+
+        // Kaldırma
+        var revoked = await PutPermissionAsync(second, await GetUserAsync(admin, user.Id), "Staff", false);
+        revoked.StatusCode.Should().Be(HttpStatusCode.OK);
+        ShouldHaveNoPermission((await revoked.Content.ReadFromJsonAsync<UserDto>())!);
+        ShouldHaveNoPermission(await GetUserAsync(admin, user.Id));
+        (await GrantorInDbAsync(user.Id)).Should().BeNull();
+        audit = await LastAuditAsync(user.Id, UserService.UpdatedAction);
+        ShouldRecordPermission(audit.OldValues, true, adminId);
+        ShouldRecordPermission(audit.NewValues, false, null);
+
+        // İzinsizken alan gönderilmezse izin doğmaz.
+        (await PutPermissionAsync(admin, await GetUserAsync(admin, user.Id), "Staff", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        ShouldHaveNoPermission(await GetUserAsync(admin, user.Id));
+    }
+
+    [Theory]
+    [InlineData("Staff", "SalesRep")]
+    [InlineData("SalesRep", "Staff")]
+    [InlineData("Staff", "Admin")]
+    [InlineData("SalesRep", "Dealer")]
+    public async Task Role_change_drops_permission(string from, string to)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var (user, _) = await CreateViaApiAsync(admin, from);
+        (await PutPermissionAsync(admin, user, from, true)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var granted = await GetUserAsync(admin, user.Id);
+        int? customerId = to == "Dealer" ? await CustomerIdAsync("C002") : null;
+
+        var response = await admin.PutAsJsonAsync($"{UsersPath}/{user.Id}",
+            new { fullName = user.FullName, role = to, customerId, isActive = true, rowVersion = granted.RowVersion });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        ShouldHaveNoPermission((await response.Content.ReadFromJsonAsync<UserDto>())!);
+        (await GrantorInDbAsync(user.Id)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Role_change_with_explicit_true_is_a_new_grant()
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var (secondAdmin, second) = await factory.CreateSignedInUserAsync(UserRole.Admin);
+        using var _ = second;
+        var (user, _) = await CreateViaApiAsync(admin, "Staff");
+        (await PutPermissionAsync(admin, user, "Staff", true)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var granted = await GetUserAsync(admin, user.Id);
+
+        var response = await PutPermissionAsync(second, granted, "SalesRep", true);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var changed = await GetUserAsync(admin, user.Id);
+        changed.CanChangeOrderStatus.Should().BeTrue();
+        changed.OrderStatusGrantedAt.Should().BeAfter(granted.OrderStatusGrantedAt!.Value);
+        (await GrantorInDbAsync(user.Id)).Should().Be(secondAdmin.Id);
+    }
+
+    [Theory]
+    [InlineData("Staff")]
+    [InlineData("SalesRep")]
+    [InlineData("Dealer")]
+    public async Task Other_roles_cannot_grant_themselves_permission(string role)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        int? customerId = role == "Dealer" ? await CustomerIdAsync("C002") : null;
+        var input = NewUser(role, customerId);
+        var created = await admin.PostAsJsonAsync(UsersPath, input);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var user = (await created.Content.ReadFromJsonAsync<UserDto>())!;
+        using var client = factory.CreateClient();
+        var auth = await client.LoginAsync(user.Email, input.password);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+
+        var response = await PutPermissionAsync(client, user, role, true);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        ShouldHaveNoPermission(await GetUserAsync(admin, user.Id));
+    }
+
     // ---------- Şifre sıfırlama ----------
 
     [Fact]
@@ -320,6 +508,62 @@ public sealed class UsersTests(ApiFactory factory)
         var response = await admin.PostAsJsonAsync(UsersPath, input);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return ((await response.Content.ReadFromJsonAsync<UserDto>())!, input.password);
+    }
+
+    private static Task<HttpResponseMessage> PutPermissionAsync(HttpClient client, UserDto user, string role, bool? canChangeOrderStatus) =>
+        client.PutAsJsonAsync($"{UsersPath}/{user.Id}", new
+        {
+            fullName = user.FullName,
+            role,
+            customerId = user.CustomerId,
+            isActive = true,
+            rowVersion = user.RowVersion,
+            canChangeOrderStatus,
+        });
+
+    private static async Task<UserDto> GetUserAsync(HttpClient admin, int id) =>
+        (await admin.GetFromJsonAsync<UserDto>($"{UsersPath}/{id}"))!;
+
+    private static void ShouldHaveNoPermission(UserDto user)
+    {
+        user.CanChangeOrderStatus.Should().BeFalse();
+        user.OrderStatusGrantedByName.Should().BeNull();
+        user.OrderStatusGrantedAt.Should().BeNull();
+    }
+
+    private async Task ShouldKeepGrantAsync(HttpResponseMessage response, UserDto granted, int grantorId)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var user = (await response.Content.ReadFromJsonAsync<UserDto>())!;
+        user.CanChangeOrderStatus.Should().BeTrue();
+        user.OrderStatusGrantedByName.Should().Be(granted.OrderStatusGrantedByName);
+        user.OrderStatusGrantedAt.Should().Be(granted.OrderStatusGrantedAt);
+        (await GrantorInDbAsync(user.Id)).Should().Be(grantorId);
+    }
+
+    private static void ShouldRecordPermission(string? json, bool canChange, int? grantorId)
+    {
+        using var doc = JsonDocument.Parse(json!);
+        doc.RootElement.GetProperty("CanChangeOrderStatus").GetBoolean().Should().Be(canChange);
+        var grantor = doc.RootElement.GetProperty("OrderStatusGrantedByUserId");
+        (grantor.ValueKind == JsonValueKind.Null ? (int?)null : grantor.GetInt32()).Should().Be(grantorId);
+    }
+
+    private async Task<AuditLog> LastAuditAsync(int userId, string action)
+    {
+        var entityId = userId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs
+            .Where(a => a.Action == action && a.Entity == nameof(User) && a.EntityId == entityId)
+            .OrderByDescending(a => a.Id)
+            .FirstAsync();
+    }
+
+    private async Task<int?> GrantorInDbAsync(int userId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Users
+            .Where(u => u.Id == userId).Select(u => u.OrderStatusGrantedByUserId).SingleAsync();
     }
 
     private async Task<int> CustomerIdAsync(string code)
