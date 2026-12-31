@@ -14,14 +14,19 @@ import '../domain/order_workflow.dart';
 class FakeOrderRepository implements OrderRepository {
   FakeOrderRepository({
     AppUser? Function()? currentUser,
+    String? Function(AppUser user)? permissionGrantedBy,
     DateTime Function()? clock,
     Iterable<FakeOrderRecord> initialOrders = const [],
   })  : _currentUser = currentUser ?? (() => null),
+        _permissionGrantedBy = permissionGrantedBy ?? ((_) => null),
         _clock = clock ?? DateTime.now {
     _orders.addAll(initialOrders);
   }
 
   final AppUser? Function() _currentUser;
+
+  /// Siparis durumu iznini veren yoneticinin adi; izin yoksa null (D-057).
+  final String? Function(AppUser user) _permissionGrantedBy;
   final DateTime Function() _clock;
   final List<FakeOrderRecord> _orders = [];
   final Map<String, FakeOrderRecord> _byKey = {};
@@ -136,8 +141,21 @@ class FakeOrderRepository implements OrderRepository {
       throw OrderActionException(
           'Sipariş "${from.label}" durumundan "${to.label}" durumuna geçemez.');
     }
+    final own = record.createdByUserId == user.id;
+    final authorizedBy = OrderWorkflow.isAllowedByRole(user.role,
+            createdByUser: own, from: from, to: to)
+        ? null
+        : _permissionGrantedBy(user);
     if (!OrderWorkflow.isAllowed(user.role,
-        createdByUser: record.createdByUserId == user.id, from: from, to: to)) {
+        createdByUser: own,
+        hasPermission: authorizedBy != null,
+        from: from,
+        to: to)) {
+      if (user.role.canHoldOrderPermission) {
+        throw const OrderActionException(
+            'Sipariş durumunu değiştirme izniniz yok; yöneticinizden izin '
+            'isteyin.');
+      }
       final tooLate = user.role.isDealer &&
           to == OrderStatus.cancelled &&
           from != OrderStatus.draft;
@@ -156,6 +174,7 @@ class FakeOrderRepository implements OrderRepository {
           changedByName: user.fullName,
           changedAt: _clock(),
           note: (trimmed?.isEmpty ?? true) ? null : trimmed,
+          authorizedByName: authorizedBy,
         ),
       ],
     );
@@ -179,11 +198,24 @@ class FakeOrderRepository implements OrderRepository {
   }
 
   /// Izin verilen gecisler, sunucuda oldugu gibi okuyan kullaniciya gore.
+  /// Izni verenin adi bayiye gosterilmez.
   Order _view(FakeOrderRecord record) {
     final user = _currentUser();
     return record.order.copyWith(
+      history: user != null && user.role.isDealer
+          ? [
+              for (final h in record.order.history)
+                OrderStatusChange(
+                    from: h.from,
+                    to: h.to,
+                    changedByName: h.changedByName,
+                    changedAt: h.changedAt,
+                    note: h.note),
+            ]
+          : null,
       allowedTransitions: OrderWorkflow.allowedFor(user?.role,
           createdByUser: user != null && record.createdByUserId == user.id,
+          hasPermission: user != null && _permissionGrantedBy(user) != null,
           from: record.order.status),
     );
   }

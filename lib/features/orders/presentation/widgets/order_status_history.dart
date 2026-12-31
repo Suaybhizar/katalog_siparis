@@ -65,6 +65,8 @@ class _HistoryTile extends StatelessWidget {
                   '${entry.changedByName} · ${formatDateTime(entry.changedAt)}',
                   style: theme.textTheme.bodySmall,
                 ),
+                if (entry.authorizedByName case final name?)
+                  Text('İzni veren: $name', style: theme.textTheme.bodySmall),
                 if (entry.note != null)
                   Text('Not: ${entry.note}', style: theme.textTheme.bodySmall),
               ],

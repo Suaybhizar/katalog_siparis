@@ -55,8 +55,8 @@ Bugün Personel her siparişin durumunu serbestçe değiştiriyor (D-039). Satı
 | 3 ✅ | İznin okunması ve uygulanması, geçmiş kaydı, 403 mesajı | Application | `OrderService.cs`, `OrderModels.cs`, `OrdersController.cs` (açıklama) | Ana oturum | 2 | Görev 5 testleri |
 | 4 ✅ | İzin verme kuralı: ekleme, güncelleme, rol değişimi, denetim kaydı | Application | `UserService.cs`, `UserModels.cs` | Ana oturum | 2 | Görev 5 testleri |
 | 5 | Entegrasyon ve validator testleri | Test | `OrderStatusTests.cs`, `UsersTests.cs`, `UserValidatorTests.cs`, `TestAuth.cs` | backend-yazici | 3, 4 | `dotnet test` |
-| 6 | Kullanıcı formunda "Sipariş durumunu değiştirebilir" anahtarı (yalnızca Personel ve Temsilci; veren ve tarih altında), listede işaret | Flutter | `lib/features/users/` | Ana oturum | 4 | Telefon ve geniş ekran widget testi |
-| 7 | Geçmişte "İzin veren: …", izinsiz kullanıcıya açıklama metni, sahte depoda aynı kurallar | Flutter | `lib/features/orders/` (`order_workflow.dart`, `fake_order_repository.dart`, `api_order_repository.dart`, `order_status_change.dart`, `order_status_history.dart`, `order_status_actions.dart`, `order_providers.dart`) | Ana oturum | 3, 6 | Görev 8 testleri |
+| 6 ✅ | Kullanıcı formunda "Sipariş durumunu değiştirebilir" anahtarı (yalnızca Personel ve Temsilci; veren ve tarih altında), listede işaret | Flutter | `lib/features/users/` | Ana oturum | 4 | Telefon ve geniş ekran widget testi |
+| 7 ✅ | Geçmişte "İzin veren: …", izinsiz kullanıcıya açıklama metni, sahte depoda aynı kurallar | Flutter | `lib/features/orders/` (`order_workflow.dart`, `fake_order_repository.dart`, `api_order_repository.dart`, `order_status_change.dart`, `order_status_history.dart`, `order_status_actions.dart`, `order_providers.dart`) | Ana oturum | 3, 6 | Görev 8 testleri |
 | 8 | Widget ve veri testleri | Test | `test/features/users/`, `test/features/orders/` | test-yazici | 6, 7 | `flutter test` |
 | 9 | Belgeler: CLAUDE.md §4, §5, §10; D-057; PROGRESS; README; CHANGELOG; SECURITY.md yetki tablosu | Belge | — | Ana oturum | 8 | — |
 

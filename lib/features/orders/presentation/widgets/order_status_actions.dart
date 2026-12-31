@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../auth/application/auth_controller.dart';
 import '../../application/order_providers.dart';
 import '../../domain/order.dart';
 import '../../domain/order_status.dart';
@@ -9,7 +10,7 @@ import 'order_status_chip.dart';
 
 /// Mevcut durum ve kullanicinin yapabilecegi sonraki adimlar.
 /// Dugmeler sunucunun dondurdugu `allowedTransitions` ile cizilir;
-/// rol kontrolu burada yapilmaz (asil kontrol sunucuda).
+/// rol yalnizca aciklama metnini secer (asil kontrol sunucuda).
 class OrderStatusActions extends ConsumerWidget {
   const OrderStatusActions({super.key, required this.order});
 
@@ -51,7 +52,11 @@ class OrderStatusActions extends ConsumerWidget {
             if (order.allowedTransitions.isEmpty) ...[
               const SizedBox(height: AppSpace.sm),
               Text(
-                _noActionText(order.status),
+                _noActionText(
+                  order.status,
+                  needsPermission: ref.watch(currentUserProvider
+                      .select((u) => u?.role.canHoldOrderPermission ?? false)),
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ] else ...[
@@ -92,9 +97,14 @@ class OrderStatusActions extends ConsumerWidget {
     );
   }
 
-  static String _noActionText(OrderStatus status) => switch (status) {
+  static String _noActionText(OrderStatus status,
+          {required bool needsPermission}) =>
+      switch (status) {
         OrderStatus.delivered => 'Sipariş teslim edildi; başka adım yok.',
         OrderStatus.cancelled => 'Sipariş iptal edildi; başka adım yok.',
+        _ when needsPermission =>
+          'Sipariş durumunu değiştirme izniniz yok; yöneticinizden izin '
+              'isteyin.',
         _ => 'Bu sipariş için yapabileceğiniz bir adım yok.',
       };
 

@@ -6,6 +6,8 @@ import '../../auth/application/auth_controller.dart';
 import '../../catalog/application/catalog_providers.dart'
     show catalogSessionProvider;
 import '../../customers/application/customer_providers.dart';
+import '../../users/application/user_providers.dart';
+import '../../users/data/fake_user_repository.dart';
 import '../../../core/config/env.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
@@ -26,7 +28,16 @@ final orderRepositoryProvider = Provider<OrderRepository>((ref) {
   if (Env.useFakeApi) {
     // Kullanici okunur, izlenmez: oturum degisince bellekteki siparisler kalsin.
     return FakeOrderRepository(
-        currentUser: () => ref.read(currentUserProvider));
+      currentUser: () => ref.read(currentUserProvider),
+      permissionGrantedBy: (user) => switch (ref.read(userRepositoryProvider)) {
+        FakeUserRepository(:final users) => users
+            .where((u) => u.id == user.id)
+            .firstOrNull
+            ?.orderPermission
+            ?.grantedByName,
+        _ => null,
+      },
+    );
   }
   return ApiOrderRepository(ref.watch(dioProvider));
 });

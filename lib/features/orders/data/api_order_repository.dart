@@ -161,5 +161,6 @@ class ApiOrderRepository implements OrderRepository {
         changedByName: json['changedByName'] as String? ?? '',
         changedAt: DateTime.parse(json['changedAt'] as String).toLocal(),
         note: json['note'] as String?,
+        authorizedByName: json['authorizedByName'] as String?,
       );
 }

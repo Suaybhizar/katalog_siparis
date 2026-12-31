@@ -8,6 +8,7 @@ class OrderStatusChange {
     required this.changedByName,
     required this.changedAt,
     this.note,
+    this.authorizedByName,
   });
 
   /// Ilk kayitta (siparis olusturuldu) bos.
@@ -16,4 +17,7 @@ class OrderStatusChange {
   final String changedByName;
   final DateTime changedAt;
   final String? note;
+
+  /// Gecis yonetici izniyle yapildiysa izni veren (D-057); bayiye bos gelir.
+  final String? authorizedByName;
 }
