@@ -74,7 +74,8 @@ Kanıt sütunundaki test adları `backend/tests/KatalogSiparis.IntegrationTests`
 | Giriş, yenileme, çıkış, `/health`, ürün görselleri | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Katalog, marka ve kategori okuma | ✓ | ✓ | ✓ (kendi müşterisinin fiyatı) | ✓ (kendi fiyatı) | – |
 | Sipariş verme, okuma, Excel | Hepsi | Hepsi | Atanmış müşteriler | Kendi müşteri kaydı | – |
-| Sipariş durumu | ✓ | ✓ | Kendi taslağı | Onaydan önce iptal | – |
+| Sipariş durumu, izinsiz (D-057) | ✓ | Kendi siparişi, onaydan önce | Kendi siparişi, onaydan önce | Onaydan önce iptal | – |
+| Sipariş durumu, yönetici izniyle | Gerekmez | Hepsi | Atanmış müşteriler | Verilemez | – |
 | Müşteri okuma | Hepsi | Hepsi | Atanmış | Kendisi | – |
 | Raporlar ve Excel'leri, fiyat listesi okuma | ✓ | ✓ | – | – | – |
 | Çevrimdışı müşteri fiyatları | – | – | ✓ (atanmış) | – | – |

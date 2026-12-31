@@ -2,6 +2,16 @@
 
 Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürüm numarası `pubspec.yaml` ile aynıdır.
 
+## [0.11.0] - 2027-01-01
+
+### Eklendi
+- Kullanıcı ekranında "Sipariş durumunu değiştirebilir" izni (Personel ve Satış Temsilcisi)
+- Sipariş geçmişinde izni veren yönetici (bayi görmez)
+- İzinsiz Personel ve Satış Temsilcisi kendi girdiği siparişi onaydan önce iptal edebilir
+
+### Değişti
+- **Personel artık izinsiz sipariş ilerletemez.** Güncellemeden sonra herkes izinsiz başlar; yönetici, gereken kullanıcılara izni açmalıdır
+
 ## [0.10.0] - 2026-12-29
 
 İlk numaralı sürüm; önceki fazların özeti [README](README.md#durum) içinde.

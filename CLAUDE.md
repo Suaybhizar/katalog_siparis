@@ -96,8 +96,9 @@ backend/
 - Sipariş numarası okunabilir olmalı: `SP-2026-000123`.
 - Roller: **Admin, Personel, Satış Temsilcisi, Bayi.**
   - Admin: her şey.
-  - Personel: ürün, müşteri görüntüleme; tüm siparişleri izler. Sipariş durumunu değiştirir; ileride **yönetici izniyle** sınırlanacak (Faz 11).
-  - Satış Temsilcisi: kendi atanmış müşterileri adına sipariş; o müşterilerin siparişlerini izler. Durum müdahalesi ileride **yönetici izniyle** (Faz 11).
+  - Personel: ürün, müşteri görüntüleme; tüm siparişleri izler. Sipariş durumunu yalnızca **yönetici izniyle** değiştirir (D-057).
+  - Satış Temsilcisi: kendi atanmış müşterileri adına sipariş; o müşterilerin siparişlerini izler. Bu siparişlerin durumunu yalnızca **yönetici izniyle** değiştirir (D-057).
+  - İzin: Admin kullanıcı ekranından açar ve kapatır; ilerletme ve iptali birlikte kapsar. İzinsiz Personel ve Temsilci yalnızca kendi girdiği siparişi onaydan önce iptal edebilir. İzinle yapılan geçişte izni veren geçmişe yazılır.
   - Bayi: sadece kendi siparişleri ve kendi fiyatları. **Sepetle kendi adına sipariş verir**, sipariş durumunu izler ama **müdahale edemez**; tek istisna: kendi siparişini **Gönderildi** durumundayken (firma onaylamadan) iptal edebilir. "Kendi siparişi" bayinin müşteri kaydına ait her sipariştir; kimin girdiği önemli değildir. Bayi iskonto giremez (D-044).
 - Tarihler veritabanında **UTC**, ekranda Europe/Istanbul.
 - Silme işlemleri ürün, müşteri ve siparişte **soft delete** (`IsDeleted`, `DeletedAt`).
@@ -110,7 +111,7 @@ Tüm tablolarda: `Id`, `CreatedAt`, `UpdatedAt`, `CreatedBy`, `UpdatedBy`. Ana t
 
 | Tablo | Önemli alanlar |
 |---|---|
-| Users | Email (unique), PasswordHash, FullName, Role, IsActive, CustomerId (bayi ise), FailedLoginCount, LockoutEnd |
+| Users | Email (unique), PasswordHash, FullName, Role, IsActive, CustomerId (bayi ise), OrderStatusGrantedByUserId, OrderStatusGrantedAt, FailedLoginCount, LockoutEnd |
 | RefreshTokens | UserId, TokenHash, ExpiresAt, RevokedAt, ReplacedByTokenHash |
 | Brands | Name (unique) |
 | Categories | Name, ParentId (alt kategori), SortOrder |
@@ -121,7 +122,7 @@ Tüm tablolarda: `Id`, `CreatedAt`, `UpdatedAt`, `CreatedBy`, `UpdatedBy`. Ana t
 | CustomerProductPrices | CustomerId, ProductId, Price (unique: CustomerId+ProductId) |
 | Orders | OrderNumber (unique), CustomerId, CreatedByUserId, Status, Note, SubtotalExVat, VatTotal, GrandTotal, SubmittedAt, IdempotencyKey (unique) |
 | OrderItems | OrderId, ProductId, Barcode, ProductName, Quantity, UnitPriceExVat, VatRate, LineTotalExVat, LineVat |
-| OrderStatusHistory | OrderId, FromStatus, ToStatus, ChangedByUserId, ChangedAt, Note |
+| OrderStatusHistory | OrderId, FromStatus, ToStatus, ChangedByUserId, AuthorizedByUserId, ChangedAt, Note |
 | ImportJobs | FileName, Type (Ürün/Fiyat), Status, TotalRows, SuccessRows, ErrorReport |
 | AuditLogs | UserId, Action, Entity, EntityId, OldValues, NewValues, Ip, CreatedAt |
 
@@ -149,7 +150,7 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 | 8 | Çevrimdışı katalog (drift), senkronizasyon | İnternet yokken katalog açılıyor, sipariş kuyruğa alınıyor |
 | 9 | Raporlar: günlük/aylık sipariş, müşteri bazlı satış, en çok satanlar | Yönetici panelinde grafikler |
 | 10 | Sağlamlaştırma: güvenlik denetimi (Bölüm 8), performans, CI, Android release, README ve CV metni | Bölüm 8'deki tüm maddeler işaretli |
-| 11 | Yönetici izniyle müdahale: Personel ve Satış Temsilcisinin sipariş durumu değişikliği yönetici iznine bağlanır (biçimi bu fazın başında kararlaştırılır: kalıcı yetki veya her değişiklikte Admin onayı) | İzinsiz müdahale reddediliyor, izinli müdahale ve izni veren yönetici geçmişe yazılıyor (testli) |
+| 11 | Yönetici izniyle müdahale: Personel ve Satış Temsilcisinin sipariş durumu değişikliği yönetici iznine bağlanır (kalıcı yetki, D-057) | İzinsiz müdahale reddediliyor, izinli müdahale ve izni veren yönetici geçmişe yazılıyor (testli) |
 
 ---
 
@@ -232,7 +233,7 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 
 - Stok takibi yapılacak mı? Stok yoksa sipariş engellenecek mi?
 - Minimum sipariş tutarı var mı? (Koli zorunluluğu **yok**, satış adet bazında: 2026-12-23, D-044.)
-- Personel ve Satış Temsilcisinin durum müdahalesi için "yönetici izni" nasıl işleyecek: Admin kullanıcıya kalıcı yetki mi verir, her müdahale Admin onayına mı düşer? (Faz 11 başında sor.)
+- ~~Personel ve Satış Temsilcisinin durum müdahalesi için "yönetici izni" nasıl işleyecek?~~ **Yanıtlandı (2027-01-01):** Admin kullanıcıya kalıcı yetki verir; müdahale başına onay yok (D-057).
 - ~~İskonto (yüzde/tutar) satır bazında mı, sipariş bazında mı?~~ **Yanıtlandı (2026-12-17):** satır bazında yüzde (D-035). Kimin, en fazla yüzde kaç verebileceği Faz 5'te sorulacak.
 - ~~Bayiler kendileri mi sipariş verecek?~~ **Yanıtlandı, sonra değişti (2026-12-23):** evet, bayi sepetle kendi adına sipariş verir (D-044, D-028'in yerine).
 - Siparişler e-posta/WhatsApp ile bildirilecek mi?

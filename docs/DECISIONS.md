@@ -249,6 +249,7 @@
 **Neden:** Barkod iş anahtarıdır (CLAUDE.md §4), ama yönetim uçları veritabanı kimliğiyle çalışıyor; kimliği katalogda vermek en az değişiklikti. Fiyat sunucuda çözüldüğü için (D-032) istemci kendi önbelleğini bilinçli olarak tazelemek zorunda.
 
 ## D-039 · Sipariş durum makinesi ve geçiş yetkisi tek yerde
+> **Kısmen değişti (2027-01-01):** Personel ve Satış Temsilcisi durumu yalnızca yönetici izniyle değiştirir (D-057).
 > **Kısmen değişti (2026-12-23):** bayi, Gönderildi durumundaki kendi siparişini iptal edebilir; "bayi → 403" ön kontrolü kalktı (D-044).
 **Tarih:** 2026-12-23
 **Karar:**
@@ -443,3 +444,16 @@
 **Tarih:** 2026-12-29
 **Karar:** (Kullanıcı kararı) Google Play yok; imzalı APK cihazlara elden kurulur. Uygulama kimliği `com.suaybhizar.katalogsiparis`. İmza anahtarı repoda ve CI'da yoktur; anahtar yoksa paket imzasız kalır, debug anahtarına düşmez. Barındırma için karşılaştırma ve adımlar [DEPLOYMENT.md](DEPLOYMENT.md) içindedir; canlı kurulum yapılmadı.
 **Neden:** Kullanıcı sayısı az ve bilinen kişiler. Yanlış anahtarla dağıtılan uygulama sonradan güncellenemez.
+
+## D-057 · Sipariş durumu değişikliği kalıcı yönetici izniyle
+**Tarih:** 2027-01-01
+**Karar:** (Kullanıcı kararı; D-039 ve D-044'ü değiştirir.)
+- Admin, Personel veya Satış Temsilcisine kullanıcı ekranından kalıcı izin verir ve geri alır. Tek izin ilerletme ve iptali kapsar. Değişiklik başına onay yok. İzin, siparişin görünürlüğünü (`OrderAccess`) genişletmez: Temsilci yine yalnızca atanmış müşterilerinin siparişlerine dokunur.
+- İzinsiz Personel ve Temsilci yalnızca kendi girdiği siparişte, onaydan önce işlem yapar (Taslak'ı gönderir veya iptal eder, Gönderildi'yi iptal eder). Admin ve Bayi kuralları aynı kalır.
+- İzin `Users.OrderStatusGrantedByUserId` ve `OrderStatusGrantedAt` sütunlarındadır; ayrı bir bayrak yoktur. Veritabanı kısıtı izni Staff ve SalesRep dışında kabul etmez.
+- İzin her istekte veritabanından okunur, JWT'ye konmaz. Geri alınan izin aynı token'la bile hemen biter.
+- `OrderStatusHistory.AuthorizedByUserId`, izni veren Admin'in o anki kopyasıdır ve yalnızca geçiş izin sayesinde yapıldıysa dolar. İzni verenin adı bayiye gönderilmez.
+- Rol değişince izin düşer. `canChangeOrderStatus` gönderilmezse izin olduğu gibi kalır; eski istemci izni sessizce silmez. İzin değişikliği `AuditLogs`'a yazılır.
+- Geçişte bütün kullanıcılar izinsiz başlar.
+**Neden:** Her değişiklikte onay, Admin ulaşılamadığında sevkiyatı durdururdu. İzni verenin ayrı sütunda tutulması "izin var ama kim verdi belli değil" durumunu imkânsız kılar. Token'a konan izin geri alındıktan sonra 15 dakika daha geçerli kalırdı.
+**Bilinen sınır:** İzni veren Admin sonradan pasife alınırsa izin sürer; ayrıca kapatılmalıdır.

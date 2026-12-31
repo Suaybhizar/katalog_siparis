@@ -45,6 +45,7 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] Excel indirme: ürünler, fiyat listeleri, siparişler, raporlar, müşteriler
   - [x] KVKK: silinen müşteriyi anonimleştirme
   - [x] İmzalı release APK (R8, ikon, açılış ekranı), yedekleme betikleri, performans ölçümü
+- [x] **Faz 11 — Yönetici izniyle müdahale:** Personel ve Satış Temsilcisi sipariş durumunu yalnızca Admin'in verdiği izinle değiştirir; izni veren yönetici geçmişe yazılır, geri alınan izin hemen biter
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).
 

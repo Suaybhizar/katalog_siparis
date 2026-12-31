@@ -1,7 +1,7 @@
 name: katalog_siparis
 description: Kozmetik toptan firmasi icin katalog ve siparis uygulamasi (Android + web).
 publish_to: "none"
-version: 0.10.0+1
+version: 0.11.0+2
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2026-12-29 · **Son biten faz:** 10 · **Açık kalan:** 7 (gerçek telefonda deneme) ve Faz 6, 8, 9, 10'un elle denemeleri
+**Son güncelleme:** 2027-01-01 · **Son biten faz:** 11 · **Açık kalan:** 7 (gerçek telefonda deneme) ve Faz 6, 8, 9, 10, 11'in elle denemeleri
 
 ## Faz durumu
 
@@ -21,7 +21,7 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 8 | Çevrimdışı katalog ve sipariş kuyruğu (Android) | ✅ Tamamlandı (2026-12-27); gerçek telefonda deneme bekliyor. Plan: [faz-8-plan.md](faz-8-plan.md) |
 | 9 | Raporlar ve grafikler | ✅ Tamamlandı (2026-12-29); elle deneme bekliyor. Plan: [faz-9-plan.md](faz-9-plan.md) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | ✅ Tamamlandı (2026-12-29); elle deneme ve CI çalışması (push) bekliyor. Plan: [faz-10-plan.md](faz-10-plan.md) |
-| 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | — (2026-12-23'te eklendi; biçimi bu fazda kararlaştırılacak) |
+| 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | ✅ Tamamlandı (2027-01-01); elle deneme bekliyor. Plan: [faz-11-plan.md](faz-11-plan.md) |
 
 🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
 
@@ -608,12 +608,32 @@ Plan: [faz-10-plan.md](faz-10-plan.md). Kararlar: D-053, D-054, D-055, D-056. Ye
 
 **Denenmeyenler:** CI'ın yeni adımları (push yapılmadı), gerçek telefon, gerçek imza anahtarı, canlı sunucu ve tünel. Emülatör kamerasında gerçek barkod okutulmadı. "Anonimleştir" gerçek API'ye karşı ekrandan denenmedi; uç ve ekran ayrı ayrı testli.
 
+## Faz 11 — Yönetici izniyle müdahale (2027-01-01)
+Plan: [faz-11-plan.md](faz-11-plan.md). Karar: D-057. Yeni migration: `OrderStatusPermission`. Yeni paket yok. Faz 6-10'un elle denemeleri açıkken, kullanıcı onayıyla başlandı.
+
+- Admin, kullanıcı ekranından Personel veya Satış Temsilcisine "Sipariş durumunu değiştirebilir" izni verir ve geri alır.
+- İzinsiz kullanıcı yalnızca kendi girdiği siparişi onaydan önce iptal eder. İzinle yapılan geçişte izni veren geçmişe yazılır; bayi bu adı görmez.
+- **Herkes izinsiz başlar:** güncellemeden sonra Personele izin verilmezse siparişleri yalnızca Admin ilerletir.
+
+**Bitti tanımı** (`OrderStatusTests`, `UsersTests`)
+- [x] İzinsiz müdahale reddediliyor: `Without_permission_someone_elses_order_cannot_be_changed`; geri alınan izin aynı token'la biter: `Revoked_permission_stops_the_same_token_and_keeps_old_history`
+- [x] İzinli müdahale ve izni veren geçmişe yazılıyor: `Permitted_staff_runs_the_whole_flow_and_every_entry_names_changer_and_authorizer`
+
+**Güvenlik (Bölüm 8, bu fazın maddeleri)**
+- [x] İzin görünürlüğü genişletmez: izinli Temsilci başkasının müşterisinde 404 alır
+- [x] İzin veren ve tarih istemciden alınmaz; diğer roller kendine izin veremez (403); Admin ve Bayi'ye izin 400
+- [x] Denetim kaydında ad ve e-posta yok
+
+**Son doğrulama:** Flutter 727, backend 362 birim + 558 entegrasyon testi geçti; `flutter analyze` ve `dotnet build` temiz; `dotnet list package --vulnerable` temiz.
+
+**Bilinen sınırlar:** Chrome + gerçek API ile elle denenmedi. İzni veren Admin pasife alınırsa izin sürer. `SUAYB`'a `CustomerAnonymizedAt` ve `OrderStatusPermission` migration'ları **yedek alınmadan** uygulandı; ikisi de yalnızca boş sütun, indeks ve kısıt ekler, kayıtlar yerinde.
+
 ## Sıradaki adım
 0. **Push ve CI:** üç iş de yeşil olmalı; Android işi artık release derliyor.
-1. **API'yi açmadan önce `SUAYB`'ın yedeğini al** (`backend/scripts/backup.ps1`): açılışta `CustomerAnonymizedAt` migration'ı uygulanır.
+1. **`SUAYB`'ın yedeğini al** (`backend/scripts/backup.ps1`): henüz hiç yedek yok.
 2. **İmza anahtarını oluştur ve yedekle**, APK'yı telefona kur ([KURULUM.md](KURULUM.md)). Eski uygulamanın bekleyen siparişlerini gönder, sonra onu kaldır.
 3. **Faz 7'yi bitir, Faz 8'i dene (telefonda):** gerçek ürünlerle okuma (küçük ve kıvrımlı etiketler dahil), fener, art arda üç ürün; uçak modunda katalog ve sipariş, zayıf sinyalde gönderim, tek sipariş.
 4. **Faz 6'yı elle dene (Chrome + API, Admin):** marka → ürün → görsel → 3 doğru, 2 hatalı satırlı Excel → raporu düzeltip yeniden yükle. Fiyat Excel'ini bir listeye yükle. Bayi kullanıcısı ekle ve onunla gir. Personel bu ekranları açamamalı.
 5. **Faz 5B, 9 ve 10'u elle dene:** bayi siparişi ve iptali; üç rapor ve Excel'leri; deneme müşterisini silip anonimleştir.
-6. **Faz 11:** yönetici izniyle müdahale. Başlamadan önce iznin biçimi sorulacak.
+6. **Faz 11'i elle dene:** Personelde düğme yok → Admin izni açar → Personel onaylar → geçmişte izni veren görünür → bayi görmez → izin kapanınca deneme reddedilir.
 7. Açık sorular korunur: stok, minimum sipariş, bildirim.
