@@ -37,9 +37,11 @@ public class Order : BaseEntity, ISoftDeletable, IHasRowVersion
 
     /// <summary>
     /// Durumu değiştirir ve geçmişe yazar. Yetki kontrolü çağıranın işidir; burada yalnızca
-    /// durum makinesi (<see cref="Orders.OrderWorkflow"/>) korunur.
+    /// durum makinesi (<see cref="Orders.OrderWorkflow"/>) korunur. <paramref name="authorizedByUserId"/>:
+    /// geçiş yönetici izniyle yapıldıysa izni veren Admin (D-057).
     /// </summary>
-    public OrderStatusHistory ChangeStatus(OrderStatus to, int changedByUserId, DateTime utcNow, string? note)
+    public OrderStatusHistory ChangeStatus(
+        OrderStatus to, int changedByUserId, DateTime utcNow, string? note, int? authorizedByUserId = null)
     {
         if (!Orders.OrderWorkflow.CanTransition(Status, to))
         {
@@ -52,6 +54,7 @@ public class Order : BaseEntity, ISoftDeletable, IHasRowVersion
             FromStatus = Status,
             ToStatus = to,
             ChangedByUserId = changedByUserId,
+            AuthorizedByUserId = authorizedByUserId,
             ChangedAt = utcNow,
             Note = note,
         };
