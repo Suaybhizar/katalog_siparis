@@ -32,7 +32,7 @@ Bu belge hazırlıktır; **canlı kurulum henüz yapılmadı** ve aşağıdaki t
    |---|---|
    | `ASPNETCORE_ENVIRONMENT` | `Production` |
    | `ASPNETCORE_URLS` | `http://127.0.0.1:5000` (dışarıya yalnızca tünel açılır) |
-   | `ConnectionStrings__Default` | `Server=.\SQLEXPRESS;Database=KatalogSiparis;Trusted_Connection=True;TrustServerCertificate=True` |
+   | `ConnectionStrings__Default` | `Server=.\SQLEXPRESS;Database=KatalogSiparis;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True` (`TrustServerCertificate` yalnızca SQL Server aynı bilgisayardaysa kabul edilir) |
    | `Jwt__Key` | En az 32 karakter, rastgele; geliştirmedekinden farklı |
    | `AllowedHosts` | `<adres>` (`https://` olmadan) |
    | `Images__PublicBaseUrl` | `https://<adres>` |
@@ -40,15 +40,19 @@ Bu belge hazırlıktır; **canlı kurulum henüz yapılmadı** ve aşağıdaki t
    | `Web__RootPath` | `D:\katalog\web` |
    | `Proxy__KnownProxies__0` | `127.0.0.1` |
 
-   `AllowedHosts` veya `Images__PublicBaseUrl` eksikse uygulama açılmaz. Web, API ile aynı adresten sunulur; oturum çerezi bunu gerektirir (D-054).
+   Bağlantı dizesi, `AllowedHosts` veya `Images__PublicBaseUrl` eksikse ya da veritabanı bağlantısı şifresizse uygulama açılmaz. Web, API ile aynı adresten sunulur; oturum çerezi bunu gerektirir (D-054).
 4. İlk yöneticiyi oluşturun. Komut veritabanını da kurar, şifreyi gizli sorar, yönetici varsa reddeder:
    ```powershell
    cd D:\katalog\api
    .\KatalogSiparis.Api.exe create-admin --email <e-posta> --name "<ad soyad>"
    ```
-5. `KatalogSiparis.Api.exe`'yi Görev Zamanlayıcı ile "bilgisayar başlarken" çalıştırın (başlangıç klasörü `D:\katalog\api`).
-6. Tüneli açın: `tailscale funnel --bg 5000`.
-7. Kontrol edin: `https://<adres>/health` "Healthy" der; giriş, sayfa yenileme ve görseller çalışır; denetim kaydında gerçek istemci IP'si görünür (`127.0.0.1` görünüyorsa proxy ayarı yanlıştır).
+5. API'nin çalışacağı hesaba en az yetkiyi verin. Hesap veriyi okur ve yazar, tablo yapısını değiştiremez:
+   ```powershell
+   pwsh backend/scripts/app-login.ps1 -Server .\SQLEXPRESS -Login 'NT AUTHORITY\LOCAL SERVICE'
+   ```
+6. `KatalogSiparis.Api.exe`'yi Görev Zamanlayıcı ile **bu hesapla**, "bilgisayar başlarken" çalıştırın (başlangıç klasörü `D:\katalog\api`). Hesap `D:\katalog\gorseller` ve log klasörüne yazabilmelidir. API tek örnek çalıştırılmalıdır.
+7. Tüneli açın: `tailscale funnel --bg 5000`.
+8. Kontrol edin: `https://<adres>/health` "Healthy" der; giriş, sayfa yenileme ve görseller çalışır; denetim kaydında gerçek istemci IP'si görünür (`127.0.0.1` görünüyorsa proxy ayarı yanlıştır).
 
 ## Yedekleme
 
@@ -66,10 +70,17 @@ pwsh backend/scripts/restore-test.ps1 -Server .\SQLEXPRESS -BackupFile D:\Yedek\
 
 ## Güncelleme
 
+Sunucu, uygulamanın yeni sürümü yayınlanmadan **önce** güncellenir. Uygulamadaki güncelleme düğmesi sunucuya dokunmaz.
+
 1. Yedek alın.
 2. API'yi durdurun, yeni `publish` ve `build/web` çıktısını kopyalayın.
-3. Yeni migration varsa API'yi `Database__MigrateAndSeedOnStartup=true` ile başlatın. Üretimde yalnızca migration uygulanır, örnek veri eklenmez.
-4. `/health` ve giriş kontrolü yapın.
+3. Veritabanını SQL Server yöneticisi olan hesapla güncelleyin; API hesabının buna yetkisi yoktur. Yeni migration yoksa bir şey değişmez:
+   ```powershell
+   cd D:\katalog\api
+   .\KatalogSiparis.Api.exe migrate
+   ```
+   Sonra `app-login.ps1` betiğini yeniden çalıştırın.
+4. API'yi başlatın; `/health` ve giriş kontrolü yapın.
 
 ## Performans ölçümü
 

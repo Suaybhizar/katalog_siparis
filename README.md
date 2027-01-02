@@ -46,6 +46,10 @@ Ayrıntılı ilerleme: [docs/PROGRESS.md](docs/PROGRESS.md)
   - [x] KVKK: silinen müşteriyi anonimleştirme
   - [x] İmzalı release APK (R8, ikon, açılış ekranı), yedekleme betikleri, performans ölçümü
 - [x] **Faz 11 — Yönetici izniyle müdahale:** Personel ve Satış Temsilcisi sipariş durumunu yalnızca Admin'in verdiği izinle değiştirir; izni veren yönetici geçmişe yazılır, geri alınan izin hemen biter
+- [x] **Faz 12 — Uygulama içi güncelleme ve güvenlik standartları:** yeni sürüm uygulamadan kurulur; kod OWASP ASVS 5.0, API Top 10 ve MASVS'ye göre dosya dosya incelendi
+  - [x] CI'da imzalı APK yayını; istemcide SHA-256, sürüm ve imza denetimi
+  - [x] Anında iptal edilen oturum, 30 gün sınırı, kendi şifresini değiştirme, yaygın şifre denetimi
+  - [x] En az yetkili veritabanı hesabı, üretimde şifreli bağlantı zorunluluğu, CodeQL ve Dependabot
 
 Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (domain / data / application / presentation), Türkçe para biçimi ve arama, kuruş cinsinden `int` para, birim ve widget testleri, GitHub Actions (analyze + test + release web derlemesinde demo bilgisi denetimi).
 
@@ -55,7 +59,8 @@ Hazır olan altyapı: "Porselen ve erik" tasarım sistemi, katmanlı yapı (doma
 - [docs/DECISIONS.md](docs/DECISIONS.md) — teknik kararlar ve gerekçeleri
 - [docs/SECURITY.md](docs/SECURITY.md) — güvenlik denetimi ve kalan riskler
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — barındırma karşılaştırması, sunucu kurulumu, yedekleme
-- [docs/KURULUM.md](docs/KURULUM.md) — imza anahtarı, APK derleme, telefona kurma
+- [docs/KURULUM.md](docs/KURULUM.md) — otomatik yayın, yeni sürüm çıkarma, telefona kurma
+- [SECURITY.md](SECURITY.md) — güvenlik açığı bildirimi · [CONTRIBUTING.md](CONTRIBUTING.md) — katkı kuralları
 - [CHANGELOG.md](CHANGELOG.md) — sürüm notları
 - [CLAUDE.md](CLAUDE.md) — mimari, iş kuralları, güvenlik kontrol listesi, yol haritası
 
@@ -77,7 +82,7 @@ backend/
 
 **Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server (geliştirme veritabanı) ve SQL Server LocalDB (entegrasyon testleri). Docker gerekmez.
 
-Geliştirme veritabanı `appsettings.json` içinde `Server=SUAYB` (Windows kimlik doğrulaması) olarak ayarlı. Başka bir bilgisayarda kendi sunucunu yazman gerekir; bunu repodaki dosyayı değiştirmeden yapabilirsin:
+Geliştirme veritabanı `appsettings.Development.json` içinde `Server=SUAYB` (Windows kimlik doğrulaması) olarak ayarlı. Başka bir bilgisayarda kendi sunucunu yazman gerekir; bunu repodaki dosyayı değiştirmeden yapabilirsin:
 
 ```
 dotnet user-secrets set "ConnectionStrings:Default" "Server=<sunucu>;Database=KatalogSiparis;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True" --project src/KatalogSiparis.Api

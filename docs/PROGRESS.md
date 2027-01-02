@@ -3,7 +3,7 @@
 Her oturumun sonunda güncellenir. Kurallar ve faz tanımları: [CLAUDE.md](../CLAUDE.md) §6.
 Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 
-**Son güncelleme:** 2027-01-01 · **Son biten faz:** 11 · **Açık kalan:** 7 (gerçek telefonda deneme) ve Faz 6, 8, 9, 10, 11'in elle denemeleri
+**Son güncelleme:** 2027-01-02 · **Son biten faz:** 12 · **Açık kalan:** 7 (gerçek telefonda deneme); Faz 6, 8, 9, 10, 11'in elle denemeleri; yayın ayarları (aşağıda)
 
 ## Faz durumu
 
@@ -22,6 +22,15 @@ Kararlar ve gerekçeleri: [DECISIONS.md](DECISIONS.md).
 | 9 | Raporlar ve grafikler | ✅ Tamamlandı (2026-12-29); elle deneme bekliyor. Plan: [faz-9-plan.md](faz-9-plan.md) |
 | 10 | Sağlamlaştırma, güvenlik denetimi, release | ✅ Tamamlandı (2026-12-29); elle deneme ve CI çalışması (push) bekliyor. Plan: [faz-10-plan.md](faz-10-plan.md) |
 | 11 | Yönetici izniyle müdahale (Personel, Satış Temsilcisi) | ✅ Tamamlandı (2027-01-01); elle deneme bekliyor. Plan: [faz-11-plan.md](faz-11-plan.md) |
+| 12 | Uygulama içi güncelleme, uluslararası güvenlik standartları | ✅ Tamamlandı (2027-01-02); ilk gerçek yayın kullanıcının ayarlarını bekliyor. Plan: [faz-12-plan.md](faz-12-plan.md), inceleme: [faz-12-inceleme.md](faz-12-inceleme.md) |
+
+**Sıradaki adım (kullanıcı):** sunucuyu kurmak ([DEPLOYMENT.md](DEPLOYMENT.md)), `tool/setup_release_signing.ps1` çalıştırmak ([KURULUM.md](KURULUM.md)), 0.12.0'ı cihazlara elden kurmak. Bunlar olmadan CI sürüm yayınlamaz.
+**Sonraki faz önerisi:** yönetici hesapları için iki adımlı giriş (MFA).
+
+### Faz 12'de emülatörde denenen güncelleme (2027-01-02)
+- Kurulu 0.11.0 (build 2), yerel bir sunucudan build 3'e güncellendi. Oturum ve internetsiz girilmiş bekleyen sipariş kaldı; sunucu açılınca sipariş bir kez gönderildi.
+- SHA-256'sı tutmayan, başka anahtarla imzalı ve daha yeni olmayan paketler reddedildi. İndirme isteklerinde oturum belirteci yok.
+- Build 3, aynı kodun sürüm numarası yükseltilmiş kopyasıydı. GitHub'dan gerçek yayın ve gerçek telefon denenmedi.
 
 🟡 = kısmen yapıldı; faz tamamlanmış sayılmaz.
 

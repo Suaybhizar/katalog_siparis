@@ -1,54 +1,51 @@
 # Uygulamayı telefona ve tablete kurma
 
-Uygulama Google Play'de yayınlanmaz; imzalı APK dosyası elden kurulur. iPhone, iPad ve bilgisayardan web sürümü kullanılır.
+Uygulama Google Play'de yayınlanmaz. İlk kurulum imzalı APK ile elden yapılır, sonraki sürümler uygulamanın içinden kurulur. iPhone, iPad ve bilgisayardan web sürümü kullanılır.
 
-## 1. İmza anahtarı (bir kez)
+## 1. Otomatik yayını kurma (bir kez)
 
-Anahtar proje klasörünün **dışında** dursun. PowerShell'de:
-
-```powershell
-New-Item -ItemType Directory -Force "$HOME\anahtarlar"
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$HOME\anahtarlar\katalog-siparis.jks" -alias katalog -keyalg RSA -keysize 4096 -validity 10000
-```
-
-Sorulan şifreyi siz belirleyin. Sonra `android/key.properties` dosyasını oluşturun (git'e girmez; yolda `/` kullanın):
-
-```properties
-storeFile=C:/Users/<kullanici>/anahtarlar/katalog-siparis.jks
-storePassword=<şifre>
-keyAlias=katalog
-keyPassword=<şifre>
-```
-
-> **Anahtarı ve şifresini en az iki ayrı yerde yedekleyin.** Kaybolursa kurulu uygulamalar güncellenemez: herkesin uygulamayı kaldırıp yeniden kurması gerekir. Başkasının eline geçerse sizin adınıza güncelleme imzalayabilir.
-
-## 2. APK derleme
-
-Her yeni sürümde önce `pubspec.yaml` içindeki `version` artırılır (`0.10.0+1` → `0.10.1+2`). `+` işaretinden sonraki sayı büyümezse telefon güncellemeyi kabul etmez.
+Önce sunucu hazır olmalı ([DEPLOYMENT.md](DEPLOYMENT.md)); adresi yoksa sürüm çıkmaz. Proje klasöründe PowerShell 7'de:
 
 ```powershell
-flutter build apk --release --dart-define=API_BASE_URL=https://<sunucu-adresi>/api/v1
+pwsh tool/setup_release_signing.ps1
 ```
 
-Dosya: `build/app/outputs/flutter-apk/app-release.apk` (yaklaşık 75 MB, bütün cihazlar için). `--split-per-abi` eklenirse işlemciye göre daha küçük dosyalar çıkar; güncel telefonlara `arm64-v8a` olan kurulur.
+Betik sırayla şunları yapar:
+1. İmza anahtarını proje **dışında** üretir (`anahtarlar\katalog-siparis.p12`); şifreyi siz belirlersiniz.
+2. Herkese açık `katalog-siparis-surumler` deposunu onayınızla oluşturur. İçinde kod olmaz; kod deposu gizli yapılsa da güncelleme çalışır.
+3. Yalnızca o depoya yazabilen bir GitHub belirteci ister (en fazla 1 yıl; bitince betiği yeniden çalıştırın).
+4. Anahtarı, şifreyi ve belirteci GitHub'a şifreli olarak, sunucu adresini değişken olarak kaydeder.
 
-Adres verilmezse veya `https` değilse uygulama açılmaz. İmzayı kontrol etmek için:
+> **Anahtarı ve şifresini en az iki ayrı yerde yedekleyin.** GitHub'a yüklenen kopya geri indirilemez. Anahtar kaybolursa kurulu uygulamalar güncellenemez: herkesin uygulamayı kaldırıp yeniden kurması gerekir. Başkasının eline geçerse sizin adınıza güncelleme imzalayabilir.
 
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0\apksigner.bat" verify --print-certs build\app\outputs\flutter-apk\app-release.apk
-```
+GitHub hesabınızda iki adımlı doğrulamayı açın: hesabı ele geçiren kişi güncelleme yayınlayabilir.
+
+## 2. Yeni sürüm çıkarma
+
+1. Kullanıcının göreceği değişiklikleri `CHANGELOG.md` içinde "Yayımlanmadı" başlığının altına `- ` ile yazın; uygulamadaki "Yenilikler" listesi budur.
+2. Sunucuda değişiklik varsa **önce sunucuyu** güncelleyin.
+3. Sürümü artırıp gönderin:
+   ```powershell
+   dart run tool/bump_version.dart 0.13.0
+   git commit -am "chore(release): 0.13.0"
+   git push
+   ```
+
+Testler geçerse CI imzalı APK'yı yayınlar (yaklaşık yarım saat). Sürüm artmadıysa veya bir ayar eksikse yayın atlanır; nedeni Actions sayfasında yazar. Yayından sonra kullanıcılar **Uygulama güncelle → Güncellemeleri kontrol et** ile kurar.
+
+Hatalı sürüm geri alınamaz (Android eski sürümü kabul etmez): düzeltip daha büyük numarayla yeni sürüm çıkarın.
 
 ## 3. Cihaza kurma
 
-1. APK'yı USB kablo, e-posta veya bulut klasörüyle cihaza aktarın.
+1. İlk kurulumda cihazın tarayıcısından `https://github.com/Suaybhizar/katalog-siparis-surumler/releases/latest` adresini açıp `katalog-siparis.apk` dosyasını indirin.
 2. Dosyaya dokunun. Android bir kez "bu kaynaktan yüklemeye izin ver" diye sorar; izin verip geri dönün.
-3. **Yükle**'ye dokunun. Play Protect uyarı gösterebilir; dosyayı size bu şirket verdiyse devam edin.
+3. **Yükle**'ye dokunun. Play Protect “uygulamayı tara” diye sorabilir: taramayı kabul edebilir veya ayrıntıları açıp taramadan kurabilirsiniz. Yalnızca bu adresten indirdiğiniz dosyada devam edin.
 4. Uygulamayı açıp yöneticinin verdiği e-posta ve şifreyle girin.
-5. Kurulumdan sonra yükleme iznini kapatabilirsiniz.
+5. Kurulumdan sonra tarayıcının yükleme iznini kapatabilirsiniz.
 
-USB hata ayıklama açık bir cihaza bilgisayardan: `flutter install --release`.
+**Güncelleme:** sağ üstteki hesap menüsü → **Uygulama güncelle** → **Güncellemeleri kontrol et** → **İndir ve kur**. İlk seferde Android, uygulamaya yükleme izni ister. Oturum ve bekleyen siparişler kalır. 0.12.0'dan eski sürümlerde bu düğme yoktur; 0.12.0 elden kurulur.
 
-**Güncelleme:** yeni APK aynı şekilde eskisinin üstüne kurulur; oturum ve bekleyen siparişler kalır.
+"Paketin imzası bu uygulamayla aynı değil" yazarsa kurulu uygulama başka bir anahtarla imzalanmıştır: bekleyen siparişleri gönderin, uygulamayı kaldırın ve 1. adımdan kurun. Bunu beklemiyorsanız kurmayın, yöneticiye haber verin.
 
 **Kaldırma:** önce Siparişler → Bekleyen siparişler ekranının boş olduğuna bakın. Kaldırınca gönderilmemiş siparişler silinir.
 

@@ -57,7 +57,7 @@ lib/
 
 - Paketler: flutter_riverpod 2.x, go_router, dio, cached_network_image, flutter_secure_storage, intl, flutter_zxing (barkod, D-049), drift (çevrimdışı katalog ve sipariş kuyruğu, yalnızca Android, D-050).
   Tablo değişince: `dart run build_runner build`; `app_database.g.dart` commit'lenir.
-- Özellikler: `auth`, `catalog`, `customers`, `pricing`, `cart`, `orders`, `offline`, `admin`.
+- Özellikler: `auth`, `catalog`, `customers`, `pricing`, `cart`, `orders`, `offline`, `admin`, `app_update`.
 - **Önce `Fake` repository ile çalışan ekran, sonra API bağlantısı.**
 
 ### 3.2 Backend (`backend/`) — Onion / Clean Architecture
@@ -112,7 +112,7 @@ Tüm tablolarda: `Id`, `CreatedAt`, `UpdatedAt`, `CreatedBy`, `UpdatedBy`. Ana t
 | Tablo | Önemli alanlar |
 |---|---|
 | Users | Email (unique), PasswordHash, FullName, Role, IsActive, CustomerId (bayi ise), OrderStatusGrantedByUserId, OrderStatusGrantedAt, FailedLoginCount, LockoutEnd |
-| RefreshTokens | UserId, TokenHash, ExpiresAt, RevokedAt, ReplacedByTokenHash |
+| RefreshTokens | UserId, SessionId, SessionStartedAt, TokenHash, ExpiresAt, RevokedAt, ReplacedByTokenHash |
 | Brands | Name (unique) |
 | Categories | Name, ParentId (alt kategori), SortOrder |
 | Products | Barcode (unique), Name, BrandId, CategoryId, Unit, PackSize, VatRate, BasePrice, IsActive, ImageFileName |
@@ -170,12 +170,13 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 
 ## 8. Güvenlik kontrol listesi (OWASP API Top 10'a göre)
 
-Her faz sonunda ilgili maddeleri kontrol et. Faz 10'da hepsi denetlendi (2026-12-29); kanıtlar ve kabul edilen riskler: `docs/SECURITY.md`. Yeni kod bir maddeyi bozarsa kutuyu geri aç.
+Her faz sonunda ilgili maddeleri kontrol et. Faz 10 ve 12'de hepsi denetlendi (2027-01-02); kanıtlar ve kabul edilen riskler: `docs/SECURITY.md`. Yeni kod bir maddeyi bozarsa kutuyu geri aç.
 
 **Kimlik ve yetki**
 - [x] Şifreler ASP.NET Core `PasswordHasher` ile hash'leniyor, düz metin hiçbir yerde yok
 - [x] Başarısız girişte hesap geçici kilitleniyor; hata mesajı "e-posta veya şifre hatalı" (hangisi olduğunu söylemez)
-- [x] Access token kısa ömürlü (15 dk), refresh token rotasyonlu ve veritabanında hash'li
+- [x] Access token kısa ömürlü (15 dk) ve oturuma bağlı: oturum kapanınca hemen geçersiz (D-060); refresh token rotasyonlu ve veritabanında hash'li, oturum en fazla 30 gün
+- [x] Şifre en az 10 karakter, yaygın şifreler reddedilir; kullanıcı şifresini kendisi değiştirir (D-061)
 - [x] Her endpoint'te `[Authorize]` + rol/politika; **nesne bazlı yetki** (bayi sadece kendi kaydı) sorguda uygulanıyor
 - [x] Flutter'da rol kontrolü sadece arayüz içindir; asıl kontrol sunucuda
 
@@ -188,6 +189,7 @@ Her faz sonunda ilgili maddeleri kontrol et. Faz 10'da hepsi denetlendi (2026-12
 
 **Altyapı**
 - [x] Gizli anahtarlar (JWT key, bağlantı dizesi) repoda yok; `git log` ile geçmişte de yok
+- [x] Üretimde veritabanı bağlantısı şifreli; API en az yetkili hesapla bağlanır (`app-login.ps1`)
 - [x] HTTPS zorunlu, HSTS, güvenlik başlıkları (X-Content-Type-Options, X-Frame-Options vb.)
 - [x] CORS sadece izinli adresler
 - [x] Rate limiting (ASP.NET Core yerleşik): giriş endpoint'inde sıkı
@@ -202,6 +204,7 @@ Her faz sonunda ilgili maddeleri kontrol et. Faz 10'da hepsi denetlendi (2026-12
 **Bağımlılıklar**
 - [x] `dotnet list package --vulnerable` temiz
 - [x] `flutter pub outdated` gözden geçirildi
+- [x] CI eylemleri commit SHA'sına sabit, izinleri salt okunur
 
 **KVKK** (müşteri verisi kişisel veri içerir)
 - [x] Sadece gerekli kişisel veri toplanıyor
@@ -224,7 +227,7 @@ Uygun fazda bunları gündeme getir, kendiliğinden büyük kapsam ekleme; önce
 - **Türkçe:** para formatı `₺1.234,56`, Türkçe karakterli aramada büyük/küçük harf (İ/ı) sorunu.
 - **CI:** GitHub Actions ile her push'ta build + test + analyze.
 - **Sürümleme:** `pubspec.yaml` version ve CHANGELOG.
-- **Android dağıtımı:** Google Play yok; imzalı APK elden kurulur (D-056, `docs/KURULUM.md`).
+- **Android dağıtımı:** Google Play yok. İlk kurulum elden, sonrakiler uygulama içinden (D-059, `docs/KURULUM.md`). Sürüm yalnızca `dart run tool/bump_version.dart <x.y.z>` ile artırılır; `main`'e push yeni sürümü yayınlar.
 - **Barındırma:** seçenekler ve kurulum adımları `docs/DEPLOYMENT.md` içinde; canlı kurulum yapılmadı.
 - **GİB fatura uygulaması** ayrı bir projedir; bu repoya ekleme. İleride sipariş → fatura aktarımı için sadece API sözleşmesi düşünülebilir.
 
@@ -289,7 +292,8 @@ flutter test
 flutter run -d chrome                                    # gerçek API (önce backend'i başlat)
 flutter run -d chrome --dart-define=USE_FAKE_API=true    # örnek veri, sunucusuz
 flutter run -d <android-cihaz-id>
-flutter build apk --release --dart-define=API_BASE_URL=https://<sunucu>/api/v1   # imza: docs/KURULUM.md
+flutter build apk --release --dart-define=API_BASE_URL=https://<sunucu>/api/v1   # imzasız; yayını CI yapar
+dart run tool/bump_version.dart 0.13.0                   # yeni sürüm: docs/KURULUM.md §2
 flutter build web --release --csp --no-web-resources-cdn --dart-define=API_BASE_URL=https://<sunucu>/api/v1
 
 # Backend

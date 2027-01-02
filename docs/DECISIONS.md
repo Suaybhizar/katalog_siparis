@@ -442,7 +442,7 @@
 **Neden:** İstemcide üretmek yetki ve toplam kurallarını ikinci kez yazmak olurdu. Sessizce kesilen dosya yanlış toplam demektir; hata vermek daha güvenlidir.
 
 ## D-056 · Dağıtım: elden kurulan imzalı APK, kendi sunucusunda ücretsiz araçlar
-**Tarih:** 2026-12-29
+**Tarih:** 2026-12-29 · İmza anahtarının yeri ve güncelleme yolu D-059 ile değişti.
 **Karar:** (Kullanıcı kararı) Google Play yok; imzalı APK cihazlara elden kurulur. Uygulama kimliği `com.suaybhizar.katalogsiparis`. İmza anahtarı repoda ve CI'da yoktur; anahtar yoksa paket imzasız kalır, debug anahtarına düşmez. Barındırma için karşılaştırma ve adımlar [DEPLOYMENT.md](DEPLOYMENT.md) içindedir; canlı kurulum yapılmadı.
 **Neden:** Kullanıcı sayısı az ve bilinen kişiler. Yanlış anahtarla dağıtılan uygulama sonradan güncellenemez.
 
@@ -463,3 +463,23 @@
 **Tarih:** 2027-01-01 · D-012'deki varsayılanı değiştirir.
 **Karar:** `USE_FAKE_API` varsayılanı bütün derlemelerde `false`. Örnek veri `--dart-define=USE_FAKE_API=true` ile açılır ve ekranın köşesinde "ÖRNEK VERİ" etiketi görünür. Sahte depolar kaldırılmadı. Testler onları varsayılana güvenmeden `test/helpers/fake_api.dart` ile açıkça ister.
 **Neden:** `flutter run` sessizce örnek veriyle açılıyordu; girilen siparişin sunucuya gittiği sanılabilirdi. Sahte depolar testlerin çoğunu taşır ve sunucusuz demo sağlar.
+
+## D-059 · Uygulama içi güncelleme, ayrı ve açık bir sürüm deposundan
+**Tarih:** 2027-01-02 · D-056'yı değiştirir: ilk kurulum elden, sonrakiler uygulamadan.
+**Karar:** (Kullanıcı kararı: güncelleme uygulamadan yapılır; kod deposu proje bitince gizli olacak.)
+- `pubspec.yaml` sürümü artırılıp `main`'e gönderilince CI imzalı APK'yı ve `update.json`'u `katalog-siparis-surumler` deposunda yayınlar. Bu depoda kod yoktur ve herkese açıktır. Yalnızca belge veya yarım iş gönderilince sürüm çıkmaz.
+- İmza anahtarı GitHub'da şifreli "secret" olarak durur ve yalnızca imzalama adımına verilir; derleme betikleri görmez. Sürüm deposunun belirteci yalnızca o depoya yazabilir.
+- Uygulama indirilen paketi boyut ve SHA-256 ile, sonra paket adı, daha büyük build numarası ve **kurulu uygulamayla aynı imza** ile denetler. İndirme adresi kodda sabittir. Son onayı Android kullanıcıya sorar.
+- Web sürümü sunucudaki `version.json` ile karşılaştırılır; yeniyse sayfa yenilenir.
+**Neden:** Gizli depodan indirmek, uygulamaya GitHub belirteci gömmeyi gerektirirdi; APK'yı açan herkes onu okurdu. Asıl güvence imzadır: sürüm deposu ele geçirilse bile başka anahtarla imzalanmış paket kurulmaz.
+**Bilinen sınırlar:** GitHub hesabı ele geçirilirse yeni sürüm imzalatılabilir; hesapta iki adımlı doğrulama açık olmalıdır. Sunucuyu güncellemez; sunucu uygulamadan önce güncellenir. Sessiz kurulum yoktur.
+
+## D-060 · Erişim belirteci oturuma bağlı, oturum en fazla 30 gün
+**Tarih:** 2027-01-02
+**Karar:** Yenileme anahtarları ortak bir `SessionId` taşır, erişim belirtecinde `sid` bulunur. Her istekte tek sorguyla oturumun açık, kullanıcının aktif, rol ve müşterinin aynı olduğuna bakılır. Oturum, yenilense de girişten 30 gün sonra biter.
+**Neden:** Pasife alınan veya şifresi sıfırlanan kullanıcının belirteci 15 dakika daha geçerli kalıyordu. Çalınan bir telefonda oturum sonsuza kadar sürebiliyordu. Bedeli istek başına bir indeksli sorgudur.
+
+## D-061 · Şifre: uzunluk ve yaygın şifre denetimi; kendi şifresini değiştirme
+**Tarih:** 2027-01-02
+**Karar:** En az 10 karakter. Harf ve rakam zorunluluğu kalktı; en yaygın 10.000 şifre (SecLists, MIT), ardışık diziler, firma kelimeleri ve e-posta adı reddedilir. Kullanıcı şifresini mevcut şifresiyle kendisi değiştirir, diğer oturumları kapanır. PBKDF2 tur sayısı 220.000'dir; eski hash'ler girişte kendiliğinden yenilenir.
+**Neden:** ASVS 5.0 ve NIST SP 800-63B karışım zorunluluğu istemez: kullanıcıyı `Password123` gibi kalıplara iter. Liste uygulamanın içindedir; şifre hiçbir dış hizmete gönderilmez.

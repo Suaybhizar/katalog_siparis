@@ -4,8 +4,27 @@ Biçim: [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/). Sürüm numara
 
 ## [Yayımlanmadı]
 
+## [0.12.0] - 2027-01-02
+
+### Eklendi
+- Hesap menüsünde "Uygulama güncelle": yeni sürüm denetlenir, indirilir ve doğrulanıp kurulur
+- Hesap menüsünde "Şifre değiştir"
+
 ### Değişti
+- Yeni şifrelerde en az 10 karakter yeterli; yaygın şifreler ve e-posta ya da firma adı içerenler kabul edilmez. Mevcut şifreler çalışmaya devam eder
+- Oturum en fazla 30 gün açık kalır, sonra yeniden giriş istenir
+- Silik yazılar ve vurgu renkleri daha okunur, küçük düğmeler daha büyük
 - Geliştirmede varsayılan artık gerçek API; örnek veri `--dart-define=USE_FAKE_API=true` ile açılır ve ekranda "ÖRNEK VERİ" etiketi görünür
+
+### Düzeltildi
+- Bağlantı kesildikten sonra yeniden gönderilen sipariş iki kez açılamaz
+- Sipariş notu, fiyatlar yenilenirken kaybolmaz
+- Listede sonraki sayfa yüklenemezse istek durmadan yinelenmez; "Tekrar dene" düğmesi çıkar
+
+### Güvenlik
+- Pasif yapılan, şifresi sıfırlanan veya çıkış yapan kullanıcının erişimi hemen kesilir
+- Yüklenen ürün görsellerindeki konum ve cihaz bilgisi silinir
+- Üretimde sunucu, şifresiz veya doğrulanmayan veritabanı bağlantısıyla açılmaz
 
 ## [0.11.0] - 2027-01-01
 

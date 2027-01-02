@@ -7,6 +7,8 @@ Kullanıcı proje bitince repoyu **private** yapacak. Private repodaki Release g
 - APK ve `update.json`, yalnızca bunları içeren ayrı ve herkese açık `katalog-siparis-surumler` reposunda yayınlanır. CI oraya yalnızca o repoya yazabilen bir anahtarla (`RELEASES_TOKEN`) yükler. Repoyu ve anahtarı kullanıcı kurar.
 - Private repoda ücretli olan özellikler zorunlu tutulmaz: CodeQL yalnızca repo herkese açıkken çalışır, derleme kanıtı (attestation) ve GitHub "environment" kullanılmaz.
 
+> **Uygulanırken değişenler:** Kullanıcı kod deposunu gizli yapacağı için APK ayrı ve açık `katalog-siparis-surumler` deposunda yayınlanır (D-059); derleme kaynağı kanıtı (attestation) bu yüzden eklenmedi. `app-login.sql` yerine `app-login.ps1` yazıldı. Alt ajan kullanılmadı.
+
 ## Context
 - **İstek:** GitHub'a yeni kod gidince kullanıcı uygulamada "Uygulama güncelle → Güncellemeleri kontrol et" ile güncellesin. Ardından kodun tamamı uluslararası standartlara göre incelensin, açıklar kapatılsın, testler geçsin, commit'ler sorulmadan atılsın.
 - **Bugün:** APK elden kuruluyor (D-056). GitHub'da hiç Release yok, imza anahtarı henüz üretilmemiş, canlı sunucu yok. Repo herkese açık; uygulama Release dosyasını şifresiz indirebilir.
@@ -79,11 +81,11 @@ B1 ve B2 tek migration'dır (`RefreshTokenSession`, yalnızca sütun ve indeks e
 | 5 ✅ | Backend incelemesi | Backend | `backend/` | Ana oturum; rutin düzeltme `backend-yazici` | 2-4 | `dotnet build`, `dotnet test` |
 | 6 ✅ | Şifre değiştirme ekranı | Flutter | `features/auth` | Ana oturum | 3 | Widget testi |
 | 7 ✅ | Güncelleme özelliği (Dart) | Flutter | `features/app_update`, router, menü | Ana oturum + `/yeni-ozellik` | 1 | Sürüm karşılaştırma, bozuk SHA, iptal, bağlantı hatası testleri |
-| 8 | Android kurulum kodu | Android | `MainActivity.kt`, manifest | Ana oturum | 7 | Emülatörde deneme |
+| 8 ✅ | Android kurulum kodu | Android | `MainActivity.kt`, manifest | Ana oturum | 7 | Emülatörde deneme |
 | 9 ✅ | Ekran testleri | Flutter | `test/features/` | `test-yazici` | 6, 7 | `flutter test` |
 | 10 ✅ | Flutter incelemesi, sıkı analiz | Flutter | `lib/`, `web/` | Ana oturum; lint `analiz-duzeltici` | 6-9 | `flutter analyze` temiz |
-| 11 | Yayın işi, CI sertleştirme (B9), imza betiği | CI | `.github/`, `tool/` | Ana oturum | 8 | Gerçek CI koşusu |
-| 12 | Belgeler, 0.12.0 sürümü, push | Belge | Aşağıda | Ana oturum | Hepsi | CI yeşil |
+| 11 ✅ | Yayın işi, CI sertleştirme (B9), imza betiği | CI | `.github/`, `tool/` | Ana oturum | 8 | Gerçek CI koşusu |
+| 12 ✅ | Belgeler, 0.12.0 sürümü, push | Belge | Aşağıda | Ana oturum | Hepsi | CI yeşil |
 
 Her görev sonunda Türkçe commit atılır. Aynı dosyalarda iki ajan birlikte çalışmaz.
 Güncellenecek belgeler: `PROGRESS`, `DECISIONS` (D-059 güncelleme ve imza, D-060 oturum, D-061 şifre), `SECURITY` (ASVS eşlemesi), `KURULUM`, `DEPLOYMENT`, `CHANGELOG`, README, `CLAUDE.md` §5, §6, §8.
