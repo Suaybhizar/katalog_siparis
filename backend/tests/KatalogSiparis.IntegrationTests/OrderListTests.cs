@@ -133,6 +133,7 @@ public sealed class OrderListTests(ApiFactory factory)
 
     [Theory]
     [InlineData("?page=0")]
+    [InlineData("?page=2147483647&pageSize=100")]
     [InlineData("?pageSize=0")]
     [InlineData("?pageSize=101")]
     [InlineData("?status=Foo")]

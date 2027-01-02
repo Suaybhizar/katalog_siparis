@@ -47,6 +47,7 @@ public class RegistrationValidatorTests
     [Theory]
     [InlineData(-0.01, 20, 1)]
     [InlineData(1.005, 20, 1)]   // 3 ondalık hane
+    [InlineData(1000000.01, 20, 1)]
     [InlineData(1, 100.01, 1)]
     [InlineData(1, -1, 1)]
     [InlineData(1, 20, 0)]

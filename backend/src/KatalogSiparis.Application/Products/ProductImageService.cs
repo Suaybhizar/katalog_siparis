@@ -63,8 +63,11 @@ public sealed class ProductImageService(
         }
 
         var fileName = target.Barcode + format.Extension;
-        var thumbnail = await CreateThumbnailAsync(upload!.Content, cancellationToken);
-        var temporaryName = await store.SaveTemporaryAsync(upload.Content, cancellationToken);
+        var content = ImageMetadata.Strip(await ReadAsync(upload!.Content, cancellationToken));
+        // Üretilemezse null: yükleme yine başarılıdır, listede büyük görsel kullanılır.
+        var thumbnail = thumbnails.Create(content);
+        using var clean = new MemoryStream(content, writable: false);
+        var temporaryName = await store.SaveTemporaryAsync(clean, cancellationToken);
         try
         {
             await PublishLock.WaitAsync(cancellationToken);
@@ -87,13 +90,11 @@ public sealed class ProductImageService(
         return new ProductImageDto(images.ProductImage(fileName), images.ProductThumbnail(fileName));
     }
 
-    /// <summary>Üretilemezse null: yükleme yine başarılıdır, listede büyük görsel kullanılır. Akışı başa sarar.</summary>
-    private async Task<byte[]?> CreateThumbnailAsync(Stream content, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadAsync(Stream content, CancellationToken cancellationToken)
     {
         using var copy = new MemoryStream();
         await content.CopyToAsync(copy, cancellationToken);
-        content.Position = 0;
-        return thumbnails.Create(copy.ToArray());
+        return copy.ToArray();
     }
 
     /// <summary>Dosyayı doğrular ve algılanan türü döner; akışı başa sarar.</summary>

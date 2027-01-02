@@ -44,7 +44,8 @@ internal sealed class AdminProductListQueryValidator : AbstractValidator<AdminPr
 {
     public AdminProductListQueryValidator()
     {
-        RuleFor(q => q.Page).GreaterThanOrEqualTo(1).WithMessage("Sayfa numarası 1 veya daha büyük olmalıdır.");
+        RuleFor(q => q.Page).GreaterThanOrEqualTo(1).WithMessage("Sayfa numarası 1 veya daha büyük olmalıdır.")
+            .LessThanOrEqualTo(Paging.MaxPage).WithMessage(Paging.MaxPageMessage);
         RuleFor(q => q.PageSize).InclusiveBetween(1, Paging.MaxPageSize)
             .WithMessage($"Sayfa boyutu 1 ile {Paging.MaxPageSize} arasında olmalıdır.");
         RuleFor(q => q.Search).MaximumLength(ProductListQueryValidator.MaxSearchLength)

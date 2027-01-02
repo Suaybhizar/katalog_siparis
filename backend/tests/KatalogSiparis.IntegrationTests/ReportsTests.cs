@@ -46,6 +46,8 @@ public sealed class ReportsTests(ApiFactory factory)
     [InlineData("?from=2026-12-05&to=2026-12-04")]
     [InlineData("?from=2026-01-01&to=2027-01-02")]
     [InlineData("?from=foo&to=2026-12-01")]
+    [InlineData("?from=9999-12-30&to=9999-12-31")]
+    [InlineData("?from=0001-01-01&to=0001-01-02")]
     public async Task Invalid_query_returns_400(string query)
     {
         using var admin = await factory.CreateClientAsAsync(UserRole.Admin);

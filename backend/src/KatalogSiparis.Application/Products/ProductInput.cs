@@ -64,6 +64,8 @@ internal sealed class ProductFieldRules : AbstractValidator<IProductFields>
             .PrecisionScale(5, 2, ignoreTrailingZeros: true).WithMessage("KDV oranı en fazla 2 ondalık hane içerebilir.");
         RuleFor(p => p.BasePrice)
             .GreaterThanOrEqualTo(0m).WithMessage("Fiyat negatif olamaz.")
+            // Üst sınır olmadan sipariş toplamı veritabanı sütununa sığmayabilir.
+            .LessThanOrEqualTo(Pricing.PriceRules.MaxPrice).WithMessage("Fiyat en fazla 1.000.000 olabilir.")
             .PrecisionScale(18, 2, ignoreTrailingZeros: true).WithMessage("Fiyat en fazla 2 ondalık hane içerebilir.");
     }
 }

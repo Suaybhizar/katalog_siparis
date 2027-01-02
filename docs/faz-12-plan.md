@@ -72,11 +72,11 @@ B1 ve B2 tek migration'dır (`RefreshTokenSession`, yalnızca sütun ve indeks e
 
 | # | Görev | Katman | Dosyalar | Kim yapar | Bağımlı | Doğrulama |
 |---|---|---|---|---|---|---|
-| 1 | Plan, faz satırı, temel test koşusu | Belge | `docs/`, `CLAUDE.md` | Ana oturum | – | Mevcut testler yeşil |
-| 2 | Oturum modeli ve migration (B1, B2) | Domain, Infra, App | `RefreshToken`, `AuthService`, `AuthenticationSetup`, `JwtTokenService` | Ana oturum | 1 | Pasif/çıkış/sıfırlama sonrası anında 401; 30 gün sınırı; eşzamanlı yenileme |
-| 3 | Şifre kuralları, hash, kendi şifresini değiştirme (B3-B5) | App, Api | `UserModels`, `PasswordHasherAdapter`, `AuthController` | Ana oturum | 2 | 200/400/401/429 testleri, eski hash yenilenir |
-| 4 | Bağlantı ve başlıklar (B6-B8, B10), ham SQL testi | Api, betik | `ProductionChecks`, `Program.cs`, `appsettings*.json` | Ana oturum | 1 | `HostingTests`, `StartupTests` |
-| 5 | Backend incelemesi | Backend | `backend/` | Ana oturum; rutin düzeltme `backend-yazici` | 2-4 | `dotnet build`, `dotnet test` |
+| 1 ✅ | Plan, faz satırı, temel test koşusu | Belge | `docs/`, `CLAUDE.md` | Ana oturum | – | Mevcut testler yeşil |
+| 2 ✅ | Oturum modeli ve migration (B1, B2) | Domain, Infra, App | `RefreshToken`, `AuthService`, `AuthenticationSetup`, `JwtTokenService` | Ana oturum | 1 | Pasif/çıkış/sıfırlama sonrası anında 401; 30 gün sınırı; eşzamanlı yenileme |
+| 3 ✅ | Şifre kuralları, hash, kendi şifresini değiştirme (B3-B5) | App, Api | `UserModels`, `PasswordHasherAdapter`, `AuthController` | Ana oturum | 2 | 200/400/401/429 testleri, eski hash yenilenir |
+| 4 ✅ | Bağlantı ve başlıklar (B6-B8, B10), ham SQL testi | Api, betik | `ProductionChecks`, `Program.cs`, `appsettings*.json` | Ana oturum | 1 | `HostingTests`, `StartupTests` |
+| 5 ✅ | Backend incelemesi | Backend | `backend/` | Ana oturum; rutin düzeltme `backend-yazici` | 2-4 | `dotnet build`, `dotnet test` |
 | 6 | Şifre değiştirme ekranı | Flutter | `features/auth` | Ana oturum | 3 | Widget testi |
 | 7 | Güncelleme özelliği (Dart) | Flutter | `features/app_update`, router, menü | Ana oturum + `/yeni-ozellik` | 1 | Sürüm karşılaştırma, bozuk SHA, iptal, bağlantı hatası testleri |
 | 8 | Android kurulum kodu | Android | `MainActivity.kt`, manifest | Ana oturum | 7 | Emülatörde deneme |

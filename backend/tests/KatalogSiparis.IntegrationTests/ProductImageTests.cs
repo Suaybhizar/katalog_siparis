@@ -57,6 +57,19 @@ public sealed class ProductImageTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Published_image_has_no_embedded_metadata()
+    {
+        var barcode = await AddProductAsync();
+        var png = RealPng(20, 10);
+        byte[] original = [.. png[..33], 0, 0, 0, 3, .. "eXIf"u8, 7, 7, 7, 0, 0, 0, 0, .. png[33..]];
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+
+        var url = await UploadOkAsync(admin, barcode, original, "a.png", "image/png");
+
+        (await admin.GetByteArrayAsync(url)).Should().Equal(png);
+    }
+
+    [Fact]
     public async Task Other_format_replaces_old_file()
     {
         var barcode = await AddProductAsync();

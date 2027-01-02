@@ -228,6 +228,7 @@ public sealed class ProductAdminTests(ApiFactory factory) : IAsyncLifetime
     [Theory]
     [InlineData("pageSize=101", "PageSize")]
     [InlineData("page=0", "Page")]
+    [InlineData("page=2147483647&pageSize=100", "Page")]
     [InlineData("brandId=0", "BrandId")]
     public async Task Invalid_list_query_is_400(string query, string field)
     {

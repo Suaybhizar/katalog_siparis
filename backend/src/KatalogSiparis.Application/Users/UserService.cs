@@ -94,11 +94,17 @@ public sealed class UserService(
         {
             user.GrantOrderStatus(CurrentAdminId, Now);
         }
-        db.Users.Add(user);
-        await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user);
+        // Tek işlem: denetim kaydı yazılamazsa kullanıcı da eklenmez.
+        await db.ExecuteInTransactionAsync(async () =>
+        {
+            db.ClearTracking();
+            user.Id = 0;
+            db.Users.Add(user);
+            await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user);
 
-        db.AuditLogs.Add(Audit(CreatedAction, user.Id, null, Snapshot(user)));
-        await db.SaveChangesAsync(cancellationToken);
+            db.AuditLogs.Add(Audit(CreatedAction, user.Id, null, Snapshot(user)));
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
         await LoadNamesAsync(user, cancellationToken);
         return ToDto(user, Now);
     }
@@ -141,12 +147,12 @@ public sealed class UserService(
 
         var audit = Audit(UpdatedAction, user.Id, oldValues, Snapshot(user));
         db.AuditLogs.Add(audit);
-        await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, user, audit);
-
-        if (endSessions)
-        {
-            await db.RevokeAllRefreshTokensAsync(user.Id, Now, cancellationToken);
-        }
+        // Oturumlar aynı kaydetmede kapanır: kullanıcı pasif olup oturumu açık kalmasın.
+        var sessions = endSessions
+            ? await db.RefreshTokens.Where(t => t.UserId == id && t.RevokedAt == null).ToListAsync(cancellationToken)
+            : [];
+        sessions.ForEach(t => t.RevokedAt = Now);
+        await RegistrationSupport.SaveAsync(db, DuplicateEmailMessage, cancellationToken, [user, audit, .. sessions]);
         await LoadNamesAsync(user, cancellationToken);
         return ToDto(user, Now);
     }

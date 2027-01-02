@@ -74,14 +74,20 @@ public sealed class CustomerService(
 
     public async Task<CustomerDto> CreateAsync(CustomerInput input, CancellationToken cancellationToken = default)
     {
-        var result = await registration.AddAsync(input, cancellationToken);
-        var customer = result.Entity;
-        if (!result.Restored)
+        var id = 0;
+        // Tek işlem: denetim kaydı yazılamazsa müşteri de eklenmez.
+        await db.ExecuteInTransactionAsync(async () =>
         {
-            db.AuditLogs.Add(Audit(CreatedAction, customer.Id, null, CustomerSupport.Snapshot(customer)));
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        return await FindDtoAsync(customer.Id, cancellationToken) ?? throw new NotFoundException(NotFoundMessage);
+            db.ClearTracking();
+            var result = await registration.AddAsync(input, cancellationToken);
+            id = result.Entity.Id;
+            if (!result.Restored)
+            {
+                db.AuditLogs.Add(Audit(CreatedAction, id, null, CustomerSupport.Snapshot(result.Entity)));
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }, cancellationToken);
+        return await FindDtoAsync(id, cancellationToken) ?? throw new NotFoundException(NotFoundMessage);
     }
 
     public async Task<CustomerDto> UpdateAsync(int id, UpdateCustomerInput input, CancellationToken cancellationToken = default)

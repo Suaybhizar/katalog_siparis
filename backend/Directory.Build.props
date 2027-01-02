@@ -7,6 +7,8 @@
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Güvenlik kurallarının (CA2100, CA3xxx, CA5xxx) tamamı hata sayılır. -->
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
     <!-- CA1707: test adlarında alt çizgi; CA1848/CA1873: LoggerMessage kaynak üreteci zorunluluğu bu ölçekte gereksiz. -->
     <NoWarn>$(NoWarn);CA1707;CA1848;CA1873</NoWarn>
   </PropertyGroup>

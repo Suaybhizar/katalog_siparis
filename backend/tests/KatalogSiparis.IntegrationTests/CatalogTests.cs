@@ -39,6 +39,7 @@ public sealed class CatalogTests(ApiFactory factory)
     [Theory]
     [InlineData("pageSize=101", "PageSize")]
     [InlineData("page=0", "Page")]
+    [InlineData("page=2147483647&pageSize=100", "Page")]
     [InlineData("sort=price", "Sort")]
     [InlineData("sort=PRICEASC", "Sort")]
     [InlineData("barcodes=abc", "Barcodes")]

@@ -35,14 +35,20 @@ public sealed class ProductAdminService(
     /// <summary>Yeni ürünü ekler veya silinmiş ürünü geri getirir (D-024); aktif barkod 409. İkisi de denetim kaydına yazılır.</summary>
     public async Task<RegistrationResult<Product>> CreateAsync(ProductInput input, CancellationToken cancellationToken = default)
     {
-        var result = await registration.AddAsync(input, cancellationToken);
-        if (!result.Restored)
+        RegistrationResult<Product>? result = null;
+        // Tek işlem: denetim kaydı yazılamazsa ürün de eklenmez.
+        await db.ExecuteInTransactionAsync(async () =>
         {
-            var product = result.Entity;
-            db.AuditLogs.Add(Audit(CreatedAction, product.Id, null, ProductRegistrationService.Snapshot(product)));
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        return result;
+            db.ClearTracking();
+            result = await registration.AddAsync(input, cancellationToken);
+            if (!result.Restored)
+            {
+                var product = result.Entity;
+                db.AuditLogs.Add(Audit(CreatedAction, product.Id, null, ProductRegistrationService.Snapshot(product)));
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }, cancellationToken);
+        return result!;
     }
 
     /// <summary>Barkod değişmez. Okunan sürüm eskiyse 409.</summary>

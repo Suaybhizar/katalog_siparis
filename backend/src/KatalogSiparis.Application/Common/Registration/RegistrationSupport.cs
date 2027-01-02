@@ -46,6 +46,7 @@ internal static class RegistrationSupport
             EntityId = id.ToString(System.Globalization.CultureInfo.InvariantCulture),
             OldValues = JsonSerializer.Serialize(oldValues, AuditJson),
             NewValues = JsonSerializer.Serialize(newValues, AuditJson),
+            Ip = currentUser.IpAddress,
         };
 
     /// <summary>
