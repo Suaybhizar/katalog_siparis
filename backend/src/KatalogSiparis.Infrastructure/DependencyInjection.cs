@@ -19,8 +19,12 @@ public static class DependencyInjection
 
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName)
-            ?? throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} tanımlı değil.");
+        // Varsayılan değer yok: ayarı unutulan sunucu sessizce başka bir veritabanına bağlanmasın.
+        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} tanımlı değil.");
+        }
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddJwtAuthentication(configuration);

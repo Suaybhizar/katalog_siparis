@@ -84,6 +84,23 @@ public sealed class AuthTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task Unknown_email_is_audited_without_the_address()
+    {
+        using var client = factory.CreateClient();
+        async Task<int> CountAsync()
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<AppDbContext>().AuditLogs.CountAsync(a =>
+                a.Action == AuthService.UnknownEmailAction && a.UserId == null && a.EntityId == null && a.NewValues == null);
+        }
+        var before = await CountAsync();
+
+        await client.PostLoginAsync("kimse@katalog.local", "yanlis-sifre-123");
+
+        (await CountAsync()).Should().Be(before + 1);
+    }
+
+    [Fact]
     public async Task Empty_fields_return_400_with_turkish_field_errors()
     {
         using var client = factory.CreateClient();

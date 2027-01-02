@@ -35,6 +35,7 @@ public sealed class AuthService(
 
     public const string LoginAction = "Giriş";
     public const string FailedLoginAction = "Başarısız giriş";
+    public const string UnknownEmailAction = "Başarısız giriş (kayıtsız e-posta)";
     public const string LockedOutAction = "Hesap kilitlendi";
     public const string WrongCurrentPasswordMessage = "Mevcut şifre hatalı.";
     public const string PasswordChangedAction = "Şifre değiştirildi";
@@ -63,6 +64,9 @@ public sealed class AuthService(
         if (user is null)
         {
             passwordHasher.Verify(_dummyHash ??= passwordHasher.Hash(Guid.NewGuid().ToString()), input.Password);
+            // E-posta yazılmaz; IP, aynı yerden yapılan şifre denemelerini görmeye yeter.
+            db.AuditLogs.Add(new AuditLog { Action = UnknownEmailAction, Entity = nameof(User), Ip = currentUser.IpAddress });
+            await db.SaveChangesAsync(cancellationToken);
             throw new AuthenticationFailedException(InvalidCredentialsMessage);
         }
 

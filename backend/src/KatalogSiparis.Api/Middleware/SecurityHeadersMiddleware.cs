@@ -9,6 +9,11 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next)
         headers.XContentTypeOptions = "nosniff";
         headers.XFrameOptions = "DENY";
         headers["Referrer-Policy"] = "no-referrer";
+        // Web'de kamera kullanılmaz (barkod elle girilir, D-049); hiçbir sayfa bu yetkileri isteyemez.
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+        headers["Cross-Origin-Opener-Policy"] = "same-origin";
+        // same-site: geliştirmede web başka localhost portundan görselleri okur.
+        headers["Cross-Origin-Resource-Policy"] = "same-site";
 
         // API yalnızca JSON döner; Swagger arayüzü script gerektirdiği için hariç.
         if (!context.Request.Path.StartsWithSegments("/swagger"))

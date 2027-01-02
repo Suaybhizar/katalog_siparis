@@ -23,6 +23,13 @@ try
 {
     var builder = WebApplication.CreateBuilder(args);
 
+    builder.WebHost.ConfigureKestrel(kestrel =>
+    {
+        // Sunucu yazılımını duyurmaz; dosya yükleme uçları kendi sınırını [RequestSizeLimit] ile yükseltir.
+        kestrel.AddServerHeader = false;
+        kestrel.Limits.MaxRequestBodySize = 1024 * 1024;
+    });
+
     builder.Host.UseSerilog((context, services, logger) => logger
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
@@ -108,6 +115,12 @@ try
     if (CreateAdminCommand.IsRequested(args))
     {
         Environment.ExitCode = await CreateAdminCommand.RunAsync(app.Services, app.Configuration);
+        return;
+    }
+
+    if (MigrateCommand.IsRequested(args))
+    {
+        Environment.ExitCode = await MigrateCommand.RunAsync(app.Services);
         return;
     }
 

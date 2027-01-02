@@ -1,4 +1,6 @@
 using KatalogSiparis.Api.Images;
+using KatalogSiparis.Infrastructure;
+using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.HostFiltering;
 
 namespace KatalogSiparis.Api.Hosting;
@@ -20,12 +22,20 @@ public static class ProductionChecks
         services.AddOptions<HostFilteringOptions>()
             .Validate(_ => IsRestricted(configuration["AllowedHosts"]), AllowedHostsMessage)
             .ValidateOnStart();
+        services.AddOptions<HostFilteringOptions>()
+            .Validate(_ => ConnectionProblem(configuration) is null, ConnectionProblem(configuration) ?? "")
+            .ValidateOnStart();
         services.AddOptions<ImageOptions>()
             .Validate(o => Uri.TryCreate(o.PublicBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps,
                 PublicBaseUrlMessage)
             .ValidateOnStart();
         return services;
     }
+
+    private static string? ConnectionProblem(IConfiguration configuration) =>
+        configuration.GetConnectionString(DependencyInjection.ConnectionStringName) is { Length: > 0 } value
+            ? ConnectionSecurity.Problem(value)
+            : null;
 
     private static bool IsRestricted(string? hosts)
     {

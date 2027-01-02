@@ -26,6 +26,9 @@ public class HealthTests(ApiFactory factory)
         response.Headers.GetValues("X-Correlation-Id").Single().Should().NotBeNullOrWhiteSpace();
         response.Headers.GetValues("X-Content-Type-Options").Should().Equal("nosniff");
         response.Headers.GetValues("X-Frame-Options").Should().Equal("DENY");
+        response.Headers.GetValues("Permissions-Policy").Single().Should().Contain("camera=()");
+        response.Headers.GetValues("Cross-Origin-Opener-Policy").Should().Equal("same-origin");
+        response.Headers.GetValues("Cross-Origin-Resource-Policy").Should().Equal("same-site");
     }
 
     [Fact]

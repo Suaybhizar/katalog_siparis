@@ -3,6 +3,7 @@ using KatalogSiparis.Api.Hosting;
 using KatalogSiparis.Application.Common.Exceptions;
 using KatalogSiparis.Application.Users;
 using KatalogSiparis.Domain.Enums;
+using KatalogSiparis.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -64,6 +65,8 @@ public sealed class HostingTests(ApiFactory factory)
     [InlineData("AllowedHosts", "", ProductionChecks.AllowedHostsMessage)]
     [InlineData("Images:PublicBaseUrl", "", ProductionChecks.PublicBaseUrlMessage)]
     [InlineData("Images:PublicBaseUrl", "http://api.ornek.test", ProductionChecks.PublicBaseUrlMessage)]
+    [InlineData("ConnectionStrings:Default", "Server=localhost;Database=K;Encrypt=False", ConnectionSecurity.EncryptMessage)]
+    [InlineData("ConnectionStrings:Default", "Server=db.ornek.test;Database=K;TrustServerCertificate=True", ConnectionSecurity.CertificateMessage)]
     public async Task Production_does_not_start_with_unsafe_settings(string key, string value, string message)
     {
         await using var host = Host(b =>
@@ -75,6 +78,16 @@ public sealed class HostingTests(ApiFactory factory)
         var start = () => host.CreateClient();
 
         start.Should().Throw<OptionsValidationException>().WithMessage($"*{message}*");
+    }
+
+    [Fact]
+    public async Task Api_does_not_start_without_a_connection_string()
+    {
+        await using var host = Host(b => b.UseSetting("ConnectionStrings:Default", ""));
+
+        var start = () => host.CreateClient();
+
+        start.Should().Throw<InvalidOperationException>().WithMessage("*ConnectionStrings:Default*");
     }
 
     [Fact]

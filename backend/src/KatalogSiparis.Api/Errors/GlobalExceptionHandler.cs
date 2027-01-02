@@ -18,6 +18,8 @@ public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    public const string TooLargeTitle = "Gönderilen veri çok büyük.";
+    public const string BadRequestTitle = "İstek okunamadı.";
     public const string DuplicateTitle = "Bu kayıt zaten var.";
 
     public async ValueTask<bool> TryHandleAsync(
@@ -62,6 +64,16 @@ public sealed class GlobalExceptionHandler(
                 problem.Extensions["code"] = PriceChangedException.Code;
                 // Para metin olarak gider (D-030).
                 problem.Extensions["currentGrandTotal"] = changed.CurrentGrandTotal.ToString("0.00", CultureInfo.InvariantCulture);
+                break;
+
+            case BadHttpRequestException bad:
+                // Kestrel'in reddettiği istek (ör. 413 çok büyük gövde) sunucu hatası değildir.
+                logger.LogWarning("Bozuk istek: {Method} {Path} {Status}", httpContext.Request.Method, httpContext.Request.Path, bad.StatusCode);
+                problem = new ProblemDetails
+                {
+                    Status = bad.StatusCode,
+                    Title = bad.StatusCode == StatusCodes.Status413PayloadTooLarge ? TooLargeTitle : BadRequestTitle,
+                };
                 break;
 
             case UniqueConstraintException:
