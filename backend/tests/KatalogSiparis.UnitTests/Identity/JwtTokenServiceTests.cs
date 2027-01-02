@@ -12,6 +12,8 @@ public sealed class JwtTokenServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly Guid SessionId = Guid.NewGuid();
+
     private readonly JwtOptions _options = new() { Key = new string('k', 48), Issuer = "test-issuer", Audience = "test-audience" };
     private readonly FakeTimeProvider _time = new(Now);
     private readonly JwtTokenService _service;
@@ -23,7 +25,7 @@ public sealed class JwtTokenServiceTests
     {
         var user = User(12, UserRole.SalesRep);
 
-        var token = _service.CreateAccessToken(user);
+        var token = _service.CreateAccessToken(user, SessionId);
 
         token.ExpiresAt.Should().Be(Now.UtcDateTime.AddMinutes(15));
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token.Token, new TokenValidationParameters
@@ -38,6 +40,7 @@ public sealed class JwtTokenServiceTests
         result.Claims[AppClaims.Role].Should().Be("SalesRep");
         result.Claims.Should().NotContainKey(AppClaims.CustomerId);
         result.Claims.Should().ContainKey(AppClaims.TokenId);
+        result.Claims[AppClaims.SessionId].Should().Be(SessionId.ToString("N"));
     }
 
     [Fact]
@@ -46,7 +49,7 @@ public sealed class JwtTokenServiceTests
         var user = User(7, UserRole.Dealer);
         user.CustomerId = 3;
 
-        var token = new JsonWebToken(_service.CreateAccessToken(user).Token);
+        var token = new JsonWebToken(_service.CreateAccessToken(user, SessionId).Token);
 
         token.GetClaim(AppClaims.CustomerId).Value.Should().Be("3");
     }
@@ -54,7 +57,7 @@ public sealed class JwtTokenServiceTests
     [Fact]
     public async Task Token_signed_with_another_key_is_rejected()
     {
-        var token = _service.CreateAccessToken(User(1, UserRole.Admin));
+        var token = _service.CreateAccessToken(User(1, UserRole.Admin), SessionId);
 
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token.Token, new TokenValidationParameters
         {

@@ -27,11 +27,25 @@ public class UserValidatorTests
     [Theory]
     [InlineData("")]
     [InlineData("kisa-1")]               // 10 karakterden kısa
-    [InlineData("sadeceharflerden")]     // rakam yok
-    [InlineData("1234567890123")]        // harf yok
+    [InlineData("password123")]          // yaygın listede
+    [InlineData("PassWord123")]
+    [InlineData("1234567890123")]        // ardışık
+    [InlineData("zyxwvutsrqpo")]
+    [InlineData("aaaaaaaaaaaa")]         // tek harf
+    [InlineData("Katalog2026!")]         // firma kelimesi + yıl
+    [InlineData("SİPARİŞ-2026")]
+    [InlineData("yeni-hesabim-42")]      // e-postanın adı ("yeni")
     public void Weak_password_fails(string password) =>
         Validator<CreateUserInput>().Validate(ValidUser with { Password = password })
             .Errors.Should().Contain(e => e.PropertyName == "Password");
+
+    /// <summary>ASVS 6.2.5: harf, rakam veya simge zorunlu değildir; uzun ve tahmin edilmez olması yeterlidir.</summary>
+    [Theory]
+    [InlineData("mavi deniz kopru")]
+    [InlineData("7305918264470")]
+    [InlineData("katalog masam limon agaci")]
+    public void Long_unpredictable_password_passes_without_composition_rules(string password) =>
+        Validator<CreateUserInput>().Validate(ValidUser with { Password = password }).IsValid.Should().BeTrue();
 
     [Theory]
     [InlineData("")]

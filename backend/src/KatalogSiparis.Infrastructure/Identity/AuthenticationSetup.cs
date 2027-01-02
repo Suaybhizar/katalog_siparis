@@ -1,3 +1,4 @@
+using KatalogSiparis.Application.Auth;
 using KatalogSiparis.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ internal static class AuthenticationSetup
                 var o = jwt.Value;
                 bearer.MapInboundClaims = false;
                 bearer.TimeProvider = time;
+                bearer.Events = new JwtBearerEvents { OnTokenValidated = EnsureSessionIsOpenAsync };
                 bearer.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
@@ -58,5 +60,23 @@ internal static class AuthenticationSetup
             });
 
         return services;
+    }
+
+    /// <summary>
+    /// İmza ve süre yetmez: çıkış, pasifleştirme, şifre sıfırlama ve rol değişikliği elde kalan access token'ı da hemen
+    /// geçersiz kılar (ASVS 7.4.1, 7.4.2; D-060).
+    /// </summary>
+    private static async Task EnsureSessionIsOpenAsync(TokenValidatedContext context)
+    {
+        var principal = context.Principal;
+        if (HttpCurrentUser.ReadInt(principal, AppClaims.UserId) is { } userId
+            && HttpCurrentUser.ReadRole(principal) is { } role
+            && HttpCurrentUser.ReadSessionId(principal) is { } sessionId
+            && await context.HttpContext.RequestServices.GetRequiredService<SessionGuard>().IsOpenAsync(
+                sessionId, userId, role, HttpCurrentUser.ReadInt(principal, AppClaims.CustomerId), context.HttpContext.RequestAborted))
+        {
+            return;
+        }
+        context.Fail("Oturum kapalı.");
     }
 }

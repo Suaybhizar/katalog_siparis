@@ -8,6 +8,9 @@
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Users\common-passwords.txt" LogicalName="common-passwords.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="KatalogSiparis.UnitTests" />
   </ItemGroup>
 </Project>

@@ -20,7 +20,9 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
     private readonly JwtOptions _options = options.Value;
     private readonly JsonWebTokenHandler _handler = new();
 
-    public AccessToken CreateAccessToken(User user)
+    public TimeSpan MaxSessionLifetime => TimeSpan.FromDays(_options.SessionDays);
+
+    public AccessToken CreateAccessToken(User user, Guid sessionId)
     {
         ArgumentNullException.ThrowIfNull(user);
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -31,6 +33,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options, TimeProvider t
             new(AppClaims.UserId, user.Id.ToString(CultureInfo.InvariantCulture)),
             new(AppClaims.Role, user.Role.ToString()),
             new(AppClaims.Name, user.FullName),
+            new(AppClaims.SessionId, sessionId.ToString("N")),
             new(AppClaims.TokenId, Guid.NewGuid().ToString("N")),
         };
         if (user.CustomerId is { } customerId)

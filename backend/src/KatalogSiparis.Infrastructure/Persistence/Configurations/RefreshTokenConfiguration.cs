@@ -11,6 +11,8 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.Property(t => t.TokenHash).HasMaxLength(128);
         builder.Property(t => t.ReplacedByTokenHash).HasMaxLength(128);
         builder.HasIndex(t => t.TokenHash).IsUnique();
+        // Her istekte oturum denetimi bu indeksle yapılır.
+        builder.HasIndex(t => t.SessionId);
         builder.HasOne(t => t.User).WithMany(u => u.RefreshTokens).HasForeignKey(t => t.UserId);
     }
 }

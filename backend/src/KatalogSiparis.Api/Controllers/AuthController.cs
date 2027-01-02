@@ -64,6 +64,19 @@ public sealed class AuthController(AuthService auth, RefreshCookie cookie) : Api
         return NoContent();
     }
 
+    /// <summary>Oturumdaki kullanıcının kendi şifresi. Diğer oturumları kapanır. Mevcut şifre yanlışsa 400.</summary>
+    [HttpPost("password")]
+    [EnableRateLimiting(RateLimits.Login)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ChangePassword(ChangePasswordInput input, CancellationToken cancellationToken)
+    {
+        await auth.ChangePasswordAsync(input, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>Oturumdaki kullanıcı.</summary>
     [HttpGet("me")]
     [ProducesResponseType<UserSummary>(StatusCodes.Status200OK)]

@@ -469,9 +469,9 @@ public sealed class OrderStatusTests(ApiFactory factory)
         var id = await CreateOrderAsync("C003", UserRole.Admin, OrderStatus.Submitted);
         await UpdateUserInDbAsync(user.Id, u => u.IsActive = false);
 
-        await ShouldBeProblemAsync(
-            await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)),
-            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        // Oturum denetimi izne bakılmadan reddeder (D-060).
+        (await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Submitted);
         (await HistoryCountAsync(id)).Should().Be(1);
     }
@@ -485,11 +485,9 @@ public sealed class OrderStatusTests(ApiFactory factory)
         // İzin DB'de duruyor ama token'daki rol artık kullanıcının rolü değil.
         await UpdateUserInDbAsync(user.Id, u => u.Role = UserRole.SalesRep);
 
-        var order = await staff.GetFromJsonAsync<OrderDto>($"{Path}/{id}", JsonOptions);
-        order!.AllowedTransitions.Should().BeEmpty();
-        await ShouldBeProblemAsync(
-            await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)),
-            HttpStatusCode.Forbidden, OrderService.NoPermissionMessage);
+        (await staff.GetAsync($"{Path}/{id}")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await staff.PostAsJsonAsync($"{Path}/{id}/status", Body(OrderStatus.Approved)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await StatusInDbAsync(id)).Should().Be(OrderStatus.Submitted);
     }
 

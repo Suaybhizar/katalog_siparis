@@ -7,5 +7,6 @@ public static class AppClaims
     public const string Role = "role";
     public const string Name = "name";
     public const string CustomerId = "customer_id";
+    public const string SessionId = "sid";
     public const string TokenId = "jti";
 }

@@ -156,20 +156,31 @@ public sealed class UserService(
     {
         ArgumentNullException.ThrowIfNull(input);
         await RegistrationSupport.ValidateAsync(passwordValidator, input, cancellationToken);
-        if (!await db.Users.AnyAsync(u => u.Id == id, cancellationToken))
-        {
-            throw new NotFoundException(NotFoundMessage);
-        }
+        var email = await db.Users.Where(u => u.Id == id).Select(u => u.Email).SingleOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException(NotFoundMessage);
+        EnsureNotGuessable(nameof(input.NewPassword), input.NewPassword, email);
 
         var hash = passwordHasher.Hash(input.NewPassword);
-        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s
-            .SetProperty(u => u.PasswordHash, hash)
-            .SetProperty(u => u.FailedLoginCount, 0)
-            .SetProperty(u => u.LockoutEnd, (DateTime?)null), cancellationToken);
-        await db.RevokeAllRefreshTokensAsync(id, Now, cancellationToken);
+        // Tek işlem: şifre değişip eski oturumlar açık kalmasın.
+        await db.ExecuteInTransactionAsync(async () =>
+        {
+            db.ClearTracking();
+            await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordHash, hash)
+                .SetProperty(u => u.FailedLoginCount, 0)
+                .SetProperty(u => u.LockoutEnd, (DateTime?)null), cancellationToken);
+            await db.RevokeAllRefreshTokensAsync(id, Now, cancellationToken);
+            db.AuditLogs.Add(Audit(PasswordResetAction, id, null, null));
+            await db.SaveChangesAsync(cancellationToken);
+        }, cancellationToken);
+    }
 
-        db.AuditLogs.Add(Audit(PasswordResetAction, id, null, null));
-        await db.SaveChangesAsync(cancellationToken);
+    internal static void EnsureNotGuessable(string property, string password, string email)
+    {
+        if (PasswordPolicy.Problem(password, email) is { } problem)
+        {
+            throw RegistrationSupport.Invalid(property, problem);
+        }
     }
 
     private async Task EnsureCustomerExistsAsync(int? customerId, CancellationToken cancellationToken)

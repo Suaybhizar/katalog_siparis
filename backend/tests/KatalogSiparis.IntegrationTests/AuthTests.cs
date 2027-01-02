@@ -406,6 +406,108 @@ public sealed class AuthTests(ApiFactory factory)
         (await client.GetAsync(TestAuth.MePath)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    // ---------- Oturum denetimi (D-060) ----------
+
+    [Theory]
+    [InlineData("logout")]
+    [InlineData("deactivate")]
+    [InlineData("role")]
+    [InlineData("reset")]
+    public async Task Access_token_stops_working_as_soon_as_the_session_ends(string how)
+    {
+        using var admin = await factory.CreateClientAsAsync(UserRole.Admin);
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = factory.CreateClient();
+        var auth = await client.LoginAsync(user.Email, password);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        (await client.GetAsync("/api/v1/brands")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var response = how switch
+        {
+            "logout" => await client.PostAsJsonAsync(TestAuth.LogoutPath, new RefreshInput(auth.RefreshToken)),
+            "reset" => await admin.PostAsJsonAsync($"/api/v1/users/{user.Id}/password", new { newPassword = TestAuth.NewPassword() }),
+            _ => await admin.PutAsJsonAsync($"/api/v1/users/{user.Id}", new
+            {
+                fullName = user.FullName,
+                role = how == "role" ? "SalesRep" : "Staff",
+                isActive = how != "deactivate",
+                rowVersion = user.RowVersion,
+            }),
+        };
+        response.IsSuccessStatusCode.Should().BeTrue();
+
+        (await client.GetAsync("/api/v1/brands")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Logout_closes_only_that_session_even_with_a_just_rotated_token()
+    {
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = factory.CreateClient();
+        var web = await client.LoginAsync(user.Email, password);
+        var phone = await client.LoginAsync(user.Email, password);
+        var rotated = await RefreshAsync(client, web.RefreshToken);
+
+        await client.PostAsJsonAsync(TestAuth.LogoutPath, new RefreshInput(web.RefreshToken));
+
+        (await MeAsync(client, rotated.AccessToken)).Should().Be(HttpStatusCode.Unauthorized);
+        (await MeAsync(client, phone.AccessToken)).Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Access_token_from_before_the_refresh_keeps_working()
+    {
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = factory.CreateClient();
+        var first = await client.LoginAsync(user.Email, password);
+        var second = await RefreshAsync(client, first.RefreshToken);
+
+        // Diğer sekmenin yoldaki istekleri eski token'la gelebilir.
+        (await MeAsync(client, first.AccessToken)).Should().Be(HttpStatusCode.OK);
+        (await MeAsync(client, second.AccessToken)).Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Session_ends_30_days_after_login_even_if_it_is_refreshed()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        await using var host = WithClock(time);
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = host.CreateClient();
+        var started = time.GetUtcNow().UtcDateTime;
+        var auth = await client.LoginAsync(user.Email, password);
+
+        for (var i = 0; i < 2; i++)
+        {
+            time.Advance(TimeSpan.FromDays(13));
+            auth = await RefreshAsync(client, auth.RefreshToken);
+        }
+        auth.RefreshTokenExpiresAt.Should().BeCloseTo(started.AddDays(30), TimeSpan.FromMinutes(1));
+
+        time.Advance(TimeSpan.FromDays(5));
+        (await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(auth.RefreshToken)))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Failed_logins_by_someone_else_do_not_close_an_open_session()
+    {
+        var password = TestAuth.NewPassword();
+        var user = await factory.CreateUserAsync(password);
+        using var client = factory.CreateClient();
+        var auth = await client.LoginAsync(user.Email, password);
+        for (var i = 0; i < LockoutPolicy.Default.MaxFailedAttempts; i++)
+        {
+            await client.PostLoginAsync(user.Email, "yanlis-sifre-123");
+        }
+
+        await RefreshAsync(client, auth.RefreshToken);
+    }
+
     // ---------- Rate limiting ----------
 
     [Fact]
@@ -441,6 +543,13 @@ public sealed class AuthTests(ApiFactory factory)
         var response = await client.PostAsJsonAsync(TestAuth.RefreshPath, new RefreshInput(refreshToken));
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<AuthResult>())!;
+    }
+
+    private static async Task<HttpStatusCode> MeAsync(HttpClient client, string accessToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, TestAuth.MePath);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return (await client.SendAsync(request)).StatusCode;
     }
 
     private static string Id(User user) => user.Id.ToString(CultureInfo.InvariantCulture);

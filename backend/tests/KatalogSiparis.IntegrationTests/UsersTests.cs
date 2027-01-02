@@ -130,7 +130,7 @@ public sealed class UsersTests(ApiFactory factory)
     [Theory]
     [InlineData("gecersiz-eposta", "Gecerli-sifre-123", "Staff", false, "Email")]
     [InlineData(null, "kisa1", "Staff", false, "Password")]
-    [InlineData(null, "sadeceharflerdensifre", "Staff", false, "Password")]
+    [InlineData(null, "password123", "Staff", false, "Password")]
     [InlineData(null, "Gecerli-sifre-123", "Dealer", false, "CustomerId")]
     [InlineData(null, "Gecerli-sifre-123", "Staff", true, "CustomerId")]
     public async Task Invalid_input_returns_400_with_field_error(string? email, string password, string role, bool withCustomer, string field)

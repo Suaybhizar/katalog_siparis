@@ -13,6 +13,9 @@ public interface ICurrentUser
     /// <summary>Bayinin bağlı olduğu müşteri (yalnızca bayide dolu). Nesne bazlı yetki bu değere dayanır.</summary>
     int? CustomerId { get; }
 
+    /// <summary>Access token'ın oturumu. İstek dışında veya anonimse null.</summary>
+    Guid? SessionId => null;
+
     /// <summary>Denetim alanlarına (CreatedBy/UpdatedBy) yazılan ad: "user:12" veya "system". E-posta yazılmaz.</summary>
     string Name { get; }
 

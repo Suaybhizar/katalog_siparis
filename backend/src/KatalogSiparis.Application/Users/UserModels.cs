@@ -55,8 +55,7 @@ internal static class UserRules
         rule.NotEmpty().WithMessage("Şifre zorunludur.")
             .MinimumLength(MinPasswordLength).WithMessage($"Şifre en az {MinPasswordLength} karakter olmalıdır.")
             .MaximumLength(200).WithMessage("Şifre en fazla 200 karakter olabilir.")
-            .Must(p => p is not null && p.Any(char.IsLetter) && p.Any(char.IsDigit))
-            .WithMessage("Şifre en az bir harf ve bir rakam içermelidir.");
+            .Must(p => string.IsNullOrEmpty(p) || PasswordPolicy.Problem(p) is null).WithMessage(PasswordPolicy.TooCommonMessage);
 }
 
 internal sealed class UserProfileInputValidator : AbstractValidator<IUserProfileInput>
@@ -84,6 +83,9 @@ internal sealed class CreateUserInputValidator : AbstractValidator<CreateUserInp
             .MaximumLength(256).WithMessage("E-posta en fazla 256 karakter olabilir.")
             .EmailAddress().WithMessage("E-posta adresi geçersiz.");
         RuleFor(x => x.Password).StrongPassword();
+        RuleFor(x => x.Password)
+            .Must((x, password) => string.IsNullOrEmpty(password) || PasswordPolicy.Problem(password, x.Email) != PasswordPolicy.ContainsEmailMessage)
+            .WithMessage(PasswordPolicy.ContainsEmailMessage);
         Include(new UserProfileInputValidator());
     }
 }

@@ -14,27 +14,14 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
 {
     public const string SystemName = "system";
 
-    public int? UserId => ReadInt(AppClaims.UserId);
+    public int? UserId => ReadInt(Authenticated(), AppClaims.UserId);
 
     /// <summary>Token rolü adla yazar ("Dealer"); sayısal değer ("4") kabul edilmez.</summary>
-    public UserRole? Role
-    {
-        get
-        {
-            var value = Authenticated()?.FindFirst(AppClaims.Role)?.Value;
-            foreach (var role in Enum.GetValues<UserRole>())
-            {
-                if (string.Equals(value, role.ToString(), StringComparison.Ordinal))
-                {
-                    return role;
-                }
-            }
+    public UserRole? Role => ReadRole(Authenticated());
 
-            return null;
-        }
-    }
+    public int? CustomerId => ReadInt(Authenticated(), AppClaims.CustomerId);
 
-    public int? CustomerId => ReadInt(AppClaims.CustomerId);
+    public Guid? SessionId => ReadSessionId(Authenticated());
 
     public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
@@ -46,9 +33,26 @@ public sealed class HttpCurrentUser(IHttpContextAccessor accessor) : ICurrentUse
         return principal?.Identity?.IsAuthenticated == true ? principal : null;
     }
 
-    private int? ReadInt(string claim)
+    internal static Guid? ReadSessionId(ClaimsPrincipal? principal) =>
+        Guid.TryParseExact(principal?.FindFirst(AppClaims.SessionId)?.Value, "N", out var id) ? id : null;
+
+    internal static UserRole? ReadRole(ClaimsPrincipal? principal)
     {
-        var value = Authenticated()?.FindFirst(claim)?.Value;
+        var value = principal?.FindFirst(AppClaims.Role)?.Value;
+        foreach (var role in Enum.GetValues<UserRole>())
+        {
+            if (string.Equals(value, role.ToString(), StringComparison.Ordinal))
+            {
+                return role;
+            }
+        }
+
+        return null;
+    }
+
+    internal static int? ReadInt(ClaimsPrincipal? principal, string claim)
+    {
+        var value = principal?.FindFirst(claim)?.Value;
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
     }
 }
