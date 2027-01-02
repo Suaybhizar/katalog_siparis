@@ -89,6 +89,7 @@ class CartController extends Notifier<CartState> {
   void remove(String barcode) => setQuantity(barcode, 0);
 
   void clear() {
+    ref.invalidate(cartNoteProvider);
     _refreshGeneration++;
     state = const CartState();
   }
@@ -133,9 +134,17 @@ class CartController extends Notifier<CartState> {
       next[barcode] =
           item.copyWith(quantity: item.quantity.clamp(1, maxQuantity));
     }
+    if (next.isEmpty) ref.invalidate(cartNoteProvider);
     state = state.copyWith(items: Map.unmodifiable(next));
   }
 }
+
+/// Siparis notu. Ekranda degil burada durur: fiyatlar yenilenirken not alani
+/// gecici olarak kalkar, yazilan kaybolmasin.
+final cartNoteProvider = StateProvider<String>((ref) {
+  ref.watch(catalogSessionProvider);
+  return '';
+});
 
 final cartProvider =
     NotifierProvider<CartController, CartState>(CartController.new);

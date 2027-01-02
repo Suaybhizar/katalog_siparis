@@ -53,8 +53,8 @@ Map<String, dynamic> _detail({int id = 7}) => {
           'lineVat': '429.60',
         }
       ],
-      'history': [],
-      'allowedTransitions': [],
+      'history': <Object>[],
+      'allowedTransitions': <Object>[],
     };
 
 class _Server implements HttpClientAdapter {

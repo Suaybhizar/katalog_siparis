@@ -59,7 +59,9 @@ class CustomerListView extends ConsumerWidget {
                   if (index == data.items.length) {
                     return _LoadMoreFooter(scope: scope, state: data);
                   }
+                  // Hata varsa kendiliginden denenmez; altta "Tekrar dene".
                   if (data.hasMore &&
+                      data.loadMoreError == null &&
                       index >= data.items.length - prefetchDistance) {
                     // Build sirasinda durum degistirilmez; is bir sonraki
                     // adimda. loadMore ayni anda tek istek gonderir.

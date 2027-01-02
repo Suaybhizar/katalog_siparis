@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/sample_data_banner.dart';
 import 'features/auth/application/auth_controller.dart';
 import 'features/auth/domain/auth_session.dart';
+import 'features/catalog/application/catalog_providers.dart';
 import 'features/customers/application/customer_providers.dart';
 import 'features/offline/application/offline_sync.dart';
 import 'features/orders/application/cart_controller.dart';
@@ -79,6 +80,9 @@ class _AppState extends ConsumerState<App> {
     if (!mounted) return;
     ref.invalidate(cartProvider);
     ref.read(selectedCustomerProvider.notifier).state = null;
+    // Aramada musteri adi veya vergi no kalabilir; sonraki kullanici gormesin.
+    clearCatalogFilters(ref);
+    ref.invalidate(customerSearchQueryProvider);
 
     await ref.read(ownCustomerProvider.notifier).load();
     if (!mounted || ref.read(currentUserProvider) == null) return;

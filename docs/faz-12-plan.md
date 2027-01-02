@@ -77,11 +77,11 @@ B1 ve B2 tek migration'dır (`RefreshTokenSession`, yalnızca sütun ve indeks e
 | 3 ✅ | Şifre kuralları, hash, kendi şifresini değiştirme (B3-B5) | App, Api | `UserModels`, `PasswordHasherAdapter`, `AuthController` | Ana oturum | 2 | 200/400/401/429 testleri, eski hash yenilenir |
 | 4 ✅ | Bağlantı ve başlıklar (B6-B8, B10), ham SQL testi | Api, betik | `ProductionChecks`, `Program.cs`, `appsettings*.json` | Ana oturum | 1 | `HostingTests`, `StartupTests` |
 | 5 ✅ | Backend incelemesi | Backend | `backend/` | Ana oturum; rutin düzeltme `backend-yazici` | 2-4 | `dotnet build`, `dotnet test` |
-| 6 | Şifre değiştirme ekranı | Flutter | `features/auth` | Ana oturum | 3 | Widget testi |
-| 7 | Güncelleme özelliği (Dart) | Flutter | `features/app_update`, router, menü | Ana oturum + `/yeni-ozellik` | 1 | Sürüm karşılaştırma, bozuk SHA, iptal, bağlantı hatası testleri |
+| 6 ✅ | Şifre değiştirme ekranı | Flutter | `features/auth` | Ana oturum | 3 | Widget testi |
+| 7 ✅ | Güncelleme özelliği (Dart) | Flutter | `features/app_update`, router, menü | Ana oturum + `/yeni-ozellik` | 1 | Sürüm karşılaştırma, bozuk SHA, iptal, bağlantı hatası testleri |
 | 8 | Android kurulum kodu | Android | `MainActivity.kt`, manifest | Ana oturum | 7 | Emülatörde deneme |
-| 9 | Ekran testleri | Flutter | `test/features/` | `test-yazici` | 6, 7 | `flutter test` |
-| 10 | Flutter incelemesi, sıkı analiz | Flutter | `lib/`, `web/` | Ana oturum; lint `analiz-duzeltici` | 6-9 | `flutter analyze` temiz |
+| 9 ✅ | Ekran testleri | Flutter | `test/features/` | `test-yazici` | 6, 7 | `flutter test` |
+| 10 ✅ | Flutter incelemesi, sıkı analiz | Flutter | `lib/`, `web/` | Ana oturum; lint `analiz-duzeltici` | 6-9 | `flutter analyze` temiz |
 | 11 | Yayın işi, CI sertleştirme (B9), imza betiği | CI | `.github/`, `tool/` | Ana oturum | 8 | Gerçek CI koşusu |
 | 12 | Belgeler, 0.12.0 sürümü, push | Belge | Aşağıda | Ana oturum | Hepsi | CI yeşil |
 

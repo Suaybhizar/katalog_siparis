@@ -10,6 +10,10 @@ void main() {
     });
   });
 
+  test('turkishToUpperCase: i harfi İ, ı harfi I olur', () {
+    expect(turkishToUpperCase('ipek ışık'), 'İPEK IŞIK');
+  });
+
   group('normalizeForSearch', () {
     test('Turkce harfler ASCII karsiligina iner', () {
       expect(normalizeForSearch('Şampuan Onarıcı'), 'sampuan onarici');

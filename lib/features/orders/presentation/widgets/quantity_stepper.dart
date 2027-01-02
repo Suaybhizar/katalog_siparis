@@ -74,7 +74,6 @@ class _QuantityStepperState extends State<QuantityStepper> {
           children: [
             IconButton.outlined(
               tooltip: 'Bir adet azalt',
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.remove, size: 18),
               onPressed: () => widget.onChanged(widget.quantity - 1),
             ),
@@ -103,7 +102,6 @@ class _QuantityStepperState extends State<QuantityStepper> {
             ),
             IconButton.outlined(
               tooltip: 'Bir adet artır',
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.add, size: 18),
               onPressed: () => widget.onChanged(widget.quantity + 1),
             ),

@@ -18,13 +18,13 @@ class AppColors {
   // Metin
   static const Color ink = Color(0xFF261A22);
   static const Color inkMuted = Color(0xFF6F6169);
-  static const Color inkFaint = Color(0xFF9D9097);
+  static const Color inkFaint = Color(0xFF75686F);
 
   // Marka
   static const Color plum = Color(0xFF4B1F37);
   static const Color plumSoft = Color(0xFFF1E4EA);
-  static const Color clay = Color(0xFFB0506A);
-  static const Color champagne = Color(0xFF9A7643);
+  static const Color clay = Color(0xFFA3455F);
+  static const Color champagne = Color(0xFF7A5A2C);
   static const Color champagneSoft = Color(0xFFF3EADC);
   static const Color sage = Color(0xFF557060);
   static const Color error = Color(0xFFB3261E);

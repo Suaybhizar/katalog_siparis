@@ -33,7 +33,6 @@ class AddToCartButton extends ConsumerWidget {
     if (compact) {
       return IconButton.filledTonal(
         tooltip: '1 adet ekle',
-        visualDensity: VisualDensity.compact,
         style: IconButton.styleFrom(
           backgroundColor: quantity > 0 ? AppColors.plum : AppColors.plumSoft,
           foregroundColor: quantity > 0 ? Colors.white : AppColors.plum,

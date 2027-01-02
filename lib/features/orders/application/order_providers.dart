@@ -157,7 +157,10 @@ final orderByIdProvider = FutureProvider.family<Order?, String>((ref, id) {
 
 /// Sepeti siparise cevirir. Durum (yukleniyor/hata) arayuzde dugmeyi
 /// kilitlemek ve hata gostermek icin AsyncValue olarak tutulur.
-class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
+///
+/// autoDispose degil: fiyatlar yenilenirken sepet ozeti ekrandan kalkar; anahtar
+/// kaybolsaydi yanitsiz kalan siparis ikinci kez acilabilirdi.
+class OrderSubmitController extends AsyncNotifier<Order?> {
   /// Gonderim basarili olana kadar ayni kalir: ag hatasindan sonra tekrar
   /// denemede sunucu ayni siparisi iki kez acmaz.
   String? _key;
@@ -176,7 +179,6 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
 
   /// Siparisi gonderir. Baglanti yoksa ve rol izin veriyorsa ayni anahtarla
   /// kuyruga alir: null doner ve [queued] true olur (D-051).
-
   Future<Order?> submit({String? note}) async {
     if (_submitting) return null;
     final customer = ref.read(selectedCustomerProvider);
@@ -188,9 +190,11 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
       throw StateError('Sepet boş.');
     }
     final trimmedNote = (note?.trim().isEmpty ?? true) ? null : note!.trim();
+    final userId = ref.read(currentUserProvider)?.id;
 
     // Sepet, musteri veya not degistiyse yeni bir gonderimdir.
     final signature = [
+      userId,
       customer.id,
       trimmedNote ?? '',
       for (final l in lines) '${l.line.barcode}x${l.line.quantity}',
@@ -205,7 +209,7 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
       final orderLines = [for (final l in lines) l.line];
       await ref.read(pendingOrderStoreProvider)!.add(PendingOrder(
             idempotencyKey: key,
-            userId: ref.read(currentUserProvider)!.id,
+            userId: userId!,
             customerId: customer.id,
             customerName: customer.name,
             note: trimmedNote,
@@ -241,6 +245,8 @@ class OrderSubmitController extends AutoDisposeAsyncNotifier<Order?> {
       }
       _key = null;
       _signature = null;
+      // Istek surerken baska kullanici girdiyse sepet artik onundur.
+      if (ref.read(currentUserProvider)?.id != userId) return null;
       ref.read(cartProvider.notifier).clear();
       ref.invalidate(ordersProvider);
       return order;
@@ -260,7 +266,7 @@ String generateIdempotencyKey() {
 }
 
 final orderSubmitProvider =
-    AsyncNotifierProvider.autoDispose<OrderSubmitController, Order?>(
+    AsyncNotifierProvider<OrderSubmitController, Order?>(
   OrderSubmitController.new,
 );
 

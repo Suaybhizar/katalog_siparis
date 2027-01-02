@@ -265,7 +265,7 @@ void main() {
 
       expect(quantities, isNotEmpty);
       expect(quantities,
-          orderedEquals([...quantities]..sort((a, b) => b.compareTo(a))));
+          orderedEquals(<int>[...quantities]..sort((a, b) => b.compareTo(a))));
     });
 
     test('tutara göre sıralama azalan tutar verir', () async {
@@ -273,8 +273,8 @@ void main() {
       final amounts = top.products.map((p) => p.totalExVatKurus).toList();
 
       expect(amounts, isNotEmpty);
-      expect(
-          amounts, orderedEquals([...amounts]..sort((a, b) => b.compareTo(a))));
+      expect(amounts,
+          orderedEquals(<int>[...amounts]..sort((a, b) => b.compareTo(a))));
     });
 
     test('limit listeyi keser, kalanı diğer sayısında kalır', () async {

@@ -24,6 +24,10 @@ const Map<String, String> _asciiFold = {
 
 final RegExp _whitespace = RegExp(r'\s+');
 
+/// Türkçe büyük harf: 'i' → 'İ', 'ı' → 'I'.
+String turkishToUpperCase(String input) =>
+    input.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+
 /// Turkce kurallara gore kucuk harfe cevirir: "IŞIK İLAÇ" -> "ışık ilaç".
 String turkishToLowerCase(String input) {
   final buffer = StringBuffer();

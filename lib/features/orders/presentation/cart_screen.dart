@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -226,7 +227,7 @@ class _CartSummary extends ConsumerStatefulWidget {
 }
 
 class _CartSummaryState extends ConsumerState<_CartSummary> {
-  final _note = TextEditingController();
+  late final _note = TextEditingController(text: ref.read(cartNoteProvider));
 
   @override
   void dispose() {
@@ -237,10 +238,11 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
   Future<void> _submit() async {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    // Yanit gelene kadar bu ozet ekrandan kalkmis olabilir; ref kullanilmaz.
+    final container = ProviderScope.containerOf(context, listen: false);
     final order =
         await ref.read(orderSubmitProvider.notifier).submit(note: _note.text);
-    if (order == null && ref.read(orderSubmitProvider.notifier).queued) {
-      _note.clear();
+    if (order == null && container.read(orderSubmitProvider.notifier).queued) {
       messenger.showSnackBar(const SnackBar(
         content: Text('Bağlantı yok. Sipariş cihazda saklandı, bağlantı '
             'gelince gönderilecek.'),
@@ -249,14 +251,13 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
       return;
     }
     if (order == null) {
-      final error = ref.read(orderSubmitProvider).error;
+      final error = container.read(orderSubmitProvider).error;
+      if (error == null) return;
       messenger.showSnackBar(
-        SnackBar(
-            content: Text(orderActionErrorMessage(error ?? 'Bilinmeyen hata'))),
+        SnackBar(content: Text(orderActionErrorMessage(error))),
       );
       return;
     }
-    _note.clear();
     messenger.showSnackBar(
       SnackBar(content: Text('Sipariş ${order.displayNumber} gönderildi')),
     );
@@ -270,6 +271,9 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
     final customer = ref.watch(selectedCustomerProvider);
     final submitting = ref.watch(orderSubmitProvider).isLoading;
     final dealer = ref.watch(currentUserProvider)?.role.isDealer ?? false;
+    ref.listen(cartNoteProvider, (_, next) {
+      if (_note.text != next) _note.text = next;
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -294,6 +298,9 @@ class _CartSummaryState extends ConsumerState<_CartSummary> {
         const SizedBox(height: 12),
         TextField(
           controller: _note,
+          onChanged: (text) => ref.read(cartNoteProvider.notifier).state = text,
+          // Sunucudaki sinir; cevrimdisi siparis sonradan reddedilmesin.
+          inputFormatters: [LengthLimitingTextInputFormatter(1000)],
           maxLines: 2,
           minLines: 1,
           decoration: const InputDecoration(

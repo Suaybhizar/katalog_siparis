@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/price_format.dart';
+import '../../../core/text/turkish_text.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -242,7 +243,7 @@ class _TitleBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          product.brand.toUpperCase(),
+          turkishToUpperCase(product.brand),
           style: textTheme.labelSmall?.copyWith(color: AppColors.clay),
         ),
         const SizedBox(height: AppSpace.sm),
@@ -498,7 +499,6 @@ class _BarcodeValue extends StatelessWidget {
         Flexible(child: SelectableText(barcode, style: AppTheme.monoStyle)),
         IconButton(
           tooltip: 'Barkodu kopyala',
-          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.copy_rounded, size: 18),
           color: AppColors.inkMuted,
           onPressed: () async {

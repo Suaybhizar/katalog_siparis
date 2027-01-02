@@ -29,3 +29,28 @@ Bilinen sınırlar:
 - Aktarım ve görsel kilitleri süreç içidir; sunucu tek örnek çalıştırılmalıdır.
 
 .NET güvenlik analizörlerinin tamamı açıldı (`AnalysisModeSecurity=All`, uyarı = hata); bulgu çıkmadı.
+
+Betikler (`backend/scripts`): değerler parametreli, veritabanı adı köşeli parantezle kaçışlı; silme yalnızca betiğin kendi adlandırdığı yedeklerle sınırlı. Sorun bulunmadı.
+
+## 2. Flutter (`lib/`, `android/`, `web/`)
+
+| # | Bulgu | Önem | Sonuç | Kanıt |
+|---|---|---|---|---|
+| F1 | Sipariş yanıtsız kalıp ardından fiyatlar yenilenirse tekrar deneme yeni anahtarla gidiyordu; aynı sipariş iki kez açılabilirdi | Yüksek (veri bütünlüğü) | Düzeltildi: anahtar, gönderim başarılı olana veya sepet değişene kadar korunur | `order_submit_test` |
+| F2 | Gönderim sürerken başka kullanıcı girerse onun sepeti siliniyordu | Orta | Düzeltildi: kullanıcı gönderimden önce sabitlenir | `order_submit_test` |
+| F3 | Dört listede sonraki sayfa hata verince istek durmadan yineleniyordu; sunucuya gereksiz yük | Orta | Düzeltildi: bir kez denenir, sonra "Tekrar dene" | `load_more_error_test` |
+| F4 | Çıkıştan sonra arama metni (müşteri adı, vergi no olabilir) sonraki kullanıcıya kalıyordu | Düşük (KVKK) | Düzeltildi | `widget_test` |
+| F5 | Sipariş notu fiyat yenilenince kayboluyor, reddedilen sipariş sepete alınınca taşınmıyor, uzun not sunucuda reddediliyordu | Düşük | Düzeltildi: not korunur, 1000 karakterle sınırlı | `order_submit_test`, `pending_orders_test` |
+| F6 | Altı renk çifti WCAG AA kontrastının (4,5:1) altındaydı | Düşük | Düzeltildi | `theme_contrast_test` |
+| F7 | Miktar, sepete ekle ve barkod kopyalama düğmeleri 48 dp'den küçüktü | Düşük | Düzeltildi | `tap_target_test` (kopyalama düğmesi hariç) |
+| F8 | Büyük harfe çevirme Türkçe değildi ("ipek" → "IPEK") | Düşük | Düzeltildi | `turkish_text_test` |
+| F9 | Ekrandaki KDV dahil fiyat iki kez ondalıklı bölmeyle hesaplanıyordu | Düşük | Düzeltildi: kuruşla tam sayı hesabı | Mevcut fiyat testleri |
+| F10 | Sipariş ayrıntısı hata verince yeniden deneme yoktu; şifre sıfırlama metni eski davranışı anlatıyordu | Düşük | Düzeltildi | – |
+
+Sorun bulunmayan konular:
+- **Belirteç saklama:** Android'de `flutter_secure_storage`, web'de HttpOnly çerez; log veya adres satırına yazılmıyor.
+- **Ağ:** üretimde düz HTTP kapalı; güncelleme istekleri ayrı istemciyle, oturum belirteci olmadan gidiyor.
+- **Gizli değer:** uygulamada gömülü anahtar yok. Sunucu adresi APK'dan okunabilir; gizli sayılmaz.
+- **Cihazdaki veri:** kullanıcıya göre ayrılıyor, yedeklemeye girmiyor.
+
+Dart analizinde `strict-casts`, `strict-inference`, `strict-raw-types` ile `unawaited_futures`, `cancel_subscriptions`, `close_sinks` açıldı; bulgu kalmadı.

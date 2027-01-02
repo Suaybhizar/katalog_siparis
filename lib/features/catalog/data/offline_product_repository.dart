@@ -107,7 +107,8 @@ class LocalProductRepository implements ProductRepository {
     return requested;
   }
 
-  JoinedSelectStatement _joined(String? customerId) => _db.select(_p).join([
+  JoinedSelectStatement<HasResultSet, dynamic> _joined(String? customerId) =>
+      _db.select(_p).join([
         leftOuterJoin(
           _cp,
           _cp.barcode.equalsExp(_p.barcode) &

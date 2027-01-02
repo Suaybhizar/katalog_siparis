@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/price_format.dart';
+import '../../../../core/text/turkish_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -60,7 +61,7 @@ class ProductOrderPanel extends ConsumerWidget {
             )
           else ...[
             Text(
-              customer.name.toUpperCase(),
+              turkishToUpperCase(customer.name),
               style: textTheme.labelSmall?.copyWith(color: AppColors.plum),
             ),
             const SizedBox(height: AppSpace.sm),

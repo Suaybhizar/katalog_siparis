@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/formatting/price_format.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/status_view.dart';
 import '../application/order_providers.dart';
 import '../domain/order.dart';
 import 'date_text.dart';
@@ -24,8 +25,13 @@ class OrderDetailScreen extends ConsumerWidget {
       body: order.when(
         skipLoadingOnReload: true,
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            Center(child: Text(orderActionErrorMessage(error))),
+        error: (error, _) => StatusView(
+          icon: Icons.cloud_off_rounded,
+          title: 'Sipariş yüklenemedi',
+          message: orderActionErrorMessage(error),
+          actionLabel: 'Tekrar dene',
+          onAction: () => ref.invalidate(orderByIdProvider(orderId)),
+        ),
         data: (order) => order == null
             ? const Center(child: Text('Sipariş bulunamadı'))
             : _OrderDetail(order: order),

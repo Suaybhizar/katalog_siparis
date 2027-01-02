@@ -166,7 +166,7 @@ class _CatalogBody extends ConsumerWidget {
                     padding: hPad,
                     // Son satirlara gelince sonraki sayfa istenir. Ilk sayfa
                     // ekrani doldurmasa da (genis ekran) calisir.
-                    onNearEnd: data.hasMore
+                    onNearEnd: data.hasMore && data.loadMoreError == null
                         ? () => ref.read(catalogProvider.notifier).loadMore()
                         : null,
                     cardActionBuilder: cardActionBuilder,
@@ -452,7 +452,7 @@ class _GridMetrics {
   _GridMetrics(double width, TextScaler scaler)
       : columns = (width / 230).floor().clamp(2, 5) {
     final tileWidth = (width - spacing * (columns - 1)) / columns;
-    extent = tileWidth + scaler.scale(116) + 8;
+    extent = tileWidth + scaler.scale(116) + 16;
   }
 
   static const double spacing = AppSpace.lg;

@@ -163,7 +163,9 @@ class _PriceList extends ConsumerWidget {
                       onRetry: notifier.loadMore,
                     );
                   }
+                  // Hata varsa kendiliginden denenmez; altta "Tekrar dene".
                   if (data.hasMore &&
+                      data.loadMoreError == null &&
                       index >=
                           data.items.length -
                               CustomerPricesScreen.prefetchDistance) {

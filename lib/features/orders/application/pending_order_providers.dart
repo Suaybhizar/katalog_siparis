@@ -181,6 +181,7 @@ class PendingOrderSender extends Notifier<PendingSendState> {
 
     final cart = ref.read(cartProvider.notifier)..clear();
     ref.read(selectedCustomerProvider.notifier).state = customer;
+    ref.read(cartNoteProvider.notifier).state = order.note ?? '';
     final missing = <String>[];
     for (final line in order.lines) {
       final product = byBarcode[line.barcode];
@@ -189,6 +190,9 @@ class PendingOrderSender extends Notifier<PendingSendState> {
       } else {
         cart.add(product, quantity: line.quantity);
       }
+    }
+    if (missing.length == order.lines.length) {
+      ref.invalidate(cartNoteProvider);
     }
     await _store.remove(order.idempotencyKey);
     return missing;

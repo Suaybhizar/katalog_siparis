@@ -79,7 +79,7 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
                   Text(
                     widget.isSelf
                         ? 'Kendi şifrenizi değiştiriyorsunuz. Bütün '
-                            'oturumlarınız kapanır; kısa süre içinde yeni '
+                            'oturumlarınız kapanır; hemen yeni '
                             'şifreyle giriş yapmanız gerekir.'
                         : '${widget.user.fullName} için yeni şifre belirleyin. '
                             'Açık oturumları kapanır, hesabı kilitliyse '

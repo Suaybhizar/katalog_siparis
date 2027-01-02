@@ -236,6 +236,7 @@ void main() {
         .read(pendingOrderSenderProvider.notifier)
         .moveToCart(order);
     expect(missing, isEmpty);
+    expect(container.read(cartNoteProvider), 'acele');
     expect(container.read(cartQuantityProvider), 4);
     expect(container.read(selectedCustomerProvider)?.id, 'C001');
     expect(await pending(container), isEmpty);

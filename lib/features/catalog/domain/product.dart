@@ -51,5 +51,5 @@ class Product {
   final String? thumbnailUrl;
 
   /// KDV dahil birim fiyat, kurusa yuvarlanmis.
-  int get priceWithVatKurus => (priceKurus * (100 + vatRate) / 100).round();
+  int get priceWithVatKurus => (priceKurus * (100 + vatRate) + 50) ~/ 100;
 }
