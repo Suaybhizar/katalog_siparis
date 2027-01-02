@@ -151,6 +151,7 @@ Her fazı bitirmeden sonrakine geçme. Her fazın sonunda **Bitti Tanımı** mad
 | 9 | Raporlar: günlük/aylık sipariş, müşteri bazlı satış, en çok satanlar | Yönetici panelinde grafikler |
 | 10 | Sağlamlaştırma: güvenlik denetimi (Bölüm 8), performans, CI, Android release, README ve CV metni | Bölüm 8'deki tüm maddeler işaretli |
 | 11 | Yönetici izniyle müdahale: Personel ve Satış Temsilcisinin sipariş durumu değişikliği yönetici iznine bağlanır (kalıcı yetki, D-057) | İzinsiz müdahale reddediliyor, izinli müdahale ve izni veren yönetici geçmişe yazılıyor (testli) |
+| 12 | Uygulama içi güncelleme (GitHub Release) ve uluslararası güvenlik standartlarına uyum (OWASP ASVS/MASVS, NIST SSDF) | Güncelleme emülatörde kuruluyor, sahte ve bozuk paket reddediliyor; `docs/faz-12-plan.md` B1-B10 testle kapalı; CI yeşil |
 
 ---
 
