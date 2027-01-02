@@ -77,10 +77,10 @@ backend/
     KatalogSiparis.Api/             Program.cs, controller'lar (auth, users), yetki politikaları, rate limiting, ProblemDetails, Swagger
   tests/
     KatalogSiparis.UnitTests/         EAN-13, seed verisi, denetim/soft delete (veritabanısız)
-    KatalogSiparis.IntegrationTests/  WebApplicationFactory + ayrı LocalDB test veritabanı
+    KatalogSiparis.IntegrationTests/  WebApplicationFactory + ayrı test veritabanı (`KatalogSiparis_Test`)
 ```
 
-**Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server (geliştirme veritabanı) ve SQL Server LocalDB (entegrasyon testleri). Docker gerekmez.
+**Gerekenler:** .NET SDK 11 (`net10.0` hedefini derler), SQL Server (geliştirme ve test veritabanları). Docker ve LocalDB gerekmez. Testler için başka sunucu: `KATALOG_TEST_CONNECTION` ortam değişkeni; veritabanı adında `_Test` olmalıdır, çünkü testler onu silip yeniden kurar.
 
 Geliştirme veritabanı `appsettings.Development.json` içinde `Server=SUAYB` (Windows kimlik doğrulaması) olarak ayarlı. Başka bir bilgisayarda kendi sunucunu yazman gerekir; bunu repodaki dosyayı değiştirmeden yapabilirsin:
 

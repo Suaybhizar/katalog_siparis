@@ -302,7 +302,7 @@
 **Neden:** Saat dilimi kuralı SQL'e taşınmayınca tek yerde kalır ve birim testiyle kanıtlanır. Aralık sınırlı olduğundan bellekte gruplamanın maliyeti düşüktür. Rapor yeni bir sekme açmak yerine Yönetim'in altında durur; böylece ileride eklenecek raporlar (Faz 9) aynı yere girer.
 
 ## D-043 · Geliştirme veritabanı bilgisayardaki SQL Server'da, testler LocalDB'de
-**Tarih:** 2026-12-23
+**Tarih:** 2026-12-23 · Testlerin yeri D-062 ile değişti.
 **Karar:**
 - Geliştirme veritabanı `KatalogSiparis`, bilgisayardaki SQL Server 2025 Developer sunucusunda (`SUAYB`) durur ve SSMS 22 ile yönetilir. Bağlantı Windows kimlik doğrulamasıyla, şifreli (`Encrypt=True`, `TrustServerCertificate=True`) kurulur. Bağlantı dizesi `appsettings.json` içindedir; içinde şifre yoktur.
 - Entegrasyon testleri LocalDB'deki `KatalogSiparis_Test` veritabanında kalır (`KATALOG_TEST_CONNECTION` ile değiştirilebilir).
@@ -483,3 +483,8 @@
 **Tarih:** 2027-01-02
 **Karar:** En az 10 karakter. Harf ve rakam zorunluluğu kalktı; en yaygın 10.000 şifre (SecLists, MIT), ardışık diziler, firma kelimeleri ve e-posta adı reddedilir. Kullanıcı şifresini mevcut şifresiyle kendisi değiştirir, diğer oturumları kapanır. PBKDF2 tur sayısı 220.000'dir; eski hash'ler girişte kendiliğinden yenilenir.
 **Neden:** ASVS 5.0 ve NIST SP 800-63B karışım zorunluluğu istemez: kullanıcıyı `Password123` gibi kalıplara iter. Liste uygulamanın içindedir; şifre hiçbir dış hizmete gönderilmez.
+
+## D-062 · Testler de bilgisayardaki SQL Server'da; LocalDB kullanılmaz
+**Tarih:** 2027-01-02 · D-043'ün testlerle ilgili kısmını değiştirir.
+**Karar:** (Kullanıcı kararı) Entegrasyon testleri `SUAYB` sunucusundaki `KatalogSiparis_Test` veritabanında çalışır. Testler onu her çalışmada silip kurar; adında `_Test` geçmeyen veritabanını silmeyi reddeder.
+**Neden:** Tek veritabanı sunucusu kalır ve testler geliştirmedekiyle aynı sunucuda koşar. Testler artık asıl veritabanıyla aynı sunucuda olduğu için ad koruması eklendi.

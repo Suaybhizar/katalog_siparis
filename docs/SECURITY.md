@@ -5,7 +5,7 @@
 
 Dosya dosya inceleme kaydı: [faz-12-inceleme.md](faz-12-inceleme.md). Açık bildirimi: [SECURITY.md](../SECURITY.md).
 
-Kanıt sütunundaki test adları `backend/tests/KatalogSiparis.IntegrationTests` içindedir. Testler gerçek SQL Server (LocalDB) ve gerçek HTTP hattıyla çalışır.
+Kanıt sütunundaki test adları `backend/tests/KatalogSiparis.IntegrationTests` içindedir. Testler gerçek SQL Server ve gerçek HTTP hattıyla çalışır.
 
 ## Standartlara göre durum
 

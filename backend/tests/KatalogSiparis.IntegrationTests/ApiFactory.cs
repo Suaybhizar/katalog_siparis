@@ -31,7 +31,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public static readonly string ConnectionString =
         Environment.GetEnvironmentVariable("KATALOG_TEST_CONNECTION")
-        ?? @"Server=(localdb)\MSSQLLocalDB;Database=KatalogSiparis_Test;Trusted_Connection=True;TrustServerCertificate=True";
+        ?? "Server=SUAYB;Database=KatalogSiparis_Test;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True";
 
     // Test başına rastgele; repoda şifre yok.
     public string AdminPassword { get; } = "Adm!" + Guid.NewGuid().ToString("N");
@@ -68,11 +68,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(ConnectionString).Options;
-        await using (var db = new AppDbContext(options))
-        {
-            await db.Database.EnsureDeletedAsync();
-        }
+        await TestDatabase.DropAsync(ConnectionString);
 
         // Sunucuyu başlat: migration + seed burada çalışır.
         _ = Server;

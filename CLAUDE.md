@@ -12,7 +12,7 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 - **İstemci:** Flutter uygulaması. Android telefon, Android tablet ve web'de çalışır.
 - **Yönetim:** Ayrı uygulama yok. Yönetim ekranları aynı uygulamanın içinde, yönetici rolüyle açılır.
 - **Sunucu:** ASP.NET Core 10 Web API (`net10.0`, LTS; bkz. `docs/DECISIONS.md` D-016). İleride şirket web sitesi de aynı API'yi kullanacak.
-- **Veritabanı:** SQL Server, EF Core ile. Geliştirme veritabanı bilgisayardaki SQL Server 2025 Developer sunucusunda (`SUAYB`, SSMS 22 ile yönetilir); entegrasyon testleri LocalDB'de (D-043).
+- **Veritabanı:** SQL Server, EF Core ile. Geliştirme veritabanı bilgisayardaki SQL Server 2025 Developer sunucusunda (`SUAYB`, SSMS 22 ile yönetilir); entegrasyon testleri aynı sunucuda ayrı `KatalogSiparis_Test` veritabanında (D-062).
 - **Amaç:** Gerçekten kullanılacak bir ürün + kullanıcının CV'sinde gösterilecek profesyonel bir proje.
 - **Maliyet kuralı: her şey ücretsiz olmalı.** Projede kullanılan her paket, kütüphane, araç, servis, API ve barındırma ücretsiz olmalı (tercihen açık kaynak, ticari kullanıma uygun lisanslı: MIT, Apache 2.0, BSD vb.). Ücretli, deneme süreli, ticari kullanımda lisans ücreti isteyen veya ileride ücretliye dönebilecek bir şey önerme ya da ekleme. Bir paketin lisansı değişip ücretli olursa ücretsiz alternatifine geç (örnek: D-018). Ücretsiz seçenek gerçekten yoksa önce kullanıcıya sor.
 
@@ -23,8 +23,8 @@ Aile şirketi (kozmetik toptan) için katalog ve sipariş sistemi.
 - Windows 11, Flutter 3.50.x stable, Dart 3.14.x. SDK: `C:\Users\Suayb\develop\flutter`
 - Proje kökü: `C:\Users\Suayb\develop\katalog_siparis` (Flutter uygulaması kökte). Yolda Türkçe karakter olmamalı: Android derlemesi Windows'ta durur.
 - Sunucu kodu: `backend/` klasörü (yoksa Faz 1'de oluştur)
-- .NET SDK 11 (`net10.0` hedefini derler) + .NET 10 çalışma zamanı, SQL Server 2025 Developer (`SUAYB`, Windows kimlik doğrulaması, SSMS 22), SQL Server LocalDB (`MSSQLLocalDB`, yalnızca testler), Git, VS Code
-- Bilgisayar: 8 GB RAM. **Docker kullanma**, aynı anda ağır süreçler başlatma.
+- .NET SDK 11 (`net10.0` hedefini derler) + .NET 10 çalışma zamanı, SQL Server 2025 Developer (`SUAYB`, Windows kimlik doğrulaması, SSMS 22), Git, VS Code
+- Bilgisayar: 8 GB RAM. **Docker ve LocalDB kullanma**, aynı anda ağır süreçler başlatma.
 - `build/`, `bin/`, `obj/`, `.dart_tool/` klasörleri `.gitignore`'da olmalı.
 - Komutları kendin çalıştır (`flutter`, `dart`, `dotnet`, `git`). Uzun süren veya sistem genelini değiştiren komutlardan önce ne yapacağını söyle.
 
@@ -73,7 +73,7 @@ backend/
   scripts/                          # yedekleme ve geri yükleme denemesi (PowerShell)
   tests/
     KatalogSiparis.UnitTests/
-    KatalogSiparis.IntegrationTests/  # WebApplicationFactory + ayrı LocalDB test veritabanı
+    KatalogSiparis.IntegrationTests/  # WebApplicationFactory + ayrı test veritabanı
 ```
 
 - Kütüphaneler: EF Core (SqlServer), Mediator (martinothamar, MIT; MediatR yerine), FluentValidation, Serilog, Swashbuckle, ClosedXML (Excel), xUnit, AwesomeAssertions (FluentAssertions yerine). Gerekçe: `docs/DECISIONS.md` D-018.

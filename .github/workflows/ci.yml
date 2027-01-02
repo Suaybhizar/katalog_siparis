@@ -122,7 +122,7 @@ jobs:
         working-directory: backend
 
     # Entegrasyon testleri için SQL Server. Yalnızca CI sunucusunda çalışır;
-    # yerelde LocalDB kullanılır (Docker gerekmez).
+    # yerelde bilgisayardaki SQL Server kullanılır (Docker gerekmez).
     services:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
