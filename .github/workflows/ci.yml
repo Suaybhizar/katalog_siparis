@@ -10,7 +10,13 @@ on:
 # Ayni dalda yeni bir push gelirse eski calismayi iptal et.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # main'de yari kalmis yayin olmasin; orada sirayla calisir.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Islere yalnizca okuma izni. Eylemler, etiketi sonradan degistirilemesin diye
+# commit SHA'sina sabitlenir; yenilerini Dependabot onerir.
+permissions:
+  contents: read
 
 jobs:
   analyze-and-test:
@@ -20,10 +26,12 @@ jobs:
 
     steps:
       - name: Kodu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Flutter kur
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.3
@@ -32,12 +40,21 @@ jobs:
       - name: Paketleri indir
         run: flutter pub get
 
+      - name: Biçim
+        run: dart format --output=none --set-exit-if-changed lib test tool
+
       # Hata, uyari veya bilgi notu cikarsa is durur.
       - name: Statik analiz
         run: flutter analyze
 
       - name: Testler
-        run: flutter test
+        run: flutter test --coverage
+
+      - name: Test kapsamı
+        run: |
+          awk -F: '/^SF:/{skip=/\.g\.dart/} !skip&&/^LF:/{t+=$2} !skip&&/^LH:/{h+=$2}
+            END{printf "Flutter satır kapsamı: %%%.1f (%d/%d)\n", 100*h/t, h, t}' \
+            coverage/lcov.info | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Release pakette sahte mod kapali ve demo sifresi/hesaplari yok.
       - name: Release web derlemesi
@@ -56,17 +73,19 @@ jobs:
 
     steps:
       - name: Kodu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Java kur
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           # Android lint, Java 21 metodu kullanir (List.removeLast); 17 ile release derlemesi durur.
           java-version: 21
 
       - name: Flutter kur
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: 3.50.3
@@ -89,15 +108,10 @@ jobs:
           unzip -q build/app/outputs/flutter-apk/app-release.apk -d apk-icerik
           dart run tool/check_release_bundle.dart apk-icerik
 
-      # Birlesmis manifest'te beklenmeyen izin olmasin (camera paketi getirir).
-      - name: Gereksiz izin yok
-        run: |
-          apk=build/app/outputs/flutter-apk/app-release.apk
-          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$aapt" dump permissions "$apk" | tee permissions.txt
-          grep -q "android.permission.CAMERA" permissions.txt
-          grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml
-          ! grep -E "RECORD_AUDIO|EXTERNAL_STORAGE" permissions.txt
+      # Birlesmis manifest'teki izinler tam olarak listedekiler olmali; bir paket
+      # yeni izin getirirse is durur ve izin bilerek eklenir.
+      - name: İzinler listeyle aynı
+        run: bash tool/check_apk_permissions.sh build/app/outputs/flutter-apk/app-release.apk
 
   backend:
     name: Backend build ve test
@@ -130,10 +144,12 @@ jobs:
 
     steps:
       - name: Kodu al
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: .NET kur
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: backend/global.json
           dotnet-version: 10.0.x
@@ -151,3 +167,102 @@ jobs:
         run: |
           dotnet list package --vulnerable --include-transitive 2>&1 | tee vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
+
+  # Yeni surum: pubspec.yaml surumu artirilip main'e gonderilince imzali APK
+  # ayri ve herkese acik surum deposunda yayinlanir (D-059). Ayar eksikse veya
+  # surum zaten yayindaysa not birakip atlar.
+  release:
+    name: Sürüm yayını
+    needs: [analyze-and-test, android, backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RELEASES_REPO: ${{ github.repository_owner }}/katalog-siparis-surumler
+
+    steps:
+      - name: Kodu al
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Yayın gerekli mi?
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          skip() { echo "::notice title=Sürüm yayınlanmadı::$1"; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+[[:space:]]*$/\1/p' pubspec.yaml)
+          [ -n "$version" ] || { echo "::error::pubspec.yaml sürümü okunamadı"; exit 1; }
+          missing=""
+          [ -n "$GH_TOKEN" ] || missing="$missing RELEASES_TOKEN"
+          [ -n "$KEYSTORE" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$API_BASE_URL" ] || missing="$missing API_BASE_URL"
+          [ -z "$missing" ] || skip "Eksik ayar:$missing (docs/KURULUM.md)"
+          case "$API_BASE_URL" in https://*) ;; *) echo "::error::API_BASE_URL https olmalı"; exit 1 ;; esac
+          # Erisim veya ag hatasi "surum yok" sayilmasin.
+          tags=$(gh api --paginate "repos/$RELEASES_REPO/releases" --jq '.[] | select(.draft | not) | .tag_name')
+          if grep -qxF "v$version" <<< "$tags"; then skip "v$version zaten yayında"; fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Java kur
+        if: steps.plan.outputs.publish == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Onbellek yok: yayin paketi baska bir isin biraktigi dosyayla derlenmesin.
+      - name: Flutter kur
+        if: steps.plan.outputs.publish == 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+
+      - name: Derle (imzasız)
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --dart-define=USE_FAKE_API=false "--dart-define=API_BASE_URL=$API_BASE_URL"
+
+      # Anahtar yalnizca bu adimda vardir; derleme betikleri ve paketler gormez.
+      - name: İmzala ve doğrula
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          key="$RUNNER_TEMP/imza.p12"; trap 'rm -f "$key"' EXIT
+          (umask 077; base64 -d <<< "$KEYSTORE" > "$key")
+          mkdir -p "$RUNNER_TEMP/yayin"; apk="$RUNNER_TEMP/yayin/katalog-siparis.apk"
+          "$tools/zipalign" -P 16 -f 4 build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/hizali.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias katalog --ks-pass env:KS_PASS --v4-signing-enabled false --out "$apk" "$RUNNER_TEMP/hizali.apk"
+          "$tools/apksigner" verify --print-certs "$apk"
+
+      - name: Paketi denetle, update.json üret
+        if: steps.plan.outputs.publish == 'true'
+        run: |
+          unzip -q "$RUNNER_TEMP/yayin/katalog-siparis.apk" -d "$RUNNER_TEMP/icerik"
+          dart run tool/check_release_bundle.dart "$RUNNER_TEMP/icerik"
+          bash tool/check_apk_permissions.sh "$RUNNER_TEMP/yayin/katalog-siparis.apk"
+          dart run tool/write_update_json.dart "$RUNNER_TEMP/yayin/katalog-siparis.apk" "$RUNNER_TEMP/yayin"
+
+      # Once taslak: dosyalar tam yuklenmeden uygulamalar surumu gormez.
+      - name: Yayınla
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          cd "$RUNNER_TEMP/yayin"
+          gh release create "v$VERSION" katalog-siparis.apk update.json --repo "$RELEASES_REPO" --draft --title "$VERSION" --notes-file notlar.md
+          gh release edit "v$VERSION" --repo "$RELEASES_REPO" --draft=false --latest

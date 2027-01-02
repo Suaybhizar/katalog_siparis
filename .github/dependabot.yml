@@ -1,0 +1,24 @@
+# Haftalık güncelleme önerisi. Ana sürüm geçişleri elle planlanır.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+    groups:
+      nuget: { patterns: ["*"] }
+  - package-ecosystem: pub
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
+    groups:
+      pub: { patterns: ["*"] }
