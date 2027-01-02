@@ -100,15 +100,10 @@ class UserQuery {
 
 /// Form dogrulamasi: sunucudaki kurallarla ayni.
 abstract final class UserRules {
-  static const minPasswordLength = 10;
-  static const passwordHint =
-      'En az $minPasswordLength karakter, en az bir harf ve bir rakam.';
   static const customerRequiredMessage =
       'Bayi kullanıcısı bir müşteriye bağlanmalıdır.';
 
   static final _email = RegExp(r'^[^@\s]+@[^@\s]+$');
-  static final _letter = RegExp(r'\p{L}', unicode: true);
-  static final _digit = RegExp(r'\p{Nd}', unicode: true);
 
   static String? fullName(String? value) {
     final v = value?.trim() ?? '';
@@ -122,19 +117,6 @@ abstract final class UserRules {
     if (v.isEmpty) return 'E-posta zorunludur.';
     if (v.length > 256) return 'E-posta en fazla 256 karakter olabilir.';
     if (!_email.hasMatch(v)) return 'E-posta adresi geçersiz.';
-    return null;
-  }
-
-  static String? password(String? value) {
-    final v = value ?? '';
-    if (v.isEmpty) return 'Şifre zorunludur.';
-    if (v.length < minPasswordLength) {
-      return 'Şifre en az $minPasswordLength karakter olmalıdır.';
-    }
-    if (v.length > 200) return 'Şifre en fazla 200 karakter olabilir.';
-    if (!_letter.hasMatch(v) || !_digit.hasMatch(v)) {
-      return 'Şifre en az bir harf ve bir rakam içermelidir.';
-    }
     return null;
   }
 }

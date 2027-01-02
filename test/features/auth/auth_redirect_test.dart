@@ -26,6 +26,9 @@ void main() {
       expect(redirect('/'), '/login');
       expect(redirect('/cart'), '/login?from=%2Fcart');
       expect(redirect('/login'), isNull);
+      // Eski surum giris yapamiyorsa da guncellenebilsin.
+      expect(redirect('/update'), isNull);
+      expect(redirect('/password'), '/login?from=%2Fpassword');
     });
 
     test('acilis ekranindaki hedef giris ekranina tasinir', () {

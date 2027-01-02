@@ -5,7 +5,7 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../application/user_providers.dart';
 import '../domain/managed_user.dart';
-import 'password_field.dart';
+import '../../../core/widgets/new_password_field.dart';
 
 /// Yeni sifre verir; basariliysa true.
 Future<bool> showResetPasswordDialog(

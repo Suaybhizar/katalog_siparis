@@ -23,6 +23,7 @@ dependencies:
   # Cevrimdisi katalog ve siparis kuyrugu (D-050); yalnizca Android'de acilir.
   drift: ^2.36.0
   path_provider: ^2.1.7
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:

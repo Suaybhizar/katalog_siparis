@@ -1,4 +1,5 @@
 import '../../../core/network/fake_problem.dart';
+import '../../../core/text/password_rules.dart';
 import '../../../core/paging/paged_result.dart';
 import '../../auth/domain/user_role.dart';
 import '../domain/managed_user.dart';
@@ -78,7 +79,7 @@ class FakeUserRepository implements UserRepository {
   }) async {
     _validate(draft, {
       'Email': UserRules.email(email),
-      'Password': UserRules.password(password),
+      'Password': PasswordRules.validate(password),
     });
     final normalized = email.trim().toLowerCase();
     if (users.any((u) => u.email == normalized)) {
@@ -132,7 +133,7 @@ class FakeUserRepository implements UserRepository {
   @override
   Future<void> resetPassword(int id, String newPassword) async {
     final index = _index(id);
-    final error = UserRules.password(newPassword);
+    final error = PasswordRules.validate(newPassword);
     if (error != null) throw _invalid({'NewPassword': error});
     final u = users[index];
     users[index] = ManagedUser(

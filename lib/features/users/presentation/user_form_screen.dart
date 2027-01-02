@@ -11,7 +11,7 @@ import '../../auth/domain/user_role.dart';
 import '../../customers/presentation/widgets/customer_picker_dialog.dart';
 import '../application/user_providers.dart';
 import '../domain/managed_user.dart';
-import 'password_field.dart';
+import '../../../core/widgets/new_password_field.dart';
 import 'reset_password_dialog.dart';
 
 const _listPath = '/admin/users';

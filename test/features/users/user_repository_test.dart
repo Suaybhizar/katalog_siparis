@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_siparis/core/text/password_rules.dart';
 import 'package:katalog_siparis/core/network/api_error.dart';
 import 'package:katalog_siparis/features/auth/domain/user_role.dart';
 import 'package:katalog_siparis/features/users/data/api_user_repository.dart';
@@ -139,10 +140,11 @@ void main() {
   });
 
   test('kurallar: sifre, e-posta', () {
-    expect(UserRules.password('kisa1'), contains('en az 10'));
-    expect(UserRules.password('yalnizcaharf'), contains('rakam'));
-    expect(UserRules.password('12345678901'), contains('harf'));
-    expect(UserRules.password('şifreçok1ğ'), isNull);
+    expect(PasswordRules.validate('kisa1'), contains('en az 10'));
+    expect(PasswordRules.validate('a' * 201), contains('en fazla 200'));
+    // Harf-rakam zorunlulugu yok (D-061); yaygin sifreyi sunucu reddeder.
+    expect(PasswordRules.validate('uzun bir cümle'), isNull);
+    expect(PasswordRules.validate('şifreçok1ğ'), isNull);
     expect(UserRules.email('yanlis'), 'E-posta adresi geçersiz.');
     expect(UserRules.email('a@b.c'), isNull);
   });

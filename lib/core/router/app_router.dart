@@ -16,6 +16,8 @@ import '../../features/pricing/presentation/price_list_form_screen.dart';
 import '../../features/pricing/presentation/price_list_items_screen.dart';
 import '../../features/pricing/presentation/price_list_list_screen.dart';
 import '../../features/auth/application/auth_controller.dart';
+import '../../features/app_update/presentation/app_update_screen.dart';
+import '../../features/auth/presentation/change_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/splash_screen.dart';
 
@@ -60,6 +62,8 @@ import 'auth_redirect.dart';
 ///   /admin/users[/new|/:id]  Kullanici yonetimi
 ///   /admin/customers[/new|/deleted|/:id[/prices]]  Musteri yonetimi, ozel fiyatlar
 ///   /admin/price-lists[/new|/:id[/edit]]  Fiyat listeleri ve fiyatlari
+///   /password              Kendi sifresini degistirme (tum roller)
+///   /update                Uygulama guncelleme (giris gerekmez)
 ///   /login                 Giris
 ///   /splash                Acilista oturum okunurken
 ///
@@ -337,6 +341,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             );
           },
         ),
+      ),
+      GoRoute(
+        path: '/password',
+        builder: (context, state) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: '/update',
+        builder: (context, state) => const AppUpdateScreen(),
       ),
       GoRoute(
         path: '/customers',

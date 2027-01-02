@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/managed_user.dart';
+import '../text/password_rules.dart';
 
-/// Yoneticinin verdigi sifre: goster/gizle dugmeli, kurallari altinda.
+/// Yeni sifre alani: goster/gizle dugmeli, kurali altinda.
 class NewPasswordField extends StatefulWidget {
   const NewPasswordField({
     super.key,
@@ -31,11 +31,11 @@ class _NewPasswordFieldState extends State<NewPasswordField> {
         obscureText: _obscure,
         autocorrect: false,
         enableSuggestions: false,
-        // Tarayici yoneticinin kendi sifresini doldurmasin.
+        // Tarayici kayitli sifreyi buraya doldurmasin.
         autofillHints: const [AutofillHints.newPassword],
         decoration: InputDecoration(
           labelText: 'Yeni şifre',
-          helperText: UserRules.passwordHint,
+          helperText: PasswordRules.hint,
           helperMaxLines: 3,
           errorMaxLines: 3,
           border: const OutlineInputBorder(),
@@ -47,7 +47,7 @@ class _NewPasswordFieldState extends State<NewPasswordField> {
             onPressed: () => setState(() => _obscure = !_obscure),
           ),
         ),
-        validator: (v) => UserRules.password(v) ?? widget.serverError,
+        validator: (v) => PasswordRules.validate(v) ?? widget.serverError,
         onChanged: (_) => widget.onChanged?.call(),
       );
 }

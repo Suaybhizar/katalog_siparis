@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        AppUpdateChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
         // Karsiligi: lib/core/platform_settings.dart
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "katalog_siparis/app_settings")
             .setMethodCallHandler { call, result ->

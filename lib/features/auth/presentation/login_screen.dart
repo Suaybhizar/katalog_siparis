@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/app_version.dart';
 import '../../../core/config/env.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -219,6 +221,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ],
               ),
             ],
+            const SizedBox(height: AppSpace.sm),
+            TextButton(
+              onPressed: _busy ? null : () => context.push('/update'),
+              child: const Text('Sürüm $appVersionName · Uygulama güncelle'),
+            ),
           ],
         ),
       ),

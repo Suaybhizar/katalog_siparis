@@ -64,6 +64,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // FileProvider (D-059). Eklentilerle zaten gelir; burada dogrudan kullanildigi icin yazilir.
+    implementation("androidx.core:core:1.13.1")
+}
+
 flutter {
     source = "../.."
 }

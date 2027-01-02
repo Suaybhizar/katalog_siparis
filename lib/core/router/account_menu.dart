@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/application/auth_controller.dart';
 import '../../features/auth/presentation/widgets/user_menu_button.dart';
 import '../../features/offline/application/offline_sync.dart';
 import '../../features/orders/application/pending_order_providers.dart';
+import '../config/app_version.dart';
 import '../formatting/istanbul_time.dart';
 
 /// Kullanici menusu + cevrimdisi veri satiri + cikis uyarisi. Auth ozelligi
@@ -28,6 +30,23 @@ class AccountMenuButton extends ConsumerWidget {
               subtitle: Text(_status(sync)),
             ),
           ),
+        PopupMenuItem<void>(
+          onTap: () => context.push('/password'),
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.password_outlined),
+            title: Text('Şifre değiştir'),
+          ),
+        ),
+        PopupMenuItem<void>(
+          onTap: () => context.push('/update'),
+          child: const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.system_update_outlined),
+            title: Text('Uygulama güncelle'),
+            subtitle: Text('Sürüm $appVersionName'),
+          ),
+        ),
       ],
       onSignOut: () => _signOut(context, ref),
     );
