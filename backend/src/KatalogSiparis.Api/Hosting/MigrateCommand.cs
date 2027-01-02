@@ -5,7 +5,7 @@ namespace KatalogSiparis.Api.Hosting;
 
 /// <summary>
 /// <c>KatalogSiparis.Api migrate</c>: şemayı günceller ve çıkar. Şema değiştirme yetkisi olan hesapla elle çalıştırılır;
-/// böylece sürekli çalışan API'nin veritabanı hesabı yalnızca okuyup yazar (backend/scripts/app-login.sql).
+/// böylece sürekli çalışan API'nin veritabanı hesabı yalnızca okuyup yazar (backend/scripts/app-login.ps1).
 /// </summary>
 public static class MigrateCommand
 {
