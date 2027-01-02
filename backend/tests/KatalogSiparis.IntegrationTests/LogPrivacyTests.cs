@@ -32,6 +32,25 @@ public sealed class LogPrivacyTests(ApiFactory factory)
         logs.Should().NotContain(l => l.Contains(Email, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Adresteki %0A çözülür; girişsiz biri log dosyasına sahte satır ekleyememeli.</summary>
+    [Fact]
+    public async Task Line_breaks_in_the_address_cannot_forge_a_log_line()
+    {
+        var sink = new CollectingSink();
+        await using var host = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Database:MigrateAndSeedOnStartup", "false");
+            b.ConfigureTestServices(s => s.AddSingleton<ILogEventSink>(sink));
+        });
+        using var client = host.CreateClient();
+
+        await client.GetAsync("/yok%0D%0A[INF] sahte%E2%80%A8satir");
+
+        var logs = sink.Events.Select(e => e.RenderMessage(null)).Where(l => l.Contains("sahte")).ToList();
+        logs.Should().NotBeEmpty();
+        logs.Should().OnlyContain(l => l.All(c => !char.IsControl(c) && c != '\u2028'));
+    }
+
     private sealed class CollectingSink : ILogEventSink
     {
         public ConcurrentQueue<LogEvent> Events { get; } = new();

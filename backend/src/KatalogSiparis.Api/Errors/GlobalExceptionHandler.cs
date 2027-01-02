@@ -25,11 +25,14 @@ public sealed class GlobalExceptionHandler(
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        // Satır sonları LogLineBreakEnricher'da da temizlenir; burada CodeQL de görsün.
+        var method = httpContext.Request.Method.ReplaceLineEndings("");
+        var path = (httpContext.Request.Path.Value ?? "").ReplaceLineEndings("");
         ProblemDetails problem;
         switch (exception)
         {
             case ValidationException validation:
-                logger.LogWarning("Doğrulama hatası: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogWarning("Doğrulama hatası: {Method} {Path}", method, path);
                 problem = new HttpValidationProblemDetails(validation.Errors
                     .GroupBy(e => e.PropertyName)
                     .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).Distinct().ToArray()))
@@ -41,7 +44,7 @@ public sealed class GlobalExceptionHandler(
 
             case AuthenticationFailedException failed:
                 // E-posta loglanmaz (kişisel veri); kullanıcı kimliği varsa denetim kaydındadır.
-                logger.LogWarning("Kimlik doğrulanamadı: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogWarning("Kimlik doğrulanamadı: {Method} {Path}", method, path);
                 problem = new ProblemDetails { Status = StatusCodes.Status401Unauthorized, Title = failed.Message };
                 break;
 
@@ -50,12 +53,12 @@ public sealed class GlobalExceptionHandler(
                 break;
 
             case ForbiddenException forbidden:
-                logger.LogWarning("Yetkisiz erişim denemesi: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+                logger.LogWarning("Yetkisiz erişim denemesi: {Method} {Path}", method, path);
                 problem = new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = forbidden.Message };
                 break;
 
             case ConflictException conflict:
-                logger.LogWarning("Çakışma: {Method} {Path}: {Message}", httpContext.Request.Method, httpContext.Request.Path, conflict.Message);
+                logger.LogWarning("Çakışma: {Method} {Path}: {Message}", method, path, conflict.Message);
                 problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = conflict.Message };
                 break;
 
@@ -68,7 +71,7 @@ public sealed class GlobalExceptionHandler(
 
             case BadHttpRequestException bad:
                 // Kestrel'in reddettiği istek (ör. 413 çok büyük gövde) sunucu hatası değildir.
-                logger.LogWarning("Bozuk istek: {Method} {Path} {Status}", httpContext.Request.Method, httpContext.Request.Path, bad.StatusCode);
+                logger.LogWarning("Bozuk istek: {Method} {Path} {Status}", method, path, bad.StatusCode);
                 problem = new ProblemDetails
                 {
                     Status = bad.StatusCode,
@@ -78,12 +81,12 @@ public sealed class GlobalExceptionHandler(
 
             case UniqueConstraintException:
                 // Servis dışından gelen indeks ihlali: hangi indeks olduğu istemciye söylenmez.
-                logger.LogWarning("Benzersiz indeks ihlali: {Method} {Path} {Error}", httpContext.Request.Method, httpContext.Request.Path, SafeExceptionText.Describe(exception));
+                logger.LogWarning("Benzersiz indeks ihlali: {Method} {Path} {Error}", method, path, SafeExceptionText.Describe(exception));
                 problem = new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = DuplicateTitle };
                 break;
 
             default:
-                logger.LogError("Beklenmeyen hata: {Method} {Path} {Error}", httpContext.Request.Method, httpContext.Request.Path, SafeExceptionText.Describe(exception));
+                logger.LogError("Beklenmeyen hata: {Method} {Path} {Error}", method, path, SafeExceptionText.Describe(exception));
                 problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status500InternalServerError,

@@ -33,7 +33,8 @@ try
     builder.Host.UseSerilog((context, services, logger) => logger
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
-        .Enrich.FromLogContext());
+        .Enrich.FromLogContext()
+        .Enrich.With<LogLineBreakEnricher>());
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);

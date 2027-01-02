@@ -16,6 +16,7 @@ Planla kapatılan bulgular (B1-B8, B10) için bkz. [faz-12-plan.md](faz-12-plan.
 | I5 | Ürün, müşteri ve kullanıcı eklenirken denetim kaydı ayrı işlemde yazılıyordu; hata olursa izsiz kayıt kalırdı | Orta | Düzeltildi: tek işlem | `AuditAtomicityTests` |
 | I6 | Kullanıcı pasif yapılırken oturumlar ayrı işlemde kapatılıyordu | Düşük | Düzeltildi: aynı kaydetmede kapanır | `UsersTests` |
 | I7 | Geri getirilen kaydın denetim satırında IP yoktu | Düşük | Düzeltildi | – |
+| I8 | Adresteki `%0A` çözülüp loga yazılıyordu; girişsiz biri log dosyasına sahte satır ekleyebilirdi (CodeQL buldu) | Orta | Düzeltildi: `LogLineBreakEnricher` bütün log alanlarını temizler | `LogPrivacyTests` |
 
 Sorun bulunmayan konular:
 - **SQL enjeksiyonu:** ham SQL yok, `SourceRulesTests` yenisini engeller. Aramalar parametreli, LIKE karakterleri kaçışlı.
@@ -54,3 +55,11 @@ Sorun bulunmayan konular:
 - **Cihazdaki veri:** kullanıcıya göre ayrılıyor, yedeklemeye girmiyor.
 
 Dart analizinde `strict-casts`, `strict-inference`, `strict-raw-types` ile `unawaited_futures`, `cancel_subscriptions`, `close_sinks` açıldı; bulgu kalmadı.
+
+## 3. CodeQL (GitHub, 2027-01-02)
+
+| Uyarı | Değerlendirme |
+|---|---|
+| `cs/log-forging` (`GlobalExceptionHandler`) | Gerçek açık; I8 olarak düzeltildi |
+| `cs/insecure-sql-connection` (2, test projesi) | Yalnızca testlerin yerel veritabanı bağlantısı; üretimde şifreleme `ConnectionSecurity` ile zorunlu |
+| `cs/exposure-of-sensitive-information` (`DevelopmentSeeder`) | Yalnızca geliştirmede, sabit örnek e-postalar (`@katalog.local`) |
